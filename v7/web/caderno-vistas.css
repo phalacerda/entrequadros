@@ -760,3 +760,9 @@ dialog:has(.reflectionForm) {
 .reviewSection{padding:16px clamp(14px,2vw,22px) 18px;margin-top:16px}
 .reviewSection .reviewSectionHead h2{font:500 22px/1.2 var(--serif)}
 @media(max-width:650px){.focusSwitcher{display:flex}.focusSwitcher .focusPeriod{flex:1;justify-content:center}}
+/* Mantém a seta de abertura que o display:flex remove do marcador nativo. */
+.focusEarlier>summary{list-style:none}
+.focusEarlier>summary::-webkit-details-marker{display:none}
+.focusEarlier>summary::before{content:"";flex:none;width:0;height:0;border-block:5px solid transparent;border-inline-start:7px solid currentColor;transition:transform .15s}
+.focusEarlier[open]>summary::before{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.focusEarlier>summary::before{transition:none}}

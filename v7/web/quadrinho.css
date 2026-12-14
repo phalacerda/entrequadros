@@ -87,3 +87,14 @@
 
 .q7App .galleryPage .wideSheet .sectionHead h2{min-width:0;overflow-wrap:anywhere}
 .q7App .galleryPage .wideSheet .sectionHead .iconbtn{flex:none}
+/* ===== Direção B · rodada 2: Ateliê, Conta e Plano e uso (moldura do app) ===== */
+.q7App{--frame:#6d5a3c;--plate-shadow:0 14px 30px -24px #3b2d15a0}
+.q7App[data-theme=dark]{--frame:#a08a64;--plate-shadow:none}
+.q7App h1{letter-spacing:-.025em;font-weight:500}
+.q7App h2{letter-spacing:-.015em;font-weight:500}
+.q7App h3{letter-spacing:-.01em;font-weight:500}
+.q7App .panel,.q7App .painting,.q7App .journalrow,.q7App .collectionItem,.q7App .accountSection,.q7App .boardTile{border-radius:4px;box-shadow:var(--plate-shadow)}
+.q7App .b,.q7App .accountSection .btn,.q7App dialog .btn{border-radius:999px;min-height:40px}
+.q7App .accountSection h2{font-size:clamp(22px,2vw,26px)}
+.q7App .accountPage>h1+p{margin:8px 0 24px;max-width:64ch;color:var(--muted)}
+.q7App .accountSection>p+table,.q7App .accountSection>table+p{margin-top:14px}
