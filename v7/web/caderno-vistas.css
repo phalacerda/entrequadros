@@ -628,3 +628,106 @@ dialog:has(.reflectionForm) {
   .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtActions {grid-area:1/3/span 3;width:5.1em}
   .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtOpen {width:100%;gap:3px}
 }
+
+/* ===== Direção B · Parede do ateliê (rodada 1). Tokens em DESIGN.md. ===== */
+:root{--frame:#6d5a3c;--plate-shadow:0 14px 30px -24px #3b2d15a0;--radius-plate:4px}
+:root[data-theme=dark]{--frame:#a08a64;--plate-shadow:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--frame:#a08a64;--plate-shadow:none}}
+.page>.heading h1{font-family:var(--serif);font-weight:500;letter-spacing:-.02em}
+.cap{letter-spacing:.12em;font-weight:650}
+/* Abertura: a pintura emoldurada organiza a Visão geral */
+.overview .homeArtwork.homeArtwork{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0;margin:0;padding:0;
+  background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-plate);box-shadow:var(--plate-shadow);overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.overview .homeArtwork.homeArtwork .homeArtThumb{grid-area:auto;width:auto;align-self:stretch;margin:0;padding:clamp(10px,1.4vw,18px);background:var(--side);border:0;border-radius:0;box-shadow:none}
+.overview .homeArtwork.homeArtwork .homeArtThumb svg{border:clamp(6px,.8vw,10px) solid var(--frame);box-shadow:inset 0 0 0 5px var(--paper);height:auto;background:var(--paper)}
+.overview .homeArtwork .homeArtFrame{min-height:200px;position:relative}
+.overview .homeArtwork .homeArtFrame::after{content:"";position:absolute;inset:clamp(10px,1.4vw,18px);border:clamp(6px,.8vw,10px) solid var(--frame);background:var(--paper);opacity:.7}
+.overview .homeArtwork.homeArtwork .homeArtCopy{grid-column:auto;align-self:center;gap:8px;padding:clamp(18px,2.4vw,30px)}
+.overview .homeArtwork.homeArtwork .homeArtTitle{font:italic 500 clamp(24px,2.4vw,32px)/1.15 var(--serif);letter-spacing:-.015em}
+.overview .homeArtwork.homeArtwork .homeArtProgress{font-size:15px;color:var(--muted)}
+.homeArtSteps{display:flex;gap:4px;margin:4px 0 0;max-width:340px}
+.homeArtSteps i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.homeArtSteps i.on{background:var(--green)}
+.overview .homeArtwork.homeArtwork .homeArtActions{grid-column:auto;margin-top:6px}
+.overview .homeArtwork .homeArtOpen{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:999px;background:var(--green);color:var(--greenText);font-weight:600;text-decoration:none}
+.overview .homeArtwork .homeArtOpen .icon{width:16px;height:16px}
+/* Escrita e rotinas como placas claras, sem bloco escuro */
+.overview .homeLead{margin-top:clamp(16px,2vw,24px)}
+.overview .feature{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-plate);box-shadow:var(--plate-shadow)}
+.overview .feature .cap{color:var(--muted)}
+.overview .feature p{color:var(--muted)}
+.overview .feature h2{font-weight:500}
+.overview .feature button:focus-visible,.overview .feature a:focus-visible{outline-color:var(--focus)}
+.overview .featureArt{color:var(--green);opacity:.55}
+.homeLead .routineOverview{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-plate);padding:14px 16px;box-shadow:var(--plate-shadow)}
+/* Meus quadros: placas emolduradas */
+.overview>.sectionHead h2{font:500 clamp(26px,2.4vw,32px)/1.1 var(--serif);letter-spacing:-.015em}
+.overview .shelf{gap:clamp(16px,1.8vw,26px)}
+.overview .tile{border-radius:var(--radius-plate);background:var(--paper);box-shadow:var(--plate-shadow);text-decoration:none}
+.overview .tile .pic{margin:12px 12px 0;border-radius:2px;width:auto}
+.overview .tileContent{display:flex;flex-direction:column;gap:8px;padding:14px 18px 16px}
+.overview .tileTitle .boardname{font:500 25px/1.15 var(--serif);letter-spacing:-.01em}
+.plateCount{font-size:13px;color:var(--muted)}
+.plateTasks{display:flex;flex-direction:column}
+.plateTask{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.35;color:var(--ink)}
+.plateTask .icon{width:16px;height:16px;margin-top:2px;color:var(--muted)}
+.plateTaskName{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.plateTask small{display:block;font-size:12.5px;color:var(--muted)}
+.overview .tile .tileActivity{font-size:13px}
+@media(max-width:650px){
+  .overview .homeArtwork.homeArtwork{grid-template-columns:1fr}
+  .overview .homeArtwork .homeArtFrame{min-height:150px}
+  .overview .tile{flex-direction:column;align-items:stretch}
+  .overview .tile .pic{width:auto;height:96px}
+}
+/* Quadro: cabeçalho-placa e colunas */
+.boardHero.boardMast{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;margin:0 0 16px;border:1px solid var(--line);border-radius:var(--radius-plate);background:var(--paper);box-shadow:var(--plate-shadow);overflow:hidden}
+.boardMast .boardIdentity{display:grid;grid-template-columns:minmax(150px,240px) minmax(0,1fr);align-items:stretch;gap:0}
+.boardMast .boardSeal{display:grid;place-items:center;background:var(--p);color:var(--q);padding:14px;border:0;border-radius:0;width:auto;height:auto;min-height:130px}
+.boardMast .boardSeal .engraving{width:min(200px,100%);max-height:none;height:auto}
+.boardMast .boardHeadCopy{padding:clamp(16px,2vw,26px) clamp(16px,2.2vw,28px) 6px;align-self:center}
+.boardMast .boardHeadCopy h1{font:500 clamp(36px,4.2vw,52px)/1.02 var(--serif);letter-spacing:-.02em}
+.boardMast .boardHeadCopy p{font-size:15px}
+.boardMast .heroActions{justify-content:flex-start;gap:8px;padding:10px clamp(16px,2.2vw,28px) 18px;margin-left:min(240px,30%)}
+.boardMast .heroActions :is(a,button).ghost{border:1px solid var(--line);border-radius:999px;min-height:40px;padding:6px 14px;color:var(--ink);background:var(--paper);text-decoration:none}
+.boardMast .heroActions .reviewEntry{text-decoration:none}
+.boardMast .heroActions .ib{border-radius:999px;width:40px;height:40px}
+.boardMast~.fixedSection{margin:0 0 6px}
+.boardColumns{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:clamp(16px,2vw,24px);align-items:start;margin-top:12px}
+.boardMain>.boardPanel,.boardSide>.panel,.boardSide>section{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-plate);box-shadow:var(--plate-shadow);padding:14px clamp(14px,1.6vw,20px) 16px}
+.boardSide{display:flex;flex-direction:column;gap:clamp(16px,2vw,22px);min-width:0}
+.boardColumns .boardPanel[data-type]{padding:14px clamp(14px,1.6vw,20px) 16px}
+.boardColumns .sectionHead h2{font:500 22px/1.2 var(--serif);letter-spacing:-.01em}
+.boardColumns .primary{border-radius:999px;padding-inline:14px}
+.boardSide .boardGoal{border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 6px;background:transparent}
+@media(max-width:1100px){.boardColumns{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){
+  .boardMast .boardIdentity{grid-template-columns:1fr}
+  .boardMast .boardSeal{min-height:100px}
+  .boardMast .boardSeal .engraving{width:150px}
+  .boardMast .heroActions{margin-left:0;flex-wrap:wrap}
+}
+/* Ações de manutenção por item aparecem ao passar o mouse ou com o foco do teclado; toque mantém tudo visível */
+@media (hover:hover) and (pointer:fine) and (min-width:761px){
+  .boardRecord .boardItemActions :is(.moveTaskAction,.boardLinkAction,.itemTools .ib:not([aria-pressed=true])),
+  .boardGoal .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:0;transition:opacity .12s}
+  .boardRecord:is(:hover,:focus-within) .boardItemActions :is(.moveTaskAction,.boardLinkAction,.itemTools .ib:not([aria-pressed=true])),
+  .boardGoal:is(:hover,:focus-within) .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.boardItemActions *{transition:none!important}.overview .tile{transition:none}}
+.boardColumns .boardPanel .sectionHead button.primary{background:var(--green);color:var(--greenText);border:1px solid var(--green);min-height:40px}
+/* A abertura ignora a composição compacta anterior em todos os estados */
+.overview .homeArtwork.homeArtwork[data-state] .homeArtCopy{display:flex;flex-direction:column;align-items:flex-start;grid-area:auto;grid-template-columns:none}
+.overview .homeArtwork.homeArtwork[data-state] .homeArtCopy>*{grid-area:auto;grid-column:auto;width:auto}
+.overview .homeArtwork.homeArtwork[data-state] .homeArtThumb{grid-area:auto;grid-row:auto;grid-column:auto;width:auto}
+.overview .homeArtwork.homeArtwork[data-state] .homeArtOpen{width:auto;gap:6px}
+.overview .homeArtwork.homeArtwork{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+@media(max-width:650px){.overview .homeArtwork.homeArtwork{grid-template-columns:1fr}}
+.overview .homeLead .featureArt.featureArt{background:var(--side);color:var(--green);opacity:1}
+.overview .homeLead .featureArt::after{border-color:var(--line)}
+.overview .homeArtwork.homeArtwork .homeArtThumb svg{box-sizing:border-box;width:100%;max-width:100%}
+.overview .homeArtwork.homeArtwork .homeArtSteps{align-self:stretch;width:100%}
+@media(min-width:901px){.boardMast .heroActions{margin-left:240px;padding-left:clamp(16px,2.2vw,28px)}}
+.overview .homeArtwork.homeArtwork .homeArtThumb{aspect-ratio:auto;min-width:0;outline:0;align-self:center}
+.overview .homeArtwork.homeArtwork .homeArtFrame{align-self:stretch}
+.overview .homeArtwork.homeArtwork[data-state] .homeArtActions{justify-content:flex-start;align-self:flex-start}

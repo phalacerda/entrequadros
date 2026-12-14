@@ -680,6 +680,15 @@ function noteExcerpt(note) {
   }
   return '';
 }
+function plateSummary(b) {
+  const list = itemsOf(b.id);
+  const open = list.filter(i => i.type === 'task' && !i.done).sort((x,y) => (x.date||'9999').localeCompare(y.date||'9999') || x.createdAt.localeCompare(y.createdAt));
+  if (!open.length) return '<span class="plateCount">Nenhuma tarefa em aberto</span>'+sample(b);
+  const goal = latest(list.filter(i => i.type === 'goal' && i.current < i.target));
+  const lines = open.slice(0,2).map(t => '<span class="plateTask">'+icon('task')+'<span><span class="plateTaskName">'+esc(nameOf(t))+'</span>'+(t.date?'<small>'+esc(t.date.split('-').reverse().join('/'))+'</small>':'')+'</span></span>').join('');
+  return '<span class="plateCount">'+open.length+(open.length===1?' tarefa em aberto':' tarefas em aberto')+'</span><span class="plateTasks">'+lines+'</span>'+
+    (goal?'<span class="sample tileActivity">'+icon('goal')+'<span>'+esc(goal.title)+'</span></span><span class="tileMeasure">'+progress(goal)+'<span>'+esc(goal.current+' de '+goal.target+' '+goal.unit)+'</span></span>':'');
+}
 function sample(b) {
   const list = itemsOf(b.id);
   const goal = latest(list.filter(i => i.type === 'goal' && i.current < i.target));
@@ -702,10 +711,12 @@ function homeArtwork(){
   const p=homeArt.painting, phase=p?[0,1,4,9,16].filter(n=>p.points>=n).length-1:0;
   const title=p?p.title:homeArt.state==='empty'?'Comece sua primeira pintura':homeArt.state==='error'?'Pintura indisponível':'Abrindo a pintura…';
   const progress=p?'<p class="homeArtProgress">'+p.points+' de 16 pinceladas · '+(p.points===16?'Pintura completa':'Fase '+(phase+1)+' de 5')+'</p>':'';
-  const image=p?'<div class="homeArtThumb" aria-hidden="true" data-palette="'+p.palette+'" data-stage="'+phase+'">'+window.quadrinhoArt(phase,p.palette)+'</div>':'';
+  const image=p?'<div class="homeArtThumb" aria-hidden="true" data-palette="'+p.palette+'" data-stage="'+phase+'">'+window.quadrinhoArt(phase,p.palette)+'</div>':
+    homeArt.state==='empty'?'<div class="homeArtThumb" aria-hidden="true" data-palette="musgo" data-stage="0">'+window.quadrinhoArt(0,'musgo')+'</div>':'<div class="homeArtThumb homeArtFrame" aria-hidden="true"></div>';
+  const steps=p?'<span class="homeArtSteps" aria-hidden="true">'+[0,1,2,3,4].map(n=>'<i'+(n<=phase?' class="on"':'')+'></i>').join('')+'</span>':'';
   const retry=homeArt.state==='error'?btn('homeArtRetry','Tentar novamente','ghost'):'';
   return '<section id="homeArtwork" class="homeArtwork" data-state="'+homeArt.state+'" aria-label="Pintura do Ateliê">'+image+
-    '<div class="homeArtCopy"><span class="cap">Ateliê</span><h2 class="homeArtTitle">'+esc(title)+'</h2>'+progress+
+    '<div class="homeArtCopy"><span class="cap">Ateliê</span><h2 class="homeArtTitle">'+esc(title)+'</h2>'+steps+progress+
     '<div class="homeArtActions">'+navAnchor('/quadrinho','quadrinho','','homeArtOpen','Abrir Ateliê '+icon('right'))+retry+'</div></div></section>';
 }
 function repaintHomeArt(){
@@ -750,11 +761,11 @@ function home() {
   const title = n ? nameOf(n) : 'Uma página em branco';
   const summary = n ? [board(n.boardId).name,noteExcerpt(n)].filter(Boolean).join(' · ') : 'Escolha um quadro e comece a escrever.';
   const feature = '<section class="feature"><div class="featureCopy"><span class="cap">'+(n?'Continuar escrevendo':'Escrita')+'</span><h2>'+esc(title)+'</h2><p>'+esc(summary)+'</p>'+(n?navAnchor(workspaceHref(n.boardId,n.id),'openNote',n.id,'',icon('write')+'Retomar nota'):btn('newNote','Escrever uma nota','','','write'))+'</div><div class="featureArt">'+art('leaf')+'</div></section>';
-  const tiles = data.boards.map(b => navAnchor(workspaceHref(b.id),'board',b.id,'tile','<span class="pic '+kind(b)+'">'+art(kind(b))+'</span><span class="tileContent"><span class="tileTitle"><span class="boardname">'+esc(b.name)+'</span>'+icon('right')+'</span>'+sample(b)+'</span>')).join('');
+  const tiles = data.boards.map(b => navAnchor(workspaceHref(b.id),'board',b.id,'tile','<span class="pic '+kind(b)+'">'+art(kind(b))+'</span><span class="tileContent"><span class="tileTitle"><span class="boardname">'+esc(b.name)+'</span>'+icon('right')+'</span>'+plateSummary(b)+'</span>')).join('');
   const actions = '<div class="overviewActions">'+
     navAnchor(focusHref('hoje'),'focus-view','','secondary',icon('calendar')+'Hoje e próximos')+
     btn('captureTask','Capturar tarefa','primary','','plus')+'</div>';
-  return headline('Visão geral',actions)+'<div class="overview"><div class="homeLead">'+feature+routineOverview()+'</div>'+homeArtwork()+'<div class="sectionHead"><h2>Meus quadros</h2><span class="overline">'+data.boards.length+(data.boards.length===1?' quadro':' quadros')+'</span></div><div class="shelf">'+tiles+'<div class="newBoardActions"><button type="button" class="addtile" data-a="newBoard"><span class="addcircle">'+icon('plus')+'</span>Novo quadro</button><button type="button" class="ghost templateEntry" data-a="templatesOpen">Escolher um modelo</button></div></div></div>';
+  return headline('Visão geral',actions)+'<div class="overview">'+homeArtwork()+'<div class="homeLead">'+feature+routineOverview()+'</div><div class="sectionHead"><h2>Meus quadros</h2><span class="overline">'+data.boards.length+(data.boards.length===1?' quadro':' quadros')+'</span></div><div class="shelf">'+tiles+'<div class="newBoardActions"><button type="button" class="addtile" data-a="newBoard"><span class="addcircle">'+icon('plus')+'</span>Novo quadro</button><button type="button" class="ghost templateEntry" data-a="templatesOpen">Escolher um modelo</button></div></div></div>';
 }
 function dateBadge(i){
  if(!i.date)return '';
@@ -1005,7 +1016,7 @@ function taskPresentation(tasks){
 }
 function taskSection(tasks){
   view.taskDay=routineAccountDay();
-  const head='<div class="sectionHead"><h2 id="taskPanelHeading" tabindex="-1">'+icon('task')+'Tarefas</h2>'+btn('newItem','Nova tarefa','ghost','task','plus')+'</div>';
+  const head='<div class="sectionHead"><h2 id="taskPanelHeading" tabindex="-1">'+icon('task')+'Tarefas</h2>'+btn('newItem','Nova tarefa','primary','task','plus')+'</div>';
   const p=taskPresentation(tasks);
   return '<section aria-labelledby="taskPanelHeading" class="panel boardPanel'+(tasks.length?'':' emptyPanel')+'" data-type="task">'+head+moveReceipt()+'<div data-task-receipts>'+entryReceiptButtons(view.boardId)+'</div>'+
     (tasks.length?taskOrganizer(p.prefs,p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total)+'<div id="dayBoardProblem" class="dayChoiceState">'+boardChoiceProblem()+'</div><div id="dayBoardNotice"><p id="dayChoiceStatus" role="status" aria-atomic="true"></p></div><div class="taskResults">'+taskResults({...p,row})+'</div>':
@@ -1211,13 +1222,12 @@ modal.addEventListener('close',refreshReviewDay);
 function boardPage(){
  const b=board(view.boardId),list=itemsOf(b.id);
  const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal">'+art(kind(b))+'</div><div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></div>';
- const group={goal:'Metas',task:'Tarefas',note:'Notas'};
- const sections=Object.keys(group).map(t=>{
-  const typed=list.filter(i=>i.type===t);
-  if(t==='task')return taskSection(typed);
-  const items=typed.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)),rows=items.map(row).join('');
+ const group={goal:'Metas',note:'Notas'};
+ const side=Object.keys(group).map(t=>{
+  const items=list.filter(i=>i.type===t).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)),rows=items.map(row).join('');
   return (t==='note'?routineSection(b.id):'')+'<section class="panel boardPanel'+(items.length?'':' emptyPanel')+'" data-type="'+t+'"><div class="sectionHead"><h2>'+icon(t)+group[t]+'</h2>'+btn(t==='note'?'newNote':'newItem','Nova '+labels[t].toLowerCase(),'ghost',t,'plus')+'</div>'+(t==='goal'?'<div data-goal-receipts>'+entryReceiptButtons(b.id,t)+'</div>':'')+rows+'</section>'
  }).join('');
+ const sections='<div class="boardColumns"><div class="boardMain">'+taskSection(list.filter(i=>i.type==='task'))+'</div><div class="boardSide">'+side+'</div></div>';
  return header+(list.length||routinesIn(b.id).length?'':'<p class="empty boardEmptyGuide">Escolha abaixo o que guardar em '+esc(b.name)+'.</p>')+fixedSection(b.id)+sections
 }
 
