@@ -1,0 +1,25 @@
+{
+  "postgres": "17.12",
+  "migracoes": {
+    "001_up.sql": "39b0bb2a488b8adf0c25cd63a0d9d1aab682841c7a896cfde61934cb0850e4f9",
+    "002_up.sql": "7241cf32482033f055a56c2495168a44aea35e32f8d1c2629d8868b784dbbe43",
+    "002b_up.sql": "bf2f893e23c16dbfc42339d7b3ed943de2de31d1c1e52e2c8323d118569b4aef",
+    "003_up.sql": "2b7fac7d0b7bf412a0870b74f0247844dbeb12ba93b065b04e0700e66a36b20f",
+    "003_down.sql": "1d7b7e565a4888e62b71519b5f1d17d0b94295b8afc163ac5cf0764dd40f606c"
+  },
+  "verificacoes": [
+    "Catálogo após 001/002/002b e migrações como papel sem SUPERUSER e sem BYPASSRLS.",
+    "Pré-migração, as exportações v4 e v6 sobrevivem a leitura após escrita. A conta B permanece vazia.",
+    "Catálogo v7, RLS forçada em tabelas de proprietário, acesso privado e sem EXECUTE direto no navegador.",
+    "Após 003, o caderno legado existente continua idêntico em A e isolado de B.",
+    "Índice de planejamento v7 omite IDs, títulos e corpos de notas e limita campos em todos os níveis antes do transporte.",
+    "Primeiro acesso com caderno prévio, nomeação idempotente e dia civil de São Paulo.",
+    "Uma proposta com edição não relacionada falha após entrar na operação. Versão, caderno e arte permanecem idênticos.",
+    "Commit conserva os três avanços, credita tarefa e rotina, repete o mesmo recibo e recusa o CAS antigo.",
+    "A exportação omite títulos/textos do caderno, a cópia idêntica é neutra e o arquivo pertence à conta A.",
+    "Virada 02:59:59Z/03:00:00Z mantém diário e restauração v4 não reabre o crédito antigo de tarefa ou meta.",
+    "A cópia de pinturas reconstitui diário e obra no espaço vazio do mesmo dono; nova importação idêntica é neutra.",
+    "Um comando simultâneo em duas conexões gera uma obra e um recibo. Revogar B interrompe o resumo e o relógio privados somente em B.",
+    "DOWN fecha as vias v7; escrita legada preserva conteúdo e máximo, UP reabre com diário intacto. Cópia divergente é recusada."
+  ]
+}

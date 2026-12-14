@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Meus quadros · Entrequadros</title>
+  <link rel="stylesheet" href="/editor.css">
+  <link rel="stylesheet" href="/caderno-vistas.css">
+</head>
+<body hidden>
+  <div class="app">
+    <!-- A navegação visível e seus links pertencem ao documento principal. -->
+    <aside id="side" hidden inert>
+      <span id="brandIcon"></span><button class="drawerClose" type="button" tabindex="-1"></button>
+      <button id="homeNav"></button><button id="calendarNav"></button><button id="newBoardSide"></button>
+      <div id="nav"></div><button id="local"></button><button id="toggle"></button><span id="crumb"></span>
+    </aside>
+    <div class="shell">
+      <header class="toolbar" aria-label="Ferramentas do caderno">
+        <div class="pilotConnection">
+          <button class="ib" data-a="back" id="historyBack" aria-label="Voltar" hidden></button>
+          <span id="pilotStatus" role="status">Abrindo a conta…</span>
+          <button id="pilotRecover" type="button" hidden>Recuperar rascunho</button>
+          <span id="pilotDraftWarning" role="status"></span>
+        </div>
+        <div class="group">
+          <button class="ghost" data-a="search" aria-label="Buscar" id="searchBtn"></button>
+          <button class="primary" data-a="new" id="newMenu"></button>
+        </div>
+      </header>
+      <div class="feedbackRow"><span id="paintFeedback" role="status" aria-live="polite" aria-atomic="true"></span><div class="alert" id="notice" role="alert"></div></div>
+      <main class="scroll" id="scroll"><div class="page" id="page"></div></main>
+    </div>
+  </div>
+  <dialog id="modal" aria-labelledby="sheetTitle"></dialog>
+  <script type="module" src="/editor.js"></script>
+</body>
+</html>

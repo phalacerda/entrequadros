@@ -1,0 +1,630 @@
+/* Índices de leitura do caderno. Herdam as cores e o foco do editor. */
+.bookSearch,.focusIndex{max-width:840px;margin-inline:auto}
+.indexLead{font-size:15px;color:var(--muted);margin:-5px 0 20px}
+.focusSwitcher{display:inline-flex;gap:2px;border:1px solid var(--line);background:var(--paper);padding:3px;border-radius:9px;margin:0 0 14px}
+.focusPeriod{padding:8px 12px;border-radius:6px;min-height:38px;color:var(--muted);text-decoration:none;font-weight:600;display:inline-flex;align-items:center}
+.focusPeriod[aria-current=page]{color:var(--greenText);background:var(--green)}
+.focusPeriod:hover:not([aria-current]){background:var(--sel)}
+.focusDay{margin:16px 0 22px}
+.focusDay h2{margin:0 0 8px;font:400 clamp(21px,3vw,28px)/1.22 var(--serif);letter-spacing:-.035em}
+.focusDay h2::first-letter{text-transform:uppercase}
+.indexList,.lookupResults:not(:empty){border-top:1px solid var(--line)}
+.indexRow.result{display:flex;align-items:center;gap:12px;width:100%;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;text-decoration:none;color:var(--ink);padding:11px 5px}
+.indexRow:focus-visible,.focusPeriod:focus-visible,.focusEarlier summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.indexRow:hover{background:var(--sel)}
+.indexGlyph{flex:none;display:grid;place-items:center;border-radius:7px;color:var(--green);width:34px;height:34px;background:var(--side)}
+.indexCopy{flex:1;min-width:0}
+.indexCopy strong,.indexCopy small{display:block;overflow-wrap:anywhere}
+.indexCopy strong{font-size:15px;font-weight:650}
+.indexCopy small{font-size:12px;color:var(--muted)}
+.bookSearch .lookupExcerpt {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: .88em;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.indexRow>.icon{flex:none;width:14px;color:var(--muted)}
+.focusEarlier{border-block:1px solid var(--line);margin:20px 0;color:var(--muted)}
+.focusEarlier summary{cursor:pointer;padding-block:12px;color:var(--ink);font-weight:600}
+.focusEarlier summary span{font-size:12px;font-weight:400;margin-inline-start:6px;color:var(--muted)}
+.focusEarlier .focusDay{margin-inline:8px}
+.focusEarlier .focusDay h2{font-size:20px}
+.indexEmpty{display:flex;align-items:center;gap:12px;line-height:1.5;border-inline-start:2px solid var(--line);color:var(--muted);padding:9px 14px;margin:16px 0}
+.indexEmpty>.icon{color:var(--green);flex:none}
+.lookupFilters{display:flex;flex-wrap:wrap;gap:10px 16px;margin:15px 0}
+.lookupFilters label{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:13px;color:var(--muted)}
+.lookupFilters select{min-width:0;max-width:200px;width:auto;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:6px;font:inherit;padding:5px;min-height:38px}
+.lookupCount{color:var(--muted);font-size:13px;margin:12px 0 6px}
+.lookupCount:empty{margin:0}
+.lookupResults{display:block}
+.lookupResults>.indexEmpty{border:0;padding-inline:0}
+.moreLookup{margin:8px 0;color:var(--green)}
+.bookSearch .searchBox::placeholder{color:var(--muted);opacity:1}
+.bookSearch .searchBox{min-width:0;width:100%}
+@media(max-width:420px){
+ .focusPeriod,.lookupFilters select{min-height:44px}
+ .lookupFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .lookupFilters label{display:grid;gap:3px}
+ .lookupFilters select{width:100%;max-width:100%}
+ .bookSearch .searchTop{gap:3px}
+ .bookSearch .searchTop .ghost{min-height:40px;padding-inline:5px}
+ .indexRow.result{gap:8px}
+}
+
+/* Caderno • apresentação da seção de tarefas. */
+.taskOrganizer {
+  position:relative;
+  min-width:0;
+  margin:5px 0 12px;
+}
+.taskViewSwitch {
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  padding:3px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--paper);
+}
+.taskViewSwitch button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:32px;
+  padding:5px 12px;
+  border:1px solid transparent;
+  border-radius:5px;
+  color:var(--muted);
+  font-weight:600;
+  font-size:13px;
+  line-height:1.2;
+}
+.taskViewSwitch button[aria-pressed="true"] {background:var(--green);color:var(--greenText)}
+.taskViewSwitch button[aria-pressed="false"]:hover,.taskOptions summary:hover {background:var(--sel);color:var(--ink)}
+.taskOptions summary {
+  position:absolute;
+  inset-block-start:0;
+  inset-inline-end:0;
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-height:38px;
+  padding:5px 8px;
+  border-radius:6px;
+  color:var(--green);
+  cursor:pointer;
+  list-style:none;
+  font-size:13px;
+  font-weight:600;
+}
+.taskOptions summary::-webkit-details-marker {display:none}
+.taskOptions summary::after {
+  content:"";
+  width:6px;height:6px;
+  border-right:1.5px solid currentColor;
+  border-bottom:1.5px solid currentColor;
+  transform:translateY(-1px) rotate(45deg);
+}
+.taskOptions[open] summary::after {transform:translateY(2px) rotate(225deg)}
+.taskSelects {
+  margin:12px 0 2px;
+  padding:12px 0;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px 14px;
+  border-block:1px solid var(--line);
+}
+.taskSelects label {display:grid;align-content:start;gap:4px;min-width:0;font-size:12px;font-weight:600;color:var(--muted)}
+.taskSelects select {
+  width:100%;min-width:0;max-width:100%;min-height:38px;
+  padding:5px 8px;border:1px solid var(--line);border-radius:6px;
+  background:var(--paper);color:var(--ink);font:inherit;font-size:14px;font-weight:400;
+}
+.taskOverviewLine {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;margin:8px 0;color:var(--muted);font-size:12px}
+.taskOverviewLine #taskCount {margin:0;font-variant-numeric:tabular-nums}
+.taskOverviewLine [data-a="taskClear"] {color:var(--green);text-decoration:underline;text-underline-offset:3px;font-size:12px;min-height:30px}
+.taskLanes {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.taskLane {min-width:0}
+.taskLaneHead {display:flex;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.taskLaneHead h3 {margin:0;font:400 20px/1.25 var(--serif);letter-spacing:-.025em;color:var(--ink)}
+.taskLaneHead > span,.taskLaneHead small {font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.taskLane[data-status="done"] h3 {color:var(--muted)}
+.taskLaneEmpty,.taskFilterEmpty {color:var(--muted);font-size:14px;line-height:1.5;padding:9px 0;margin:0}
+.noDeadlineGroup h4,.taskOutsideFilter h3 {margin:8px 0 2px;font-size:13px;font-weight:600;color:var(--muted)}
+.taskOutsideFilter {border-left:2px solid var(--green);margin:12px 0;padding-inline-start:12px}
+.taskLanes[data-layout="columns"] .taskLaneHead {padding:8px 10px;border-top:2px solid var(--green);background:var(--sel)}
+.taskLanes[data-layout="columns"] .taskLane[data-status="done"] .taskLaneHead {border-top-color:var(--muted);background:var(--side)}
+.taskLanes[data-layout="columns"] .boardRecord.itemCard {grid-template-columns:minmax(0,1fr);padding:9px 4px}
+.taskLanes[data-layout="columns"] .boardRecord .boardItemActions {grid-area:auto;justify-self:start;padding-inline-start:25px}
+.taskLanes[data-layout="columns"] .boardTaskMeta:empty {display:none}
+.taskOrganizer :is(button,select,summary):focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+@media (min-width:780px) {
+  .taskLanes[data-layout="columns"] {grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+  .taskLanes[data-layout="columns"]:has(>.taskLane:only-child) {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:510px) {
+  .taskViewSwitch button {min-height:38px;padding-inline:9px}
+  .taskOptions summary {min-height:44px;padding-inline:5px}
+  .taskSelects {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .taskSelects label:last-child {grid-column:1/-1}
+  .taskSelects select {min-height:44px}
+  .taskLanes[data-layout="columns"] {gap:15px}
+}
+@media (max-width:310px) {
+  .taskOptions summary {position:static;width:max-content;margin-top:3px}
+}
+@media (min-width:960px) {
+  .taskLanes[data-layout="columns"] .boardRecord.itemCard {
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:1px 6px;
+  }
+  .taskLanes[data-layout="columns"] .boardRecord .itemHead {grid-column:1/-1}
+  .taskLanes[data-layout="columns"] .boardTaskMeta {grid-area:2/1}
+  .taskLanes[data-layout="columns"] .boardRecord .boardItemActions {grid-area:2/2;padding-inline-start:0;justify-self:end}
+}
+
+/* Hoje: a seleção ocupa uma página de papel; o índice de prazos vem em seguida. */
+.focusIndex .dayChoiceSection {
+  padding:clamp(15px,2.4vw,25px);
+  margin:5px 0 clamp(23px,3vw,34px);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-top:2px solid var(--green);
+  border-radius:3px 3px 8px 8px;
+}
+.focusIndex :is(.dayChoiceSection,.dayDueSection) h2 {
+  margin:0;
+  color:var(--ink);
+  font:400 clamp(22px,3.1vw,30px)/1.16 var(--serif);
+  letter-spacing:-.036em;
+  overflow-wrap:anywhere;
+}
+.dayChoiceHint,.dayChoiceEmpty,.dayChoiceState {
+  color:var(--muted);font-size:14px;line-height:1.45;
+}
+.dayChoiceHint {margin:6px 0 12px}
+.dayChoiceEmpty,.dayChoiceState {margin:12px 0 0}
+.dayChoiceList {padding:0;margin:10px 0 0;list-style:none}
+.dayChoiceRow {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;gap:2px 12px;
+  padding:5px 0;
+  border-top:1px solid var(--line);
+}
+.dayChoiceRow a.indexRow,.dayChoiceRow a {
+  min-width:0;
+  text-decoration:none;color:var(--ink);
+}
+.dayChoiceRow .indexRow.result {border:0;padding:8px 0}
+.dayChoiceRemove,.dayChoiceRetry,.dayChoiceButton {
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:5px;min-height:34px;max-width:100%;
+  line-height:1.25;
+  padding:5px 8px;
+  border-radius:6px;
+  font-size:12px;
+  color:var(--green);
+}
+.dayChoiceRemove {color:var(--muted);white-space:normal}
+.dayChoiceRemove:hover,.dayChoiceRetry:hover,.dayChoiceButton:hover {background:var(--sel)}
+.dayChoiceRow a:hover .itemName,.dayChoiceRow a:hover strong {text-decoration:underline;text-underline-offset:3px}
+.dayChoiceButton {border:1px solid transparent;justify-content:flex-start;padding:3px 5px}
+.dayChoiceButton[aria-pressed="true"] {border-color:var(--line);background:var(--sel);color:var(--ink)}
+.dayChoiceButton .icon,.dayChoiceRemove .icon {width:14px;height:14px;flex:none}
+.dayDueHint {font-size:12px;color:var(--muted)}
+.dayDueSection {margin:0 0 24px}
+.dayDueSection .indexList {margin-top:10px}
+.dayDueSection .focusDay h2 {font-size:18px;letter-spacing:-.02em}
+#dayChoiceStatus {color:var(--muted);font-size:13px;line-height:1.4}
+#dayChoiceStatus:empty {display:none}
+.dayChoiceRemove:focus-visible,.dayChoiceRetry:focus-visible,.dayChoiceButton:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:510px) {
+  .dayChoiceRemove,.dayChoiceRetry {min-height:44px}
+  .dayChoiceButton {min-height:38px}
+  .dayChoiceRow {gap:2px 6px}
+  .dayChoiceRow .indexRow.result {gap:6px}
+  .dayChoiceSection .indexGlyph {width:28px;height:28px}
+}
+.dayChoiceRow .indexCopy {flex:0 1 auto}
+.dayChoiceRow .indexRow>.icon {margin-inline-start:1px}
+.dayChoiceRemove {text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.dayChoiceRemove:hover {text-decoration-color:currentColor}
+.dayDueHint {margin:9px 0 0;line-height:1.45}
+@media(max-width:360px) {
+  /* O texto já identifica o tipo. O espaço fica com o nome e o quadro. */
+  .dayChoiceSection .indexGlyph {display:none}
+  .dayChoiceRow .indexRow.result {gap:3px}
+  .dayChoiceRemove {padding-inline:3px}
+  .dayChoiceRow {gap:3px}
+}
+.boardTaskMeta .dayChoiceOpen {
+  display:inline-flex;align-items:center;min-height:32px;
+  color:var(--green);font-size:13px;font-weight:600;
+  text-decoration:underline;text-underline-offset:3px;white-space:nowrap;
+}
+.dayChoiceOpen:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:510px) { .dayChoiceOpen{min-height:44px} }
+
+/* A transferência mantém o vocabulário das folhas do caderno. */
+dialog:has(.moveTaskForm) {width:min(506px,calc(100% - 24px));max-height:calc(100dvh - 18px);overflow:auto}
+.entryForm.moveTaskForm {
+  --move-edge:clamp(15px,3.8vw,25px);
+  padding:var(--move-edge);
+}
+.moveTaskForm .sheetTitle {margin:5px 0 11px}
+.moveTaskIdentity {
+  margin:0 0 14px;
+  padding:9px 12px;
+  border-inline-start:2px solid var(--green);
+  background:var(--side);
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.moveTaskIdentity {display:grid;gap:2px}
+.moveTaskIdentity strong {font-size:15px}
+.moveTaskIdentity span {font-size:13px;line-height:1.4;color:var(--muted)}
+.moveTaskForm .field {display:grid;gap:4px;min-width:0}
+.moveTaskForm select {width:100%;min-width:0;min-height:42px;padding:6px 10px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px}
+.moveTaskForm .moveImpact {margin-top:14px;min-width:0;overflow-wrap:anywhere}
+.moveImpact h3 {margin:0 0 4px;font:400 19px/1.2 var(--serif);letter-spacing:-.025em}
+.moveImpact p {margin:5px 0;color:var(--muted);font-size:13px;line-height:1.42}
+.movePeers {
+  margin:8px 0 3px;padding:0 7px 0 0;list-style:none;
+  max-block-size:min(17rem,25dvh);overflow:auto;
+  border-block:1px solid var(--line);overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+.movePeers li {
+  display:grid;grid-template-columns:3.1em minmax(0,1fr);align-items:baseline;
+  gap:7px;padding:6px 2px;font-size:14px;line-height:1.4;
+}
+.movePeers li+li {border-top:1px solid var(--line)}
+.movePeers .movePeerType {color:var(--muted);font-size:12px}
+.movePeers strong {font-weight:550;overflow-wrap:anywhere}
+.movePeers:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.moveTaskForm .actions {
+  position:sticky;bottom:calc(-1 * var(--move-edge));z-index:1;
+  margin:16px calc(-1 * var(--move-edge)) calc(-1 * var(--move-edge));
+  padding:10px var(--move-edge);border-top:1px solid var(--line);
+  background:var(--paper);
+}
+.moveReceipt {
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;
+  margin:8px 0;padding:7px 11px;border-inline-start:2px solid var(--green);
+  background:var(--side);font-size:14px;overflow-wrap:anywhere;
+}
+.moveReceipt a.moveReceiptLink {
+  display:inline-flex;align-items:center;min-height:32px;color:var(--green);
+  text-decoration:underline;text-underline-offset:3px;font-weight:600;
+}
+.moveReceiptLink:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.boardItemActions .moveTaskAction {color:var(--muted)}
+@media(max-width:510px) {
+  .moveTaskForm select,.moveTaskForm .actions button,.moveReceipt a.moveReceiptLink {min-height:44px}
+  .movePeers {max-block-size:min(23dvh,11rem)}
+  .moveTaskForm .actions {margin-top:12px}
+}
+
+/* Modelos: entrada no fichário, catálogo ilustrado e folha de revisão. */
+.newBoardActions {
+  display:grid;align-content:center;justify-items:center;gap:2px;
+  min-width:0;align-self:stretch;padding:9px 12px;
+  border:1px dashed var(--line);border-radius:9px;
+}
+.newBoardActions .addtile {
+  min-height:64px;padding:6px 10px;gap:7px;border:0;
+}
+.newBoardActions .templateEntry {
+  display:inline-flex;gap:5px;align-items:center;justify-content:center;
+  min-height:36px;padding:4px 9px;color:var(--green);
+  font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
+}
+.templateEntry:hover {background:var(--sel);border-radius:6px}
+dialog:has(:is(.templatePicker,.templateReview)) {
+  width:min(590px,calc(100% - 24px));max-height:calc(100dvh - 18px);
+  overflow:auto;overscroll-behavior:contain;scroll-padding-block:12px 78px;
+}
+.templatePicker,.templateReview {
+  --modelEdge:clamp(16px,3.5vw,28px);
+  padding:var(--modelEdge);min-width:0;color:var(--ink);overflow-wrap:anywhere;
+}
+.templatePicker .sheetTitle,.templateReview .sheetTitle {margin:6px 0 10px}
+.templatePicker>p,.templateReview>p {color:var(--muted);font-size:14px;line-height:1.45}
+.templateOptions {margin:16px 0 0;border-block:1px solid var(--line)}
+.templateOption {
+  display:flex;align-items:center;gap:14px;width:100%;
+  padding:13px 5px;text-align:start;color:var(--ink);
+}
+.templateOption+.templateOption {border-block-start:1px solid var(--line)}
+.templateOption:hover {background:var(--side);filter:none}
+.templateOption:focus-visible {outline:2px solid var(--focus);outline-offset:-2px}
+.templateArt {
+  display:grid;place-items:center;flex:none;width:79px;height:58px;
+  border-radius:3px;background:var(--p);color:var(--q);
+}
+.templateArt .engraving {width:100%;height:100%}
+.templateCopy {display:grid;gap:3px;flex:1;min-width:0}
+.templateCopy strong {
+  font:400 clamp(20px,2.4vw,25px)/1.13 var(--serif);letter-spacing:-.034em;
+}
+.templateDescription {color:var(--muted);font-size:14px;line-height:1.34}
+.templateCount {font-size:12px;color:var(--green);line-height:1.4}
+.templateOption>.icon {width:16px;height:16px;color:var(--muted)}
+.templateReview .templateNameField {margin:14px 0}
+.templateReview .templateSummary {font-size:13px;color:var(--green);line-height:1.45}
+.templateTasks {
+  min-inline-size:0;margin:18px 0 0;padding:0;border:0;
+}
+.templateTasks legend {
+  padding:0;color:var(--ink);font:400 21px/1.2 var(--serif);letter-spacing:-.032em;
+}
+.templateTasks>p {
+  margin:3px 0 8px;color:var(--muted);font-size:13px;line-height:1.4;
+}
+.templateTasks .templateTask {border-block-start:1px solid var(--line)}
+.templateReview .templateSummary {margin:3px 0 0;padding-top:8px;border-top:1px solid var(--line)}
+.templateReview #templateName::placeholder {color:var(--muted);opacity:1}
+.templateTask {margin:0;padding:10px 0 11px;min-width:0;border:0}
+.templateTaskLine,.templateStep {
+  display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;
+  gap:4px;min-width:0;
+}
+.templateTask input[type=checkbox] {
+  width:18px;height:18px;padding:0;margin:0;justify-self:center;accent-color:var(--green);
+}
+.templateTask [data-field=title] {
+  width:100%;min-width:0;min-height:36px;padding:5px 8px;
+  color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:5px;
+  display:block;font-family:inherit;font-size:14px;line-height:1.38;
+  resize:vertical;overflow-wrap:anywhere;field-sizing:content;
+}
+.templateTaskLine [data-field=title] {font-weight:600}
+.templateSteps {
+  display:grid;gap:5px;
+  margin:6px 0 0 14px;padding:0 0 0 12px;border-inline-start:1px solid var(--line);
+}
+.templateStep [data-field=title] {font-size:13px}
+.templateTask [data-field=title]:disabled {background:var(--side);color:var(--muted)}
+.templateTask :is(input,textarea,button):focus-visible {outline-offset:1px}
+.templatePicker .templateActions,.templateReview .templateActions {
+  position:sticky;z-index:1;bottom:0;
+  margin:16px calc(-1 * var(--modelEdge)) calc(-1 * var(--modelEdge));
+  padding:11px var(--modelEdge);border-top:1px solid var(--line);background:var(--paper);
+}
+.templateActions button:first-child:not(:last-child) {margin-inline-end:auto}
+.templateEmpty {
+  margin:12px 0;padding:9px 12px;background:var(--side);
+  border-inline-start:2px solid var(--green);line-height:1.4;
+}
+@media(max-width:510px) {
+  .newBoardActions .templateEntry,.templateActions button {min-height:44px}
+  .templateOption {gap:9px;padding:11px 2px}
+  .templateArt {width:58px;height:45px}
+  .templateTask [data-field=title],.templateReview .templateNameField input {min-height:40px}
+  .templateActions button {padding-inline:8px}
+}
+@media(max-width:355px) {
+  .templateOption {gap:8px}
+  .templateArt {width:44px;height:39px}
+  .templateReview .templateActions {gap:3px}
+  .templateSteps {padding-inline-start:7px}
+}
+
+@supports not (field-sizing:content) {
+  @media(max-width:510px) {
+    .templateTask textarea[data-field=title] {min-height:3.65em}
+  }
+}
+.templateTask textarea[data-field=title] {max-height:10rem}
+@supports (field-sizing:content) {
+  .templateTask textarea[data-field=title] {resize:none}
+}
+
+/* Revisão de um quadro: índice de leitura com retorno ao mesmo caderno. */
+.boardMast .heroActions a[data-a=boardReview],.boardReview .reviewBack {
+  display:inline-flex;gap:7px;align-items:center;min-height:38px;padding:5px 6px;
+  color:var(--green);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
+}
+.boardMast .heroActions a[data-a=boardReview]:hover,.boardReview .reviewBack:hover {background:var(--sel)}
+.boardReview {max-width:1050px;margin:0 auto;padding-bottom:12px;min-width:0;overflow-wrap:anywhere}
+.boardReview .reviewMast {margin:0;padding:0 0 16px;border-bottom:1px solid var(--line)}
+.boardReview .reviewBack {margin:0 0 8px;padding-inline:2px}
+.boardReview .reviewBack .icon,.boardMast .heroActions a[data-a=boardReview] .icon {width:15px;height:15px}
+.reviewMastBody {display:flex;align-items:center;gap:clamp(12px,2vw,24px);min-width:0}
+.reviewMastCopy {min-width:0}
+.reviewMastCopy .reviewBoardName {margin:0 0 3px;color:var(--green);font-size:14px;font-weight:650}
+.boardReview #reviewHeading {
+  margin:0;font:400 clamp(33px,4.4vw,56px)/1.04 var(--serif);letter-spacing:-.058em;color:var(--ink);
+}
+.reviewWindow {margin:7px 0 0;font-size:14px;line-height:1.42;color:var(--muted)}
+.reviewSeal {
+  position:relative;display:grid;place-items:center;flex:none;
+  width:clamp(72px,8vw,106px);height:clamp(62px,6.6vw,81px);
+  border:1px solid var(--line);border-radius:5px;background:var(--p);color:var(--q);
+}
+.reviewSeal::after {
+  content:'';position:absolute;inset:4px;border:1px solid currentColor;opacity:.28;pointer-events:none;
+}
+.reviewSeal .engraving {width:84%;height:80%}
+.reviewSection {min-width:0;padding:20px 0 0}
+.reviewSectionHead {display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:0 0 9px}
+.reviewSectionHead h2,.reviewSection>h2 {
+  margin:0;color:var(--ink);font:400 clamp(23px,2.8vw,32px)/1.13 var(--serif);letter-spacing:-.04em;
+}
+.reviewSectionHead .reviewCount {color:var(--muted);font-size:13px}
+.reviewGroup {margin:14px 0 0}
+.reviewGroup h3,.reviewCompleted summary {margin:0;font-size:14px;line-height:1.45;font-weight:650;color:var(--green)}
+.reviewList {list-style:none;margin:4px 0 0;padding:0;border-block:1px solid var(--line)}
+.reviewList>li+li {border-top:1px solid var(--line)}
+.boardReview .reviewRow {
+  display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;
+  padding:9px 4px;text-decoration:none;color:var(--ink);
+}
+.reviewRow>.icon {width:17px;height:17px;flex:none;color:var(--green)}
+.reviewRow>.icon:last-child {width:14px;height:14px;color:var(--muted)}
+.reviewRowCopy {display:grid;gap:2px;min-width:0;flex:1}
+.reviewRowCopy strong {font-size:15px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+.reviewRow .reviewMeta,.reviewRow .reviewProgress {font-size:13px;line-height:1.42;color:var(--muted)}
+.boardReview .reviewRow:hover {background:var(--side)}
+.boardReview .reviewRow:hover strong {text-decoration:underline;text-underline-offset:3px}
+.boardReview .reviewRow:focus-visible,.boardReview summary:focus-visible {outline:2px solid var(--focus);outline-offset:-2px}
+.reviewMore:not([open]) > summary > .reviewWhenOpen,
+.reviewMore[open] > summary > .reviewWhenClosed {display:none}
+.reviewSection :is(h2,h3)[tabindex="-1"]:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.reviewCompleted {margin:12px 0 0}
+.reviewCompleted summary {cursor:pointer;min-height:38px;padding:8px 3px}
+.reviewSection>p,.reviewGroup>p {color:var(--muted);font-size:14px;line-height:1.45}
+#reviewReflection {margin:18px 0 0;padding:15px 18px;background:var(--paper);border:1px solid var(--line);border-inline-start:2px solid var(--green);border-radius:3px}
+#reviewReflection .reviewSectionHead {margin-bottom:6px}
+#reviewReflection button,#reviewReflection a {min-height:38px}
+#reviewReflection a {text-underline-offset:3px}
+@media(min-width:790px){
+  .boardReview {
+    display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);column-gap:clamp(26px,4.3vw,64px);
+    grid-template-areas:"mast mast" "tasks routines" "tasks goals" "reflection reflection";align-items:start;
+  }
+  .reviewMast {grid-area:mast}
+  .reviewSection[data-review-section=tasks] {grid-area:tasks}
+  .reviewSection[data-review-section=routines] {grid-area:routines}
+  .reviewSection[data-review-section=goals] {grid-area:goals}
+  #reviewReflection {grid-area:reflection}
+}
+@media(max-width:789px) {
+  .reviewSection+.reviewSection {margin-top:16px;border-top:1px solid var(--line)}
+  #reviewReflection {margin-top:22px}
+}
+@media(max-width:510px){
+  .boardReview .reviewBack,.boardMast .heroActions a[data-a=boardReview],#reviewReflection :is(button,a) {min-height:44px}
+  .reviewSection {padding-top:16px}
+  .reviewRowCopy strong {font-size:15px}
+  .reviewSeal {width:65px;height:56px}
+  .reviewMastBody {gap:10px}
+  .reviewCompleted summary {min-height:44px}
+}
+@media(max-width:355px) {
+  .reviewMastCopy .reviewBoardName {font-size:13px}
+  .reviewSeal {width:49px;height:47px}
+  .boardReview #reviewHeading {font-size:30px}
+  .boardReview .reviewRow {gap:7px}
+  #reviewReflection {padding-inline:13px}
+}
+
+/* A reflexão conserva a folha que o caderno já usa para escrever. */
+dialog:has(.reflectionForm) {
+  width:min(556px,calc(100% - 24px));max-height:calc(100dvh - 18px);
+  overflow:auto;scroll-padding-block:8px 70px;
+}
+.entryForm.reflectionForm {--reflectionEdge:clamp(16px,3.5vw,26px);padding:var(--reflectionEdge)}
+.reflectionForm .sheetTitle {margin:6px 0 16px}
+.reflectionForm label.field+label.field {margin-top:12px}
+.reflectionForm :is(input,textarea)::placeholder {opacity:1;color:var(--muted)}
+.reflectionForm textarea[name=body] {
+  width:100%;min-width:0;min-height:108px;max-height:36dvh;
+  font:400 17px/1.5 var(--serif);color:var(--ink);background:var(--paper);resize:vertical;
+}
+.reflectionDraftStatus {margin-top:8px;min-height:1.4em;color:var(--muted);font-size:13px;line-height:1.4}
+.reflectionForm .actions {
+  position:sticky;bottom:0;z-index:1;margin:17px calc(-1 * var(--reflectionEdge)) calc(-1 * var(--reflectionEdge));
+  padding:10px var(--reflectionEdge);background:var(--paper);border-top:1px solid var(--line);
+}
+@media(max-width:510px) {
+  .reflectionForm .actions button,.reflectionForm select {min-height:44px}
+}
+
+.reviewLastCheck,.reviewCompletedHint,.reviewEmpty {font-size:13px;line-height:1.42;color:var(--muted)}
+.boardReview .reviewRoutine .reviewHistory {
+  display:inline-flex;align-items:center;min-height:32px;margin:-3px 0 3px 27px;
+  padding:3px 5px;color:var(--green);font-size:13px;text-decoration:underline;text-underline-offset:3px;
+}
+.reviewGoal .reviewProgress {color:var(--ink);font-weight:600}
+.reviewCompletedHint {margin:3px 0 7px}
+.reviewMore summary {width:fit-content;cursor:pointer;color:var(--green);font-size:13px;padding:7px 4px;min-height:34px}
+.reflectionDestination {margin:0 0 14px;border-inline-start:2px solid var(--green);padding:7px 10px;background:var(--side);color:var(--muted);font-size:13px}
+.reflectionDestination strong {color:var(--ink)}
+#reviewReflection>button {margin-top:9px}
+@media(min-width:790px) {
+  #reviewReflection {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-items:center}
+  #reviewReflection .reviewSectionHead,#reviewReflection>p {grid-column:1}
+  #reviewReflection>button {grid-area:1/2/span 2;margin:0;align-self:center}
+}
+@media(max-width:510px) {
+  .boardReview .reviewRoutine .reviewHistory,.reviewMore summary {min-height:44px}
+}
+
+/* O estado aberto é nativo. O chevron desenhado evita a variante emoji em WebKitGTK. */
+.boardReview :is(.reviewCompleted,.reviewMore)>summary {list-style:none}
+.boardReview :is(.reviewCompleted,.reviewMore)>summary::-webkit-details-marker {display:none}
+.boardReview :is(.reviewCompleted,.reviewMore)>summary::before {
+  content:'';display:inline-block;vertical-align:.12em;width:.44em;height:.44em;margin-inline:2px 10px;
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);
+}
+.boardReview :is(.reviewCompleted,.reviewMore)[open]>summary::before {transform:rotate(45deg);vertical-align:.23em}
+#reviewReflection>.reviewNotes {grid-column:1/-1;margin-top:14px;min-width:0}
+.reviewNotes h3 {margin:0;color:var(--ink);font-size:14px;font-weight:650}
+.reviewNotes .reviewList {margin-top:6px}
+#notice a[data-a=reflectionSaved] {
+  color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:3px;
+}
+.reflectionForm label.field .optional {font-weight:400;color:var(--muted)}
+.reviewMast .reviewReflectionJump {display:none}
+@media(max-width:789px) {
+  .reviewMast {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 6px}
+  .reviewMastBody {grid-column:1/-1}
+  .reviewMast .reviewBack {width:fit-content}
+  .reviewMast .reviewReflectionJump {
+    display:inline-flex;align-items:center;min-height:44px;
+    font-size:13px;color:var(--green);text-decoration:underline;text-underline-offset:3px;
+  }
+  #reviewReflection {scroll-margin-block:10px}
+}
+
+/* A pintura funciona como um marcador entre o trabalho do dia e a estante de quadros. */
+.overview .homeArtwork {
+  display:flex;align-items:center;gap:15px;min-width:0;
+  margin:14px 0 0;padding:11px 4px;border-block:1px solid var(--line);
+}
+.homeArtwork .homeArtThumb {
+  display:block;flex:none;width:clamp(80px,9.5vw,118px);aspect-ratio:2.15;
+  background:var(--side);border:1px solid var(--line);outline:1px solid var(--line);outline-offset:2px;
+}
+.homeArtThumb svg {display:block;width:100%;height:100%}
+.homeArtwork .homeArtCopy {display:grid;gap:2px;min-width:0;flex:1}
+.homeArtwork .homeArtTitle {font:400 clamp(19px,2vw,25px)/1.2 var(--serif);letter-spacing:-.035em;overflow-wrap:anywhere;color:var(--ink)}
+.homeArtwork .homeArtProgress,.homeArtwork .homeArtCopy p {color:var(--muted);font-size:13px;line-height:1.4}
+.homeArtwork .homeArtOpen,.homeArtwork [data-a=homeArtRetry],.homeRoutineClock [data-a=homeClockRetry] {
+  display:inline-flex;align-items:center;gap:5px;min-height:36px;color:var(--green);font-size:13px;
+  font-weight:600;text-decoration:underline;text-underline-offset:3px;line-height:1.3;
+}
+.homeArtwork .homeArtOpen:focus-visible,.homeArtwork [data-a=homeArtRetry]:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.homeRoutineClock {padding:12px 15px;border:1px solid var(--line);background:var(--paper);border-radius:8px;font-size:13px;color:var(--muted)}
+.homeRoutineClock p {margin:0;line-height:1.4}
+@media(max-width:600px){
+  .overview .homeArtwork {display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin-top:10px;padding:10px 3px}
+  .homeArtwork .homeArtThumb {grid-column:1;grid-row:1/span 2;width:78px;align-self:center}
+  .homeArtwork .homeArtCopy,.homeArtwork .homeArtOpen {grid-column:2}
+  .homeArtwork:not(:has(.homeArtThumb)) .homeArtCopy,.homeArtwork:not(:has(.homeArtThumb)) .homeArtOpen {grid-column:1/-1}
+  .homeArtwork .homeArtOpen,.homeArtwork [data-a=homeArtRetry],.homeRoutineClock [data-a=homeClockRetry] {min-height:44px;width:fit-content}
+}
+.homeArtActions {display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap}
+.homeArtActions .icon {width:14px;height:14px}
+@media(min-width:601px){
+  .homeArtwork .homeArtCopy {grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:1px 18px}
+  .homeArtCopy>.cap,.homeArtCopy>.homeArtTitle,.homeArtCopy>.homeArtProgress {grid-column:1}
+  .homeArtCopy>.homeArtActions {grid-column:2;grid-row:1/span 3;align-self:center}
+}
+@media(max-width:600px) {
+  .overview .homeArtwork:is([data-state=current],[data-state=complete]) {
+    grid-template-columns:clamp(52px,16vw,70px) minmax(0,1fr) auto;
+    gap:1px 9px;padding-block:11px;
+  }
+  .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtThumb {grid-area:1/1/span 3;width:100%}
+  .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtCopy {display:contents}
+  .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtCopy>.cap {grid-area:1/2}
+  .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtTitle {grid-area:2/2;font-size:19px}
+  .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtProgress {grid-area:3/2}
+  .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtActions {grid-area:1/3/span 3;width:5.1em}
+  .homeArtwork:is([data-state=current],[data-state=complete]) .homeArtOpen {width:100%;gap:3px}
+}

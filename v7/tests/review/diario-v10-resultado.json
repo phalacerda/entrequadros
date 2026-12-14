@@ -1,0 +1,20 @@
+{
+  "postgres": "17.12",
+  "migracoes": {
+    "001_up.sql": "39b0bb2a488b8adf0c25cd63a0d9d1aab682841c7a896cfde61934cb0850e4f9",
+    "002_up.sql": "7241cf32482033f055a56c2495168a44aea35e32f8d1c2629d8868b784dbbe43",
+    "002b_up.sql": "bf2f893e23c16dbfc42339d7b3ed943de2de31d1c1e52e2c8323d118569b4aef",
+    "003_up.sql": "2b7fac7d0b7bf412a0870b74f0247844dbeb12ba93b065b04e0700e66a36b20f",
+    "004_up.sql": "b83ff85a7bde0b7e4de38e7c8bc0d55c68af8d6ddc7e04601b06624f4a748340",
+    "004_down.sql": "47bd60e135c2757f6ab0c84b563b505a5b21716de2a28281c68e3f4f31b48b73"
+  },
+  "verificacoes": [
+    "Catálogo após 001/002/002b e migrações como papel sem SUPERUSER e sem BYPASSRLS.",
+    "Pré-migração, as exportações v4 e v6 sobrevivem a leitura após escrita. A conta B permanece vazia.",
+    "Catálogo v7, RLS forçada em tabelas de proprietário, acesso privado e sem EXECUTE direto no navegador.",
+    "Após 003, o caderno legado existente continua idêntico em A e isolado de B.",
+    "Na 003, o evento da cópia assinada preserva a origem; a paginação projeta a localização atual.",
+    "004 UP repetível projeta a origem e mantém destino, isolamento por conta, assinatura, ACL e versões.",
+    "004 DOWN repetível recupera a definição exata da 003. Ida e volta preservaram caderno, ledger e prova assinada."
+  ]
+}

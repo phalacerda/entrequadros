@@ -1,0 +1,201 @@
+{
+  "format": "entrequadros",
+  "version": 4,
+  "boards": [
+    {
+      "id": "c828963f-bfa8-49fe-a0d7-6db312de3b05",
+      "name": "Quarto",
+      "description": "",
+      "order": 0,
+      "rev": 1
+    },
+    {
+      "id": "35ca2a8e-1dec-4c90-a278-d9d079be23c5",
+      "name": "Casa",
+      "description": "Referências de medidas fictícias",
+      "order": 1,
+      "rev": 2
+    },
+    {
+      "id": "5c3fa406-2054-4a42-9a9b-ed02a18c0b8c",
+      "name": "Amigos",
+      "description": "",
+      "order": 2,
+      "rev": 1
+    },
+    {
+      "id": "c99a10f5-7b22-4fb5-a334-abd5848aafb7",
+      "name": "Vida pessoal",
+      "description": "",
+      "order": 3,
+      "rev": 1
+    },
+    {
+      "id": "1dc54792-9081-4a11-aebc-95d9fa8e38c8",
+      "name": "Trabalho",
+      "description": "",
+      "order": 4,
+      "rev": 1
+    }
+  ],
+  "items": [
+    {
+      "id": "23092516-dfc2-48f9-ba7e-a7d4c2cff9a0",
+      "boardId": "35ca2a8e-1dec-4c90-a278-d9d079be23c5",
+      "type": "note",
+      "title": "Medidas",
+      "rev": 2,
+      "createdAt": "2026-12-06T14:38:22.664Z",
+      "updatedAt": "2026-12-06T14:38:22.673Z",
+      "pinned": true,
+      "date": "",
+      "subtasks": [],
+      "links": [
+        "a5e84d8b-99b4-4cff-9c67-38fc2948c02c"
+      ],
+      "body": "## Prateleira\n\n- **Revisar**\n- `80 cm`\n\n> teste  \n🍃\n"
+    },
+    {
+      "id": "a5e84d8b-99b4-4cff-9c67-38fc2948c02c",
+      "boardId": "35ca2a8e-1dec-4c90-a278-d9d079be23c5",
+      "type": "goal",
+      "title": "Planejar a estante",
+      "rev": 3,
+      "createdAt": "2026-12-06T14:38:22.671Z",
+      "updatedAt": "2026-12-06T14:38:22.676Z",
+      "pinned": true,
+      "date": "2026-12-31",
+      "subtasks": [],
+      "links": [
+        "23092516-dfc2-48f9-ba7e-a7d4c2cff9a0",
+        "b442372f-080e-47e4-93ef-ef89467144a2"
+      ],
+      "current": 2,
+      "target": 5,
+      "unit": "prateleiras"
+    },
+    {
+      "id": "b442372f-080e-47e4-93ef-ef89467144a2",
+      "boardId": "35ca2a8e-1dec-4c90-a278-d9d079be23c5",
+      "type": "task",
+      "title": "Medir a sala",
+      "rev": 2,
+      "createdAt": "2026-12-06T14:38:22.668Z",
+      "updatedAt": "2026-12-06T14:38:22.675Z",
+      "pinned": true,
+      "date": "2027-01-02",
+      "subtasks": [
+        {
+          "id": "e54193ff-e231-4296-b856-e95a00c171a8",
+          "title": "Largura",
+          "done": true
+        },
+        {
+          "id": "273ec022-6f6c-41b2-8c69-85fa59aed25f",
+          "title": "Altura",
+          "done": false
+        }
+      ],
+      "links": [
+        "a5e84d8b-99b4-4cff-9c67-38fc2948c02c"
+      ],
+      "done": false
+    },
+    {
+      "id": "b9bbf3d2-176a-4bbd-836a-e63a1d4bba48",
+      "boardId": "c828963f-bfa8-49fe-a0d7-6db312de3b05",
+      "type": "note",
+      "title": "Medidas",
+      "rev": 1,
+      "createdAt": "2026-12-06T14:38:22.666Z",
+      "updatedAt": "2026-12-06T14:38:22.666Z",
+      "pinned": false,
+      "date": "",
+      "subtasks": [],
+      "links": [],
+      "body": "1 < 2 & 3 > 2.\nPasta_A, B*C, [literal] e \\arquivo.\n\n  fim  "
+    }
+  ],
+  "routines": [
+    {
+      "id": "15a05b81-3949-4a83-9df0-13122a231506",
+      "boardId": "35ca2a8e-1dec-4c90-a278-d9d079be23c5",
+      "title": "Organizar estante",
+      "frequency": "weekly",
+      "createdDay": "2024-01-01",
+      "changes": [
+        {
+          "day": "2024-01-01",
+          "state": "active"
+        },
+        {
+          "day": "2024-01-15",
+          "state": "paused"
+        }
+      ],
+      "rev": 2
+    },
+    {
+      "id": "7e26d577-7ab6-4c46-bda6-493b4719f37b",
+      "boardId": "35ca2a8e-1dec-4c90-a278-d9d079be23c5",
+      "title": "Revisar medidas",
+      "frequency": "daily",
+      "createdDay": "2024-01-01",
+      "changes": [
+        {
+          "day": "2024-01-01",
+          "state": "active"
+        }
+      ],
+      "rev": 1
+    },
+    {
+      "id": "87a1af47-e9be-4807-b2f8-df0ff60a2e1d",
+      "boardId": "c828963f-bfa8-49fe-a0d7-6db312de3b05",
+      "title": "Conferir esboços",
+      "frequency": "monthly",
+      "createdDay": "2024-01-01",
+      "changes": [
+        {
+          "day": "2024-01-01",
+          "state": "active"
+        },
+        {
+          "day": "2024-03-01",
+          "state": "archived"
+        }
+      ],
+      "rev": 2
+    }
+  ],
+  "routineChecks": [
+    {
+      "id": "4ebce60f-a7be-443b-a76b-d5ce0b3587b2",
+      "routineId": "15a05b81-3949-4a83-9df0-13122a231506",
+      "cycle": "2024-01-01",
+      "day": "2024-01-03",
+      "rev": 1
+    },
+    {
+      "id": "635c3efc-3498-498e-950b-d9fa15dcc9ab",
+      "routineId": "7e26d577-7ab6-4c46-bda6-493b4719f37b",
+      "cycle": "2024-01-09",
+      "day": "2024-01-09",
+      "rev": 1
+    },
+    {
+      "id": "b9d065e3-19bc-4730-9078-06bea4cb9dbb",
+      "routineId": "15a05b81-3949-4a83-9df0-13122a231506",
+      "cycle": "2024-01-08",
+      "day": "2024-01-11",
+      "rev": 1
+    },
+    {
+      "id": "cf79daae-c64d-49a7-bc3c-da3e89739ac7",
+      "routineId": "87a1af47-e9be-4807-b2f8-df0ff60a2e1d",
+      "cycle": "2024-02-01",
+      "day": "2024-02-17",
+      "rev": 1
+    }
+  ]
+}

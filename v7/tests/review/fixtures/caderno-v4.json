@@ -1,0 +1,122 @@
+{
+  "format": "entrequadros",
+  "version": 4,
+  "boards": [
+    {
+      "id": "99516537-d01e-4a14-bfb2-2272dce274e7",
+      "name": "Quarto",
+      "description": "",
+      "order": 0,
+      "rev": 1
+    },
+    {
+      "id": "1e306bca-4b40-40b1-a20b-1327fbba2bee",
+      "name": "Casa",
+      "description": "",
+      "order": 1,
+      "rev": 1
+    },
+    {
+      "id": "70aa169f-1a17-4950-babd-6b3521b744e4",
+      "name": "Amigos",
+      "description": "",
+      "order": 2,
+      "rev": 1
+    },
+    {
+      "id": "42401d1a-eab6-49f3-b07c-36b70a988c42",
+      "name": "Vida pessoal",
+      "description": "",
+      "order": 3,
+      "rev": 1
+    },
+    {
+      "id": "c0c9210e-0b63-4a59-bd30-47c740fe882e",
+      "name": "Trabalho",
+      "description": "",
+      "order": 4,
+      "rev": 1
+    }
+  ],
+  "items": [
+    {
+      "id": "020c3bae-1fef-4a03-bc36-99deb677ffc3",
+      "boardId": "1e306bca-4b40-40b1-a20b-1327fbba2bee",
+      "type": "note",
+      "title": "Rascunho de teste",
+      "rev": 1,
+      "createdAt": "2026-12-06T17:42:37.171Z",
+      "updatedAt": "2026-12-06T17:42:37.171Z",
+      "pinned": false,
+      "date": "",
+      "subtasks": [],
+      "links": [],
+      "body": "## Medidas\n\nTexto sintético · revisão v4."
+    },
+    {
+      "id": "47e71c77-ebf9-4651-8141-1749fb220b47",
+      "boardId": "1e306bca-4b40-40b1-a20b-1327fbba2bee",
+      "type": "goal",
+      "title": "Reunir esboços",
+      "rev": 2,
+      "createdAt": "2026-12-06T17:42:37.169Z",
+      "updatedAt": "2026-12-06T17:42:37.170Z",
+      "pinned": false,
+      "date": "",
+      "subtasks": [],
+      "links": [
+        "56b0ece7-c064-4619-b7a7-a0182d836e79"
+      ],
+      "current": 2,
+      "target": 8,
+      "unit": "folhas"
+    },
+    {
+      "id": "56b0ece7-c064-4619-b7a7-a0182d836e79",
+      "boardId": "1e306bca-4b40-40b1-a20b-1327fbba2bee",
+      "type": "task",
+      "title": "Conferir a medida sintética",
+      "rev": 2,
+      "createdAt": "2026-12-06T17:42:37.167Z",
+      "updatedAt": "2026-12-06T17:42:37.170Z",
+      "pinned": true,
+      "date": "2027-01-02",
+      "subtasks": [
+        {
+          "id": "c6e84f54-7afb-4b73-b825-e403bd711b1c",
+          "title": "Rever o esboço",
+          "done": false
+        }
+      ],
+      "links": [
+        "47e71c77-ebf9-4651-8141-1749fb220b47"
+      ],
+      "done": false
+    }
+  ],
+  "routines": [
+    {
+      "id": "8c86ec57-832f-40b3-9282-7a070c4990f6",
+      "boardId": "1e306bca-4b40-40b1-a20b-1327fbba2bee",
+      "title": "Conferir o caderno",
+      "frequency": "weekly",
+      "createdDay": "2026-11-02",
+      "changes": [
+        {
+          "day": "2026-11-02",
+          "state": "active"
+        }
+      ],
+      "rev": 1
+    }
+  ],
+  "routineChecks": [
+    {
+      "id": "20a95609-dd62-4a19-b01b-355a9ab3b6bb",
+      "routineId": "8c86ec57-832f-40b3-9282-7a070c4990f6",
+      "cycle": "2026-11-02",
+      "day": "2026-11-05",
+      "rev": 1
+    }
+  ]
+}
