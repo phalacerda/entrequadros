@@ -30,3 +30,8 @@ dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);b
 .plate-bed{--tint:#e8e9d9}.plate-house{--tint:#e1e8dc}.plate-cups{--tint:#f2e3d4}.plate-leaf{--tint:#e4e5d5}.plate-lamp{--tint:#e0e6e8}.messageCopy{color:var(--muted);margin:15px 0 22px}#workspace-status{margin:0}#workspace-status:not(:empty){padding:8px 18px;font-size:13px;color:var(--danger);background:var(--surface);border-bottom:1px solid var(--line)}.btn:disabled{cursor:default}.appMode #principal{display:flex}.appMode iframe{flex:1;min-width:0;min-height:0}
 
 .planUsage{width:100%;border-collapse:collapse;margin:1rem 0;font-variant-numeric:tabular-nums}.planUsage th,.planUsage td{padding:.55rem .2rem;text-align:right;border-bottom:1px solid var(--line)}.planUsage th:first-child{text-align:left}.planUsage tbody th{font-weight:500}
+/* ===== Direção B · rodada 2: páginas públicas, entrada e mensagens ===== */
+h1,h2,h3{font-weight:500;letter-spacing:-.02em}
+.btn{border-radius:999px;min-height:44px}
+.messagePage section,.entryCopy{background:var(--surface);border:1px solid var(--line);border-radius:4px;box-shadow:var(--shadow);padding:clamp(20px,3vw,34px)}
+.messagePage section{max-width:640px}
