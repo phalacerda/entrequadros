@@ -84,7 +84,7 @@ atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa conclu�
 ### Fora do redesenho
 Arquivo de quadros e notas, geração de pinturas por IA, cobrança e cotas continuam fora do piloto e não foram ligados.
 
-### Rodada 3 · diálogos e Fixados (só CSS em `caderno-vistas.css`)
+### Rodada 3 · diálogos e Fixados (só CSS em `caderno-vistas.css`) — aprovada pela dona do projeto em 14/12/2026
 - **Diálogos do caderno** (Novo, Mover, Excluir, Gerenciar rotina, Histórico): moldura de placa (raio 4px, linha 1px,
   sombra só no claro); título em serifa 500; ações em pílula ≥ 40px. O botão secundário ganha linha e fundo papel no hover.
   "Excluir" continua em `--error` com texto papel (7,7:1).
