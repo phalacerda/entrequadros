@@ -70,6 +70,16 @@ atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa conclu�
 | Título da rota | recebe foco programático ao navegar (contorno visível só com teclado, comportamento herdado mantido) |
 | Movimento | transições ≤ 150ms; `prefers-reduced-motion` remove transições das ações e placas |
 
-### Fora desta rodada
-Foco, Calendário, Busca, Revisão, Meu Quadrinho, Diário, Galeria, Conta e telas de entrada/erro recebem só os tokens novos;
-o redesenho delas vem nas próximas rodadas.
+### Rodada 2 · demais telas (só CSS, anexado aos arquivos existentes)
+- **Foco**: "Escolhidas para hoje", "Vencem hoje" e "Datas anteriores" viram placas; Hoje/Próximos 7 dias é uma pílula
+  segmentada com o período atual em musgo. "Datas anteriores" mantém a seta de abrir (desenhada em CSS, gira 90° ao abrir).
+- **Calendário**: folha do mês e agenda em placas. **Busca**: campo em pílula com contorno de foco no conjunto; resultados em
+  placa. **Revisão**: cabeçalho e seções em placas.
+- **Ateliê (Meu Quadrinho, Diário, Galeria) e Conta / Plano e uso**: painéis, pinturas, linhas do diário, itens da coleção e
+  seções da conta como placas (raio 4px, `--plate-shadow`); botões em pílula ≥ 40px; títulos em serifa peso 500.
+  Plano e uso continua informativo, sem mudança de texto nem de comportamento.
+- **Entrada, sessão encerrada e erro** (`site.css`): o conteúdo vira uma placa sobre o fundo de lona; botões em pílula ≥ 44px.
+  O botão "Continuar com Google" mantém o estilo atual (marca de terceiro).
+
+### Fora do redesenho
+Arquivo de quadros e notas, geração de pinturas por IA, cobrança e cotas continuam fora do piloto e não foram ligados.
