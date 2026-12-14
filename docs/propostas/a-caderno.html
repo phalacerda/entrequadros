@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Proposta A · Caderno com margem · Entrequadros</title>
+<style>
+/* Proposta A — "Caderno com margem". Mockup estático; não é código do app. */
+:root{
+  --paper:#f7f4ea; --sheet:#fffdf6; --rail:#efebdd; --ink:#1f2e26; --ink-2:#4d5a50; --ink-3:#5c6659;
+  --rule:#dcd6c4; --rule-strong:#8a826b; --moss:#2f5240; --moss-ink:#fffdf4; --moss-wash:#e3e9da;
+  --ochre:#8a5a12; --ochre-wash:#f4e6c8; --late:#8c2f22; --focus:#1c6a96;
+  --serif:"Iowan Old Style","Charter","Source Serif Pro",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#1b211d; --sheet:#222a24; --rail:#171c19; --ink:#ebeee5; --ink-2:#c3cabd; --ink-3:#9fa89a;
+  --rule:#3a453c; --rule-strong:#7d8a79; --moss:#a9cfa4; --moss-ink:#14251b; --moss-wash:#2c3a2f;
+  --ochre:#e6be76; --ochre-wash:#3b3221; --late:#ffb3a6; --focus:#8fd0ff;
+}}
+*{box-sizing:border-box} html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans)}
+a{color:inherit} button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+h1,h2,h3{font-family:var(--serif);font-weight:500;letter-spacing:-.01em;margin:0}
+.eyebrow{font:600 12px/1.2 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+/* Trilho claro: navegação recua, conteúdo lidera */
+.rail{background:var(--rail);border-right:1px solid var(--rule);padding:22px 14px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;font:500 22px/1 var(--serif);padding:0 8px;text-decoration:none}
+.brand img{width:26px;height:26px}
+.navgroup{display:flex;flex-direction:column;gap:2px}
+.navgroup .eyebrow{padding:0 10px 6px}
+.nav{display:flex;align-items:center;gap:10px;min-height:38px;padding:6px 10px;border-radius:8px;text-decoration:none;color:var(--ink-2);font-size:15px}
+.nav:hover{background:var(--moss-wash);color:var(--ink)}
+.nav[aria-current]{background:var(--sheet);color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--moss)}
+.nav .n{margin-left:auto;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.nav svg{width:18px;height:18px;flex:none}
+.rail .foot{margin-top:auto}
+.main{min-width:0}
+.top{display:flex;align-items:center;gap:12px;padding:14px clamp(16px,4vw,48px);border-bottom:1px solid var(--rule)}
+.crumbs{font-size:14px;color:var(--ink-3)} .crumbs b{color:var(--ink);font-weight:600}
+.top .sp{flex:1}
+.sync{font-size:13px;color:var(--ink-3);display:flex;gap:6px;align-items:center}
+.sync i{width:7px;height:7px;border-radius:50%;background:var(--moss);display:inline-block}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:9px;border:1px solid var(--rule-strong);background:var(--sheet);text-decoration:none;font-size:15px;font-weight:550;cursor:pointer}
+.btn.primary{background:var(--moss);color:var(--moss-ink);border-color:var(--moss)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn svg{width:18px;height:18px}
+.iconbtn{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--ink-2);cursor:pointer}
+.iconbtn:hover{background:var(--moss-wash)} .iconbtn svg{width:19px;height:19px}
+.page{padding:28px clamp(16px,4vw,48px) 64px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(24px,4vw,56px);max-width:1180px}
+.lede h1{font-size:clamp(34px,4.2vw,48px);line-height:1.05}
+.lede p{margin:6px 0 0;color:var(--ink-2)}
+.section{margin-top:34px}
+.sechead{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--ink);padding-bottom:8px}
+.sechead h2{font-size:24px}
+.sechead .count{color:var(--ink-3);font-size:14px}
+.sechead .sp{flex:1}
+.sechead a{font-size:14px;color:var(--moss);font-weight:600}
+/* Linhas do dia */
+.rows{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:8px 0 10px;border-bottom:1px solid var(--rule)}
+.check{width:40px;height:40px;display:grid;place-items:center;border:0;background:none;cursor:pointer}
+.check span{width:20px;height:20px;border:1.6px solid var(--rule-strong);border-radius:5px;display:block;background:var(--sheet)}
+.check.round span{border-radius:50%}
+.row .t{font-weight:550;min-width:0;overflow-wrap:anywhere}
+.row .m{grid-column:2;margin-top:-6px;font-size:13.5px;color:var(--ink-3);display:flex;gap:12px;flex-wrap:wrap}
+.tag{font-size:13.5px;color:var(--ink-2)}
+.due{font-weight:600;font-size:13.5px}
+.due.atrasada{color:var(--late)} .due.hoje{color:var(--ochre)}
+.due.atrasada::before{content:"Atrasada · "} .due.hoje::before{content:""}
+/* Índice dos quadros */
+.index{list-style:none;margin:0;padding:0}
+.entry{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--rule);text-decoration:none}
+.entry:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.plate{width:72px;height:48px;border-radius:6px;background:var(--moss-wash);display:grid;place-items:center;overflow:hidden;border:1px solid var(--rule)}
+.plate img{width:84px;opacity:.9}
+@media (prefers-color-scheme:dark){.plate img{filter:invert(.88) hue-rotate(180deg)}}
+.entry h3{font-size:23px;line-height:1.15}
+.entry .next{font-size:14.5px;color:var(--ink-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entry .next b{font-weight:600;color:var(--ink)}
+.entry .facts{text-align:right;font-size:13.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;line-height:1.6}
+.meter{display:inline-block;width:72px;height:4px;border-radius:2px;background:var(--rule);vertical-align:middle;margin-left:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--moss)}
+/* Margem: Ateliê e rotinas */
+.margin{display:flex;flex-direction:column;gap:28px;padding-top:6px}
+.atelier{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 14px 16px}
+.frame{border-radius:4px;overflow:hidden;box-shadow:0 1px 0 var(--rule-strong)}
+.frame svg{display:block}
+.atelier h3{font-size:21px;margin-top:12px;font-style:italic}
+.atelier p{margin:4px 0 0;font-size:14px;color:var(--ink-2)}
+.dots{display:flex;gap:4px;margin-top:10px}
+.dots i{flex:1;height:4px;border-radius:2px;background:var(--rule)} .dots i.on{background:var(--moss)}
+.atelier .links{display:flex;gap:14px;margin-top:12px;font-size:14px;font-weight:600}
+.atelier .links a{color:var(--moss)}
+.mini h2{font-size:19px;border-bottom:1px solid var(--rule);padding-bottom:6px}
+.mini .row{grid-template-columns:40px 1fr;padding:6px 0}
+.note{display:block;text-decoration:none;padding:12px 0;border-bottom:1px solid var(--rule)}
+.note b{font-family:var(--serif);font-weight:500;font-size:18px;display:block}
+.note span{font-size:13.5px;color:var(--ink-3)}
+/* Detalhe do quadro */
+.boardhead{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+.boardhead .plate{width:96px;height:64px}
+.boardhead .plate img{width:110px}
+.boardhead h1{font-size:clamp(36px,4.6vw,52px);line-height:1}
+.boardhead p{margin:6px 0 0;color:var(--ink-2)}
+.boardhead .acts{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pins{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px;align-items:center;font-size:14px;color:var(--ink-3)}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 11px;border:1px solid var(--rule);border-radius:999px;background:var(--sheet);font-size:14px;color:var(--ink);text-decoration:none}
+.chip svg{width:15px;height:15px;color:var(--ink-3)}
+.seg{display:inline-flex;border:1px solid var(--rule-strong);border-radius:9px;padding:2px;margin-left:auto}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:7px;font-size:14px;min-height:34px;cursor:pointer;color:var(--ink-2)}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.row.task{grid-template-columns:40px minmax(0,1fr) auto}
+.row.task .more{grid-row:1/3;grid-column:3}
+.row.done .t{color:var(--ink-3);text-decoration:line-through}
+.row.done .check span{background:var(--moss);border-color:var(--moss)}
+.addline{display:flex;gap:10px;align-items:center;padding:10px 0;color:var(--ink-3);border-bottom:1px solid var(--rule)}
+.addline input{flex:1;border:0;background:transparent;font:inherit;color:var(--ink);min-height:40px}
+.addline input::placeholder{color:var(--ink-3)}
+.goal{padding:12px 0 14px;border-bottom:1px solid var(--rule)}
+.goal b{font-family:var(--serif);font-weight:500;font-size:18px}
+.goal .num{display:flex;justify-content:space-between;font-size:14px;color:var(--ink-2);margin-top:2px;font-variant-numeric:tabular-nums}
+.goal .bar{height:6px;border-radius:3px;background:var(--rule);margin:8px 0 10px;overflow:hidden}
+.goal .bar i{display:block;height:100%;background:var(--moss)}
+.routine{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:0 6px;padding:6px 0;border-bottom:1px solid var(--rule)}
+.routine small{display:block;font-size:13px;color:var(--ink-3)}
+.routine.pausada{color:var(--ink-3)}
+.hint{font-size:13px;color:var(--ink-3);margin-top:8px}
+/* Celular */
+.tabbar{display:none}
+.mstrip{display:none}
+.mtop{display:none}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .rail,.top{display:none}
+  .mtop{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--rule);background:var(--paper);position:sticky;top:0;z-index:2}
+  .mtop b{font:500 19px/1.2 var(--serif);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .page{grid-template-columns:1fr;padding:18px 16px 96px;gap:8px}
+  .margin{gap:0}
+  .visao .margin{display:none}
+  .mstrip{display:block!important}
+  .quadro .margin{order:0;gap:24px;margin-top:22px}
+  .quadro .margin .mini,.quadro .margin .notes{display:block}
+  .atelier{display:grid;grid-template-columns:112px 1fr;gap:0 12px;align-items:center;padding:10px;margin-top:18px}
+  .atelier .frame{grid-row:1/4}
+  .atelier h3{margin:0;font-size:18px}
+  .atelier p{font-size:13px;margin:0}
+  .atelier .dots,.atelier .links a+a{display:none}
+  .atelier .links{margin-top:2px}
+  .entry{grid-template-columns:52px minmax(0,1fr);gap:12px}
+  .entry .plate{width:52px;height:40px}
+  .entry .plate img{width:64px}
+  .entry .facts{grid-column:2;text-align:left;margin-top:-6px}
+  .entry .next{white-space:normal}
+  .boardhead .plate{display:none}
+  .boardhead .acts{margin-left:0;width:100%}
+  .boardhead .acts .btn.primary{flex:1;justify-content:center}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;background:var(--sheet);border-top:1px solid var(--rule);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:3}
+  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;justify-content:center;font-size:11.5px;color:var(--ink-3);text-decoration:none;border-radius:8px}
+  .tabbar a[aria-current]{color:var(--ink);font-weight:650;background:var(--moss-wash)}
+  .tabbar svg{width:21px;height:21px}
+}
+@media (max-width:360px){.lede h1{font-size:32px}.boardhead h1{font-size:34px}.seg button{padding:5px 8px}}
+@media (prefers-reduced-motion:no-preference){.nav,.iconbtn,.btn{transition:background-color .15s}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../../v7/web/arte.js"></script>
+<script type="module">
+import {hoje,pintura,quadros,notaRecente,esc,proxima,doDia} from './dados.js';
+const I={
+ grid:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+ target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".5"/>',
+ cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+ search:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+ palette:'<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1.5-1.6-1.5-3 0-1 .8-2 2-2H17a4 4 0 0 0 4-4c0-4-4-7-9-7z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+ book:'<path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/>',
+ gallery:'<rect x="7" y="3" width="14" height="14" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12M7 14l4-4 4 4 2-2 4 4"/>',
+ user:'<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1-3.5 4-5 7-5s6 1.5 7 5"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+ pin:'<path d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8"/>',
+ note:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h5"/>',
+ tasks:'<path d="M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h11"/>',
+ back:'<path d="m15 5-7 7 7 7"/>',
+ moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+ boards:'<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
+};
+const ic=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';
+const tela=new URLSearchParams(location.search).get('tela')||'visao';
+const casa=quadros.find(q=>q.id==='casa');
+const abertas=q=>q.tarefas.length;
+const art=(s)=>'<div class="frame">'+window.quadrinhoArt(s,pintura.paleta)+'</div>';
+function rail(){
+  const nav=(icon,label,cur,n='')=>'<a class="nav" href="#"'+(cur?' aria-current="page"':'')+'>'+ic(icon)+label+(n!==''?'<span class="n">'+n+'</span>':'')+'</a>';
+  return '<nav class="rail" aria-label="Navegação principal"><a class="brand" href="#"><img src="../../v7/web/assets/emblema.svg" alt="">Entrequadros</a>'+
+   '<div class="navgroup"><span class="eyebrow">Caderno</span>'+nav('grid','Visão geral',tela==='visao')+nav('target','Foco')+nav('cal','Calendário')+nav('search','Buscar')+'</div>'+
+   '<div class="navgroup"><span class="eyebrow">Quadros</span>'+quadros.map(q=>'<a class="nav" href="#"'+(tela==='quadro'&&q.id==='casa'?' aria-current="page"':'')+'><span style="width:8px;height:8px;border-radius:2px;background:'+q.cor+';margin:0 5px" aria-hidden="true"></span>'+esc(q.nome)+'<span class="n">'+abertas(q)+'</span></a>').join('')+
+   '<a class="nav" href="#">'+ic('plus')+'Novo quadro</a></div>'+
+   '<div class="navgroup"><span class="eyebrow">Ateliê</span>'+nav('palette','Meu Quadrinho')+nav('book','Diário da pintura')+nav('gallery','Galeria')+'</div>'+
+   '<div class="navgroup foot">'+nav('user','Minha conta')+'</div></nav>';
+}
+function top(crumbs){
+  return '<header class="top"><div class="crumbs">'+crumbs+'</div><span class="sp"></span><span class="sync" role="status"><i></i>Salvo</span>'+
+   '<button class="iconbtn" aria-label="Tema escuro">'+ic('moon')+'</button><a class="btn primary" href="#">'+ic('plus')+'Novo</a></header>';
+}
+function mtop(title,back){
+  return '<header class="mtop">'+(back?'<a class="iconbtn" href="#" aria-label="Voltar para Visão geral">'+ic('back')+'</a>':'<img src="../../v7/web/assets/emblema.svg" alt="" width="24" height="24">')+
+   '<b>'+title+'</b><button class="iconbtn" aria-label="Buscar">'+ic('search')+'</button><a class="iconbtn" href="#" aria-label="Novo" style="background:var(--moss);color:var(--moss-ink)">'+ic('plus')+'</a></header>';
+}
+function tabbar(cur){
+  const t=(icon,label,k)=>'<a href="#"'+(cur===k?' aria-current="page"':'')+'>'+ic(icon)+label+'</a>';
+  return '<nav class="tabbar" aria-label="Navegação principal">'+t('grid','Início','visao')+t('boards','Quadros','quadro')+t('target','Foco')+t('palette','Ateliê')+t('user','Conta')+'</nav>';
+}
+function atelierCard(k=''){
+  return '<section class="atelier" aria-labelledby="at-t'+k+'">'+art(pintura.fase)+
+   '<div><span class="eyebrow">Ateliê · Fase 3 de 5</span><h3 id="at-t'+k+'">'+pintura.titulo+'</h3></div>'+
+   '<p>'+pintura.pontos+' de 16 pinceladas · hoje 0 de 2</p>'+
+   '<div class="dots" aria-hidden="true">'+[0,1,2,3,4].map(i=>'<i class="'+(i<=pintura.fase?'on':'')+'"></i>').join('')+'</div>'+
+   '<div class="links"><a href="#">Abrir Meu Quadrinho</a><a href="#">Diário</a></div></section>';
+}
+function visao(){
+  const dia=doDia();
+  const row=it=>'<li class="row"><button class="check'+(it.tipo==='rotina'?' round':'')+'" aria-label="'+(it.tipo==='rotina'?'Marcar rotina ':'Concluir ')+esc(it.t)+'"><span></span></button>'+
+    '<span class="t">'+esc(it.t)+'</span><span></span><span class="m"><span class="tag">'+esc(it.quadro)+'</span>'+
+    (it.due?'<span class="due '+it.due+'">'+(it.due==='hoje'?'Hoje':it.d)+'</span>':'<span>Rotina '+it.d.toLowerCase()+'</span>')+'</span></li>';
+  const entry=q=>{const n=proxima(q),g=q.metas[0];
+    return '<li><a class="entry" href="?tela=quadro"><span class="plate"><img src="../../v7/web/assets/'+q.arte+'.svg" alt=""></span>'+
+    '<span style="min-width:0"><h3>'+esc(q.nome)+'</h3><div class="next">'+(n?'Próxima: <b>'+esc(n.t)+'</b>'+(n.d?' · '+n.d:''):'Nada em aberto')+'</div></span>'+
+    '<span class="facts">'+abertas(q)+' em aberto'+(g?'<br>'+g.cur+' de '+g.tgt+' '+g.un+'<span class="meter"><i style="width:'+Math.round(g.cur/g.tgt*100)+'%"></i></span>':'')+'</span></a></li>';};
+  return '<div class="app visao">'+rail()+'<div class="main">'+top('<b>Visão geral</b>')+mtop('Visão geral')+
+   '<main class="page" id="principal" tabindex="-1"><div>'+
+   '<div class="lede"><div class="eyebrow">'+hoje.longo+'</div><h1>Visão geral</h1></div><div class="mstrip">'+atelierCard('m')+'</div>'+
+   '<section class="section" aria-labelledby="h-dia"><div class="sechead"><h2 id="h-dia">Para hoje</h2><span class="count">'+dia.length+' itens</span><span class="sp"></span><a href="#">Abrir Foco</a></div><ul class="rows">'+dia.map(row).join('')+'</ul></section>'+
+   '<section class="section" aria-labelledby="h-q"><div class="sechead"><h2 id="h-q">Meus quadros</h2><span class="count">5 quadros</span><span class="sp"></span><a href="#">Novo quadro</a></div><ul class="index">'+quadros.map(entry).join('')+'</ul></section>'+
+   '</div><aside class="margin" aria-label="Ateliê e anotações">'+atelierCard()+
+   '<section class="notes mini"><h2>Continuar escrevendo</h2><a class="note" href="#"><b>'+notaRecente.t+'</b><span>'+notaRecente.quadro+' · '+notaRecente.trecho+'</span></a></section>'+
+   '</aside></main></div>'+tabbar('visao')+'</div>';
+}
+function quadro(){
+  const q=casa;
+  const task=(t,done)=>'<li class="row task'+(done?' done':'')+'"><button class="check" aria-label="Concluir '+esc(t.t)+'"><span></span></button><span class="t">'+esc(t.t)+'</span>'+
+   '<button class="iconbtn more" aria-label="Mais ações para '+esc(t.t)+': mover, vincular, fixar, escolher para hoje, excluir">'+ic('more')+'</button>'+
+   '<span class="m">'+(t.d?'<span class="due '+(t.due||'')+'">'+t.d+'</span>':'')+(t.sub?'<span>'+t.sub[0]+' de '+t.sub[1]+' subtarefas</span>':'')+(t.links?'<span>'+t.links+' vínculo</span>':'')+(t.pin?'<span>Fixada</span>':'')+'</span></li>';
+  return '<div class="app quadro">'+rail()+'<div class="main">'+top('<a href="?tela=visao">Visão geral</a> / <b>Casa</b>')+mtop('Casa',true)+
+   '<main class="page" id="principal" tabindex="-1"><div>'+
+   '<div class="boardhead"><span class="plate"><img src="../../v7/web/assets/house.svg" alt=""></span><div><h1>Casa</h1><p>'+q.desc+'</p></div>'+
+   '<div class="acts"><a class="btn primary" href="#">'+ic('plus')+'Nova tarefa</a><button class="btn">'+ic('search')+'<span>Buscar</span></button><button class="iconbtn" aria-label="Mais ações do quadro: revisar, rotinas, editar, excluir">'+ic('more')+'</button></div></div>'+
+   '<div class="pins">'+ic('pin').replace('<svg','<svg width="16" height="16"')+'<span>Fixados</span><a class="chip" href="#">'+ic('note')+'Medidas</a><a class="chip" href="#">'+ic('target')+'Planejar a estante</a><a class="chip" href="#">'+ic('tasks')+'Medir a sala</a></div>'+
+   '<section class="section" aria-labelledby="h-t"><div class="sechead"><h2 id="h-t">Tarefas</h2><span class="count">2 em aberto</span><div class="seg" role="group" aria-label="Exibição"><button aria-pressed="true">Lista</button><button aria-pressed="false">Colunas</button></div></div>'+
+   '<ul class="rows">'+q.tarefas.map(t=>task(t)).join('')+'</ul><label class="addline">'+ic('plus').replace('<svg','<svg width="20" height="20"')+'<input placeholder="Adicionar tarefa e pressionar Enter" aria-label="Nova tarefa em Casa"></label>'+
+   '<p class="hint">Filtrar e ordenar · Concluídas (0)</p></section>'+
+   '</div><aside class="margin" aria-label="Metas, rotinas e notas de Casa">'+
+   '<section class="mini"><h2>Metas</h2>'+q.metas.map(g=>'<div class="goal"><b>'+g.t+'</b><div class="num"><span>'+g.cur+' de '+g.tgt+' '+g.un+'</span><span>até '+g.d+'</span></div><div class="bar"><i style="width:'+g.cur/g.tgt*100+'%"></i></div><button class="btn" style="min-height:36px">Atualizar progresso</button></div>').join('')+'</section>'+
+   '<section class="mini"><h2>Rotinas</h2>'+q.rotinas.map(r=>'<div class="routine '+r.estado+'"><button class="check round" aria-label="Marcar '+r.t+'"'+(r.estado==='pausada'?' disabled':'')+'><span></span></button><span>'+r.t+'<small>'+r.f+' · '+(r.estado==='pausada'?'pausada':'pendente hoje')+'</small></span></div>').join('')+'</section>'+
+   '<section class="mini notes"><h2>Notas</h2>'+q.notasLista.map(n=>'<a class="note" href="#"><b>'+n.t+'</b><span>'+n.trecho+'</span></a>').join('')+'</section>'+
+   '</aside></main></div>'+tabbar('quadro')+'</div>';
+}
+document.getElementById('root').innerHTML=tela==='quadro'?quadro():visao();
+</script>
+</body>
+</html>

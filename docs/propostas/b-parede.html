@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Proposta B · Parede do ateliê · Entrequadros</title>
+<style>
+/* Proposta B — "Parede do ateliê". Mockup estático; não é código do app. */
+:root{
+  --wall:#efe9da; --mat:#fbf7ec; --frame:#6d5a3c; --rail:#21392d; --rail-ink:#e9efe0; --rail-mute:#a9bba6;
+  --ink:#24302a; --ink-2:#55604f; --ink-3:#5e6758; --rule:#d8cfb8; --moss:#2c4f3c; --moss-ink:#fffdf2;
+  --wash:#e4e5d2; --late:#8c2f22; --soon:#8a5a12; --focus:#1c6a96;
+  --serif:"Iowan Old Style","Charter","Source Serif Pro",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --wall:#1d221e; --mat:#272e28; --frame:#a08a64; --rail:#121a15; --ink:#ecefe6; --ink-2:#c6ccbd; --ink-3:#a1aa9b;
+  --rule:#414b41; --moss:#a9cfa4; --moss-ink:#15251b; --wash:#323d33; --late:#ffb3a6; --soon:#e6be76; --focus:#8fd0ff;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.5 var(--sans)}
+a{color:inherit} button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:-.01em}
+.eyebrow{font:600 11.5px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.rail{background:var(--rail);color:var(--rail-ink);padding:22px 14px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;font:500 23px/1 var(--serif);padding:0 8px;text-decoration:none}
+.brand img{width:26px;filter:invert(1) brightness(1.6)}
+.rail .eyebrow{color:var(--rail-mute);padding:0 10px 6px}
+.nav{display:flex;align-items:center;gap:10px;min-height:38px;padding:6px 10px;border-radius:8px;text-decoration:none;font-size:15px;color:var(--rail-ink)}
+.nav[aria-current]{background:#e7eedd;color:#1d3326;font-weight:600}
+.nav svg{width:18px;height:18px}
+.rail .foot{margin-top:auto}
+.main{min-width:0}
+.top{display:flex;align-items:center;gap:12px;padding:14px clamp(16px,3vw,40px)}
+.top .sp{flex:1}
+.crumbs{font-size:14px;color:var(--ink-3)} .crumbs b{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--rule);background:var(--mat);font-size:15px;font-weight:550;text-decoration:none;cursor:pointer}
+.btn.primary{background:var(--moss);color:var(--moss-ink);border-color:var(--moss)}
+.btn svg{width:18px;height:18px}
+.iconbtn{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:50%;border:0;background:transparent;cursor:pointer;color:var(--ink-2)}
+.iconbtn svg{width:19px;height:19px}
+.page{padding:8px clamp(16px,3vw,40px) 64px;max-width:1240px}
+/* Herói: a pintura organiza a abertura */
+.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0;background:var(--mat);border:1px solid var(--rule);border-radius:4px;box-shadow:0 18px 40px -26px #3b2d1580;overflow:hidden}
+.hero .art{padding:18px;background:linear-gradient(var(--wash),var(--wash))}
+.hero .art>div{border:10px solid var(--frame);box-shadow:inset 0 0 0 6px var(--mat)}
+.hero .art svg{display:block}
+.hero .copy{padding:28px 30px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.hero h1{font-size:clamp(32px,3.6vw,46px);line-height:1.05}
+.hero h2{font-size:24px;font-style:italic}
+.hero p{margin:0;color:var(--ink-2)}
+.phase{display:flex;gap:4px;margin:6px 0 4px}.phase i{flex:1;height:5px;border-radius:3px;background:var(--rule)}.phase i.on{background:var(--moss)}
+.hero .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.today{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--ink-2)}
+.pill{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;background:var(--mat);border:1px solid var(--rule);font-size:14px;min-height:36px}
+.pill b{font-weight:600}
+.pill.late b{color:var(--late)}
+.sechead{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin:40px 0 16px}
+.sechead h2{font-size:30px}.sechead span{color:var(--ink-3);font-size:14px}.sechead .sp{flex:1}
+/* Parede de quadros emoldurados */
+.wallgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:26px}
+.plate{background:var(--mat);border:1px solid var(--rule);border-radius:4px;box-shadow:0 14px 30px -24px #3b2d15a0;display:flex;flex-direction:column}
+.plate .pic{margin:12px 12px 0;height:118px;display:grid;place-items:center;border-radius:2px;overflow:hidden}
+.plate .pic img{width:190px}
+@media (prefers-color-scheme:dark){.plate .pic img,.bhead .pic img{filter:invert(.88) hue-rotate(180deg)}}
+.plate .body{padding:14px 18px 16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.plate h3{font-size:25px;display:flex;align-items:center;gap:8px}
+.plate h3 a{text-decoration:none}
+.plate h3 small{font:500 13px var(--sans);color:var(--ink-3);margin-left:auto}
+.mini{list-style:none;margin:0;padding:0}
+.mini li{display:grid;grid-template-columns:36px 1fr;align-items:center;gap:6px;border-top:1px solid var(--rule);padding:4px 0;font-size:14.5px}
+.mini li span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mini small{display:block;font-size:12.5px;color:var(--ink-3)} .mini small.late{color:var(--late)} .mini small.soon{color:var(--soon)}
+.check{width:36px;height:36px;display:grid;place-items:center;background:none;border:0;cursor:pointer}
+.check span{width:18px;height:18px;border:1.6px solid var(--ink-3);border-radius:50%}
+.gbar{font-size:13px;color:var(--ink-2);display:flex;align-items:center;gap:8px}
+.gbar i{flex:1;height:5px;border-radius:3px;background:var(--rule);overflow:hidden;position:relative}
+.gbar i b{position:absolute;inset:0 auto 0 0;background:var(--moss)}
+/* Detalhe do quadro */
+.bhead{display:grid;grid-template-columns:260px 1fr;background:var(--mat);border:1px solid var(--rule);border-radius:4px;overflow:hidden}
+.bhead .pic{display:grid;place-items:center;background:#e6ecdc;min-height:150px}
+.bhead .pic img{width:230px}
+.bhead .copy{padding:22px 26px;display:flex;flex-direction:column;gap:6px}
+.bhead h1{font-size:clamp(38px,4.4vw,54px);line-height:1}
+.bhead p{margin:0;color:var(--ink-2)}
+.bhead .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:26px;align-items:start}
+.col{background:var(--mat);border:1px solid var(--rule);border-radius:4px;padding:14px 16px}
+.col h2{font-size:22px;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.col h2 small{font:500 13px var(--sans);color:var(--ink-3);margin-left:auto}
+.card{border-top:1px solid var(--rule);padding:10px 0;display:grid;grid-template-columns:36px 1fr auto;gap:2px 6px;align-items:center}
+.card .t{font-weight:550}
+.card .m{grid-column:2/4;font-size:13px;color:var(--ink-3);display:flex;gap:10px;flex-wrap:wrap}
+.card .m .late{color:var(--late);font-weight:600}.card .m .soon{color:var(--soon);font-weight:600}
+.goal{border-top:1px solid var(--rule);padding:12px 0}
+.goal b{font-family:var(--serif);font-weight:500;font-size:19px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:5px 12px;border-radius:999px;border:1px solid var(--rule);background:var(--mat);font-size:14px;min-height:34px}
+.tabbar,.mtop{display:none}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}.rail,.top{display:none}
+  .mtop{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;background:var(--rail);color:var(--rail-ink);position:sticky;top:0;z-index:2}
+  .mtop b{font:500 19px var(--serif);flex:1}.mtop .iconbtn{color:var(--rail-ink)}
+  .page{padding:14px 14px 96px}
+  .hero{grid-template-columns:1fr}.hero .art{padding:10px}.hero .art>div{border-width:7px}.hero .copy{padding:16px 18px 20px}
+  .sechead h2{font-size:26px}
+  .hero h1{font-size:30px}.hero h2{font-size:21px}
+  .wallgrid{grid-template-columns:1fr;gap:18px}
+  .bhead{grid-template-columns:1fr}.bhead .pic{min-height:110px}.bhead .pic img{width:170px}.bhead .copy{padding:16px 18px}
+  .cols{grid-template-columns:1fr;gap:16px}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;background:var(--rail);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:3}
+  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;justify-content:center;font-size:11.5px;color:var(--rail-mute);text-decoration:none;border-radius:10px}
+  .tabbar a[aria-current]{color:#1d3326;background:#e7eedd;font-weight:650}.tabbar svg{width:21px;height:21px}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../../v7/web/arte.js"></script>
+<script type="module">
+import {hoje,pintura,quadros,esc,doDia} from './dados.js';
+const I={grid:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>',
+ cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',search:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+ palette:'<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1.5-1.6-1.5-3 0-1 .8-2 2-2H17a4 4 0 0 0 4-4c0-4-4-7-9-7z"/>',
+ book:'<path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/>',gallery:'<rect x="7" y="3" width="14" height="14" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12"/>',
+ user:'<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1-3.5 4-5 7-5s6 1.5 7 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+ back:'<path d="m15 5-7 7 7 7"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',review:'<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>',loop:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/>'};
+const ic=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';
+const tela=new URLSearchParams(location.search).get('tela')||'visao';
+const casa=quadros.find(q=>q.id==='casa');
+const tint={quarto:'#e8e6d6',casa:'#e3ead9',amigos:'#f1e1d6',vida:'#dfe6e6',trabalho:'#efe5cd'};
+function rail(){const n=(i,l,c)=>'<a class="nav" href="#"'+(c?' aria-current="page"':'')+'>'+ic(i)+l+'</a>';
+ return '<nav class="rail" aria-label="Navegação principal"><a class="brand" href="#"><img src="../../v7/web/assets/emblema.svg" alt="">Entrequadros</a>'+
+ '<div>'+n('grid','Visão geral',tela==='visao')+'</div><div><div class="eyebrow">Caderno</div>'+n('target','Foco')+n('cal','Calendário')+n('search','Buscar')+'</div>'+
+ '<div><div class="eyebrow">Quadros</div>'+quadros.map(q=>n('', '<span style="width:8px;height:8px;border-radius:50%;background:'+q.cor+';margin:0 5px"></span>'+q.nome, tela==='quadro'&&q.id==='casa').replace('<svg','<svg style="display:none"')).join('')+'</div>'+
+ '<div><div class="eyebrow">Ateliê</div>'+n('palette','Meu Quadrinho')+n('book','Diário da pintura')+n('gallery','Galeria')+'</div><div class="foot">'+n('user','Minha conta')+'</div></nav>';}
+const top=c=>'<header class="top"><div class="crumbs">'+c+'</div><span class="sp"></span><button class="iconbtn" aria-label="Buscar">'+ic('search')+'</button><a class="btn primary" href="#">'+ic('plus')+'Novo</a></header>';
+const mtop=(t,b)=>'<header class="mtop">'+(b?'<a class="iconbtn" href="#" aria-label="Voltar">'+ic('back')+'</a>':'')+'<b>'+t+'</b><button class="iconbtn" aria-label="Buscar">'+ic('search')+'</button><button class="iconbtn" aria-label="Novo">'+ic('plus')+'</button></header>';
+const tabbar=c=>{const t=(i,l,k)=>'<a href="#"'+(c===k?' aria-current="page"':'')+'>'+ic(i)+l+'</a>';return '<nav class="tabbar" aria-label="Navegação principal">'+t('grid','Início','visao')+t('target','Foco')+t('cal','Calendário')+t('palette','Quadrinho')+t('more','Mais','quadro')+'</nav>';};
+function visao(){
+ const dia=doDia();const late=dia.filter(d=>d.due==='atrasada').length,hj=dia.filter(d=>d.due==='hoje').length,rot=dia.filter(d=>d.tipo==='rotina').length;
+ const plate=q=>{const g=q.metas[0];return '<article class="plate"><div class="pic" style="background:'+tint[q.id]+'"><img src="../../v7/web/assets/'+q.arte+'.svg" alt=""></div><div class="body">'+
+  '<h3><a href="?tela=quadro">'+esc(q.nome)+'</a><small>'+q.tarefas.length+' em aberto</small></h3><ul class="mini">'+q.tarefas.slice(0,2).map(t=>'<li><button class="check" aria-label="Concluir '+esc(t.t)+'"><span></span></button><span>'+esc(t.t)+(t.d?'<small class="'+(t.due==='atrasada'?'late':t.due==='hoje'?'soon':'')+'">'+(t.due==='atrasada'?'Atrasada · ':'')+t.d+'</small>':'')+'</span></li>').join('')+'</ul>'+
+  (g?'<div class="gbar">'+esc(g.t)+'<i><b style="width:'+g.cur/g.tgt*100+'%"></b></i>'+g.cur+'/'+g.tgt+'</div>':'')+'</div></article>';};
+ return '<div class="app">'+rail()+'<div class="main">'+top('<b>Visão geral</b>')+mtop('Entrequadros')+'<main class="page" id="principal" tabindex="-1">'+
+ '<section class="hero" aria-labelledby="h1"><div class="art"><div>'+window.quadrinhoArt(pintura.fase,pintura.paleta)+'</div></div><div class="copy"><span class="eyebrow">'+hoje.longo+'</span><h1 id="h1">Boa tarde.</h1>'+
+ '<h2>'+pintura.titulo+'</h2><div class="phase" aria-hidden="true">'+[0,1,2,3,4].map(i=>'<i class="'+(i<=pintura.fase?'on':'')+'"></i>').join('')+'</div><p>Fase 3 de 5 · '+pintura.faseNome+' · '+pintura.pontos+' de 16 pinceladas. Hoje 0 de 2.</p>'+
+ '<div class="acts"><a class="btn primary" href="#">Abrir Foco de hoje</a><a class="btn" href="#">Meu Quadrinho</a></div></div></section>'+
+ '<div class="today"><span class="pill late"><b>'+late+'</b> atrasadas</span><span class="pill"><b>'+hj+'</b> vencem hoje</span><span class="pill"><b>'+rot+'</b> rotinas pendentes</span><span class="pill">Continuar: <b>Lista de leituras</b></span></div>'+
+ '<div class="sechead"><h2>Meus quadros</h2><span>5 quadros</span><span class="sp"></span><a class="btn" href="#">'+ic('plus')+'Novo quadro</a></div><div class="wallgrid">'+quadros.map(plate).join('')+'</div>'+
+ '</main></div>'+tabbar('visao')+'</div>';}
+function quadro(){const q=casa;
+ const card=t=>'<div class="card"><button class="check" aria-label="Concluir '+esc(t.t)+'"><span></span></button><span class="t">'+esc(t.t)+'</span><button class="iconbtn" aria-label="Mais ações">'+ic('more')+'</button><span class="m">'+(t.d?'<span class="'+(t.due==='hoje'?'soon':'')+'">'+t.d+'</span>':'')+(t.sub?'<span>'+t.sub[0]+'/'+t.sub[1]+' subtarefas</span>':'')+'</span></div>';
+ return '<div class="app">'+rail()+'<div class="main">'+top('<a href="?tela=visao">Visão geral</a> / <b>Casa</b>')+mtop('Casa',true)+'<main class="page" id="principal" tabindex="-1">'+
+ '<section class="bhead"><div class="pic"><img src="../../v7/web/assets/house.svg" alt=""></div><div class="copy"><span class="eyebrow">Quadro</span><h1>Casa</h1><p>'+q.desc+'</p>'+
+ '<div class="acts"><a class="btn primary" href="#">'+ic('plus')+'Nova tarefa</a><button class="btn">'+ic('review')+'Revisar</button><button class="btn">'+ic('edit')+'Editar</button><button class="iconbtn" aria-label="Mais ações do quadro">'+ic('more')+'</button></div></div></section>'+
+ '<div class="chips"><span class="eyebrow" style="align-self:center">Fixados</span><span class="chip">Medidas</span><span class="chip">Planejar a estante</span><span class="chip">Medir a sala</span></div>'+
+ '<div class="cols"><section class="col"><h2>Tarefas<small>2 em aberto</small></h2>'+q.tarefas.map(card).join('')+'</section>'+
+ '<section class="col"><h2>Metas<small>1</small></h2>'+q.metas.map(g=>'<div class="goal"><b>'+g.t+'</b><div class="gbar" style="margin:8px 0">'+g.cur+' de '+g.tgt+' '+g.un+'<i><b style="width:'+g.cur/g.tgt*100+'%"></b></i></div><button class="btn">Atualizar progresso</button></div>').join('')+
+ '<h2 style="margin-top:14px">Rotinas<small>2</small></h2>'+q.rotinas.map(r=>'<div class="card"><button class="check" aria-label="Marcar '+r.t+'"'+(r.estado==='pausada'?' disabled':'')+'><span></span></button><span class="t">'+r.t+'</span><span></span><span class="m">'+r.f+' · '+r.estado+'</span></div>').join('')+'</section>'+
+ '<section class="col"><h2>Notas<small>1</small></h2>'+q.notasLista.map(n=>'<div class="goal"><b>'+n.t+'</b><p style="margin:4px 0 0;color:var(--ink-3);font-size:14px">'+n.trecho+'</p></div>').join('')+'</section></div>'+
+ '</main></div>'+tabbar('quadro')+'</div>';}
+document.getElementById('root').innerHTML=tela==='quadro'?quadro():visao();
+</script>
+</body>
+</html>
