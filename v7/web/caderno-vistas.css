@@ -778,3 +778,19 @@ dialog .actions button:not(.primary):not(.destructive):hover{border-color:var(--
 .boardMast~.fixedSection .detailChip{border-radius:999px;padding:5px 12px;min-height:32px;display:inline-flex;align-items:center;gap:6px}
 .boardMast~.fixedSection .detailChip:hover{border-color:var(--muted)}
 @media (pointer:coarse){.boardMast~.fixedSection .detailChip{min-height:44px}}
+
+/* Cabeçalho do quadro: gravura emoldurada dentro da placa; título e ações na mesma coluna. */
+.boardMast .boardSeal{border:1px solid var(--line);border-radius:2px;box-shadow:inset 0 0 0 4px var(--paper)}
+.boardMast .heroActions{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center;width:auto;max-width:none}
+@media(min-width:560px){
+  .boardHero.boardMast{display:grid;grid-template-columns:clamp(130px,16vw,200px) minmax(0,1fr);grid-template-rows:1fr auto;padding:16px;column-gap:clamp(16px,2vw,28px)}
+  .boardMast .boardIdentity{display:contents}
+  .boardMast .boardSeal{grid-column:1;grid-row:1/3;min-height:0;aspect-ratio:4/3;align-self:center;padding:10px}
+  .boardMast .boardSeal .engraving{width:100%}
+  .boardMast .boardHeadCopy{grid-column:2;grid-row:1;align-self:end;padding:4px 0 0}
+  .boardMast .heroActions{grid-column:2;grid-row:2;align-self:start;margin-left:0;padding:12px 0 2px}
+}
+@media(max-width:559.98px){
+  .boardMast .boardSeal{margin:16px 16px 0;min-height:96px}
+  .boardMast .heroActions{margin-left:0}
+}

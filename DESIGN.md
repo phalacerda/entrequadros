@@ -56,7 +56,7 @@ atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa conclu�
   escrita e rotinas em placas → Meus quadros (3 colunas ≥ 810px, 2 até 650px, 1 abaixo).
 - **Placa de quadro**: ilustração 118px, nome em serifa 25px, contagem de tarefas abertas, até 2 tarefas por prazo (cada
   título em no máximo 2 linhas, com reticências) e a meta em andamento. A placa inteira é um único link; não há controles dentro dela.
-- **Quadro**: cabeçalho-placa (ilustração ≤ 240px | título serifa 36–52px | ações em pílulas 40px) → Fixados → colunas
+- **Quadro**: cabeçalho-placa com a gravura emoldurada dentro dela (moldura 1px + passe-partout 4px, 4:3, 130–200px) à esquerda e título serifa 36–52px e ações em pílulas 40px na mesma coluna; abaixo de 560px a gravura vai para o topo, emoldurada com 16px de margem → Fixados → colunas
   Tarefas 1,7fr | Metas, Rotinas e Notas 1fr (≥ 1100px), uma coluna abaixo. "Nova tarefa" é a ação principal.
 - **Celular**: barra inferior atual (Início, Foco, Calendário, Quadrinho, Mais). Validado em 390 e 320 px sem rolagem lateral.
 
