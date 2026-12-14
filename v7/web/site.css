@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
-:root{color-scheme:light dark;--paper:#fbf9f2;--surface:#fffdf7;--ink:#273a2e;--muted:#565f52;--moss:#294e3b;--onmoss:#fffef6;--wash:#e8ebde;--line:#d3d5c5;--line-dark:#a6b29e;--danger:#842d29;--focus:#166899;--shadow:0 12px 34px #342b1721;--serif:Georgia,'Times New Roman',serif;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--paper:#202620;--surface:#282f28;--ink:#e9eee4;--muted:#bdc7b8;--moss:#b7d3b0;--onmoss:#1e3223;--wash:#343f34;--line:#485446;--line-dark:#7b8878;--danger:#ffb5aa;--focus:#98d7ff;--shadow:0 12px 32px #0003}}
+:root{color-scheme:light dark;--paper:#efe9da;--surface:#fbf7ec;--ink:#24302a;--muted:#55604f;--moss:#2c4f3c;--onmoss:#fffdf2;--wash:#e4e5d2;--line:#d8cfb8;--line-dark:#8a826b;--danger:#8c2f22;--focus:#1c6a96;--shadow:0 14px 30px -24px #3b2d15a0;--serif:'Iowan Old Style','Charter','Source Serif Pro',Georgia,'Times New Roman',serif;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--paper:#1d221e;--surface:#272e28;--ink:#ecefe6;--muted:#c6ccbd;--moss:#a9cfa4;--onmoss:#15251b;--wash:#323d33;--line:#414b41;--line-dark:#7d8a79;--danger:#ffb3a6;--focus:#8fd0ff;--shadow:0 14px 30px -24px #000c}}
 html{height:100%;scroll-padding-top:1rem}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:var(--moss);text-underline-offset:.18em}button,a,input{font:inherit}button{cursor:pointer}button:disabled{cursor:wait;opacity:.65}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:4px}button{color:inherit}main:focus{outline:none}
@@ -30,3 +30,8 @@ dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);b
 .plate-bed{--tint:#e8e9d9}.plate-house{--tint:#e1e8dc}.plate-cups{--tint:#f2e3d4}.plate-leaf{--tint:#e4e5d5}.plate-lamp{--tint:#e0e6e8}.messageCopy{color:var(--muted);margin:15px 0 22px}#workspace-status{margin:0}#workspace-status:not(:empty){padding:8px 18px;font-size:13px;color:var(--danger);background:var(--surface);border-bottom:1px solid var(--line)}.btn:disabled{cursor:default}.appMode #principal{display:flex}.appMode iframe{flex:1;min-width:0;min-height:0}
 
 .planUsage{width:100%;border-collapse:collapse;margin:1rem 0;font-variant-numeric:tabular-nums}.planUsage th,.planUsage td{padding:.55rem .2rem;text-align:right;border-bottom:1px solid var(--line)}.planUsage th:first-child{text-align:left}.planUsage tbody th{font-weight:500}
+/* ===== Direção B · rodada 2: páginas públicas, entrada e mensagens ===== */
+h1,h2,h3{font-weight:500;letter-spacing:-.02em}
+.btn{border-radius:999px;min-height:44px}
+.messagePage section,.entryCopy{background:var(--surface);border:1px solid var(--line);border-radius:4px;box-shadow:var(--shadow);padding:clamp(20px,3vw,34px)}
+.messagePage section{max-width:640px}

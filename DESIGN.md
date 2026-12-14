@@ -6,3 +6,87 @@
 - As imagens em docs/referencias são referência anterior, não a especificação do redesign; algumas capturas registram estados de carregamento de teste.
 - Repense cores/tipografia/material com tokens semânticos e estados pareados nos temas. Registre decisões novas neste documento, com contraste e comportamento responsivo.
 
+
+---
+
+## Direção escolhida: B · Parede do ateliê (rodada 1, dez/2026)
+A pintura emoldurada abre a Visão geral; quadros são placas emolduradas; trilho verde-musgo da v7 mantido.
+Proposta e comparação: `docs/propostas/`. Diagnóstico da v28: `docs/diagnostico/`. Antes/depois: `docs/rodada-1/`.
+
+### Tokens (mesmos valores nos três documentos)
+O app tem três documentos com nomes de variável próprios. Os valores são iguais e o teste `v7/tests/tokens.mjs` impede
+divergência. Novos tokens só de B vivem em `caderno-vistas.css` (`--frame`, `--plate-shadow`, `--radius-plate`).
+
+| Papel | Claro | Escuro | `editor.css` | `quadrinho.css` (moldura) | `site.css` (público) |
+|---|---|---|---|---|---|
+| Fundo (parede) | `#efe9da` | `#1d221e` | `--canvas` | `--paper` | `--paper` |
+| Superfície (passe-partout) | `#fbf7ec` | `#272e28` | `--paper` | `--card` | `--surface` |
+| Tinta | `#24302a` | `#ecefe6` | `--ink` | `--ink` | `--ink` |
+| Tinta suave | `#55604f` | `#c6ccbd` | `--muted` | `--soft` | `--muted` |
+| Linha | `#d8cfb8` | `#414b41` | `--line` | `--line` | `--line` |
+| Musgo (ação principal) | `#2c4f3c` | `#a9cfa4` | `--green` | `--green` | `--moss` |
+| Sobre musgo | `#fffdf2` | `#15251b` | `--greenText` | `--light` | `--onmoss` |
+| Lavado (seleção, fundo da arte) | `#e4e5d2` | `#323d33` | `--side`/`--sel` | `--wash`/`--tint` | `--wash` |
+| Prazo próximo | `#8a5a12` | `#e6be76` | `--gold` | `--gold` | — |
+| Atraso / erro | `#8c2f22` | `#ffb3a6` | `--error` | — | `--danger` |
+| Foco | `#1c6a96` | `#8fd0ff` | `--focus` | `--focus` | `--focus` |
+| Trilho | `#21392d` | `#121a15` | — | `--rail` | — |
+| Moldura | `#6d5a3c` | `#a08a64` | `--frame` | — | — |
+
+Tipografia: serifa `'Iowan Old Style','Charter','Source Serif Pro',Georgia,serif` (só fontes do sistema; fonte própria exige
+mudar `ALLOWED` em `v7/empacotar.py`, decisão separada). Sem serifa: pilha do sistema. Títulos 500, tracking −0,01 a −0,02em.
+
+### Contraste (WCAG AA, calculado)
+| Par | Claro | Escuro |
+|---|---|---|
+| Tinta sobre fundo | 11,3:1 | 13,9:1 |
+| Tinta suave sobre superfície / fundo / lavado | 6,2 / 5,5 / 5,2:1 | 8,5 / — / 6,9:1 |
+| Prazo próximo sobre superfície | 5,5:1 | 8,0:1 |
+| Atraso sobre superfície | 7,7:1 | 8,1:1 |
+| Texto do botão principal | 9,0:1 | 9,3:1 |
+| Foco sobre fundo | 4,9:1 | 9,7:1 |
+| Trilho: texto / texto suave | 10,6 / 6,1:1 | — |
+Borda da caixa de marcar usa tinta suave (6,2:1), acima do mínimo de 3:1 para controles. Estados não dependem só de cor:
+atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa concluída leva risco e rótulo "Reabrir".
+
+### Regras de layout
+- **Placa**: superfície + linha 1px + raio 4px + `--plate-shadow` (sem sombra no escuro). Usada na abertura, nas placas de
+  quadros, no cabeçalho do quadro e nas colunas. Nada de vidro, gradiente ou sombra difusa.
+- **Visão geral**: título e ações → abertura (pintura emoldurada 1,2fr | texto 1fr; uma coluna abaixo de 650px) →
+  escrita e rotinas em placas → Meus quadros (3 colunas ≥ 810px, 2 até 650px, 1 abaixo).
+- **Placa de quadro**: ilustração 118px, nome em serifa 25px, contagem de tarefas abertas, até 2 tarefas por prazo (cada
+  título em no máximo 2 linhas, com reticências) e a meta em andamento. A placa inteira é um único link; não há controles dentro dela.
+- **Quadro**: cabeçalho-placa com a gravura emoldurada dentro dela (moldura 1px + passe-partout 4px, 4:3, 130–200px) à esquerda e título serifa 36–52px e ações em pílulas 40px na mesma coluna; abaixo de 560px a gravura vai para o topo, emoldurada com 16px de margem → Fixados → colunas
+  Tarefas 1,7fr | Metas, Rotinas e Notas 1fr (≥ 1100px), uma coluna abaixo. "Nova tarefa" é a ação principal.
+- **Celular**: barra inferior atual (Início, Foco, Calendário, Quadrinho, Mais). Validado em 390 e 320 px sem rolagem lateral.
+
+### Estados dos componentes
+| Componente | Estados |
+|---|---|
+| Abertura do Ateliê | carregando (moldura vazia), vazio (tela em branco, fase 1), atual (gravura + 5 fases), completa, falha (botão "Tentar novamente") |
+| Ação por item (mover, vincular, fixar, excluir) | ponteiro fino ≥ 761px: oculta até hover **ou foco do teclado** dentro do item; fixado continua visível; toque/estreito: sempre visível |
+| Botão principal | musgo, pílula 40px; hover escurece; foco 2–3px `--focus`; desabilitado 60% |
+| Caixa de marcar tarefa | alvo 44px; borda tinta suave; marcada = musgo com ✓; rótulo "Concluir/Reabrir …" |
+| Título da rota | recebe foco programático ao navegar (contorno visível só com teclado, comportamento herdado mantido) |
+| Movimento | transições ≤ 150ms; `prefers-reduced-motion` remove transições das ações e placas |
+
+### Rodada 2 · demais telas (só CSS, anexado aos arquivos existentes) — aprovada pela dona do projeto em 14/12/2026
+- **Foco**: "Escolhidas para hoje", "Vencem hoje" e "Datas anteriores" viram placas; Hoje/Próximos 7 dias é uma pílula
+  segmentada com o período atual em musgo. "Datas anteriores" mantém a seta de abrir (desenhada em CSS, gira 90° ao abrir).
+- **Calendário**: folha do mês e agenda em placas. **Busca**: campo em pílula com contorno de foco no conjunto; resultados em
+  placa. **Revisão**: cabeçalho e seções em placas.
+- **Ateliê (Meu Quadrinho, Diário, Galeria) e Conta / Plano e uso**: painéis, pinturas, linhas do diário, itens da coleção e
+  seções da conta como placas (raio 4px, `--plate-shadow`); botões em pílula ≥ 40px; títulos em serifa peso 500.
+  Plano e uso continua informativo, sem mudança de texto nem de comportamento.
+- **Entrada, sessão encerrada e erro** (`site.css`): o conteúdo vira uma placa sobre o fundo de lona; botões em pílula ≥ 44px.
+  O botão "Continuar com Google" mantém o estilo atual (marca de terceiro).
+
+### Fora do redesenho
+Arquivo de quadros e notas, geração de pinturas por IA, cobrança e cotas continuam fora do piloto e não foram ligados.
+
+### Rodada 3 · diálogos e Fixados (só CSS em `caderno-vistas.css`) — aprovada pela dona do projeto em 14/12/2026
+- **Diálogos do caderno** (Novo, Mover, Excluir, Gerenciar rotina, Histórico): moldura de placa (raio 4px, linha 1px,
+  sombra só no claro); título em serifa 500; ações em pílula ≥ 40px. O botão secundário ganha linha e fundo papel no hover.
+  "Excluir" continua em `--error` com texto papel (7,7:1).
+- **Fixados**: chips em pílula com 32px de altura (44px em toque), com a linha mais escura no hover.
+- Verificados em 1440 e 390 px, claro e escuro. Mais destinos (celular) e Atualizar progresso já seguiam a direção e não mudaram.
