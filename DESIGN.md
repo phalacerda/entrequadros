@@ -70,7 +70,7 @@ atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa conclu�
 | Título da rota | recebe foco programático ao navegar (contorno visível só com teclado, comportamento herdado mantido) |
 | Movimento | transições ≤ 150ms; `prefers-reduced-motion` remove transições das ações e placas |
 
-### Rodada 2 · demais telas (só CSS, anexado aos arquivos existentes)
+### Rodada 2 · demais telas (só CSS, anexado aos arquivos existentes) — aprovada pela dona do projeto em 14/12/2026
 - **Foco**: "Escolhidas para hoje", "Vencem hoje" e "Datas anteriores" viram placas; Hoje/Próximos 7 dias é uma pílula
   segmentada com o período atual em musgo. "Datas anteriores" mantém a seta de abrir (desenhada em CSS, gira 90° ao abrir).
 - **Calendário**: folha do mês e agenda em placas. **Busca**: campo em pílula com contorno de foco no conjunto; resultados em
@@ -83,3 +83,10 @@ atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa conclu�
 
 ### Fora do redesenho
 Arquivo de quadros e notas, geração de pinturas por IA, cobrança e cotas continuam fora do piloto e não foram ligados.
+
+### Rodada 3 · diálogos e Fixados (só CSS em `caderno-vistas.css`)
+- **Diálogos do caderno** (Novo, Mover, Excluir, Gerenciar rotina, Histórico): moldura de placa (raio 4px, linha 1px,
+  sombra só no claro); título em serifa 500; ações em pílula ≥ 40px. O botão secundário ganha linha e fundo papel no hover.
+  "Excluir" continua em `--error` com texto papel (7,7:1).
+- **Fixados**: chips em pílula com 32px de altura (44px em toque), com a linha mais escura no hover.
+- Verificados em 1440 e 390 px, claro e escuro. Mais destinos (celular) e Atualizar progresso já seguiam a direção e não mudaram.
