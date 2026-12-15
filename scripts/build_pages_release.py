@@ -36,6 +36,9 @@ def build(project_ref, public_key, secret, pilot_host, out):
     worker = replace_once(worker, "const project = 'entreqfixture00000000';", f"const project = '{project_ref}';")
     worker = replace_once(worker, "if (url.host !== env.PILOT_HOST.toLowerCase())", "if (!releaseHosts.has(url.host))")
     worker = replace_once(worker, "'https://' + pilotHost) return apiError", "'https://' + url.host) return apiError")
+    # The custom domain uses Google sign-in only; keep Basic on the original pilot.
+    worker = replace_once(worker, "if (!await authorized(request, env.PILOT_SECRET))",
+                          "if (url.host === pilotHost && !await authorized(request, env.PILOT_SECRET))")
     pack.resource = lambda name: worker if name == "worker.mjs" else original(name)
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
     with TemporaryDirectory() as tmp:
