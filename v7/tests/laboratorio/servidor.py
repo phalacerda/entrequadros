@@ -10,6 +10,8 @@ Uso (na raiz do repositório):
   python3 v7/tests/laboratorio/servidor.py --port 8420
 Controles do laboratório (fora do app):
   /__lab/falha?modo=network|expirar|lento|nenhum   /__lab/reset
+  /__lab/pintura?modo=on|off&geracao=on|off&chave=on|off&provedor=ok|lento|recusa|sem_imagem|limite|indisponivel|rede|tempo|travar
+                &limite=N&global=N&incerto=segundos&espera=segundos&perder=antes|depois|nenhum&atraso_estado=segundos   (pinturas por IA, provedor de fixtures)
 """
 import argparse
 import base64
@@ -29,6 +31,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit, unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dados  # noqa: E402
+from pinturas.lab import PaintLab  # noqa: E402
 
 WEB = Path(__file__).resolve().parents[2] / 'web'
 ROUTES = {'/', '/entrar', '/auth/callback', '/quadros', '/foco', '/conta', '/quadrinho', '/diario', '/galeria'}
@@ -65,6 +68,10 @@ class State:
             'vazia': {'version': 0, 'snapshot': None, 'art_version': 0, 'paintings': [], 'events': []},
         }
         self.receipts = {}
+        if hasattr(self, 'paint'):
+            self.paint.reset()
+        else:
+            self.paint = PaintLab(self.lock)
 
     def session(self, key):
         now = int(time.time())
@@ -188,6 +195,8 @@ class Handler(BaseHTTPRequestHandler):
             self.st.reset()
         elif p == '/__lab/falha':
             self.st.mode = q.get('modo', ['nenhum'])[0]
+        elif p == '/__lab/pintura':
+            return self.obj(200, self.st.paint.control(q))
         return self.obj(200, {'modo': self.st.mode})
 
     def chooser(self, q):
@@ -266,6 +275,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def action(self, acct, key, action, a):
         st = self.st
+        if isinstance(action, str) and action.startswith('eq_v7_paint_'):
+            writes = action in ('eq_v7_paint_generate', 'eq_v7_paint_apply', 'eq_v7_paint_restore')
+            if writes and st.paint.drop == 'antes':
+                return self.err(503, 'network')
+            status, body = st.paint.handle(key, acct, action, a)
+            if writes and st.paint.drop == 'depois':
+                return self.err(503, 'network')
+            return self.obj(status, body)
         if action == 'eq_head':
             return self.obj(200, {'version': acct['version']})
         if action == 'eq_read':

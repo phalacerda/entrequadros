@@ -82,7 +82,8 @@ atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa conclu�
   O botão "Continuar com Google" mantém o estilo atual (marca de terceiro).
 
 ### Fora do redesenho
-Arquivo de quadros e notas, geração de pinturas por IA, cobrança e cotas continuam fora do piloto e não foram ligados.
+Arquivo de quadros e notas, cobrança e cotas continuam fora do piloto e não foram ligados. A geração de pinturas por IA
+existe no código (seção abaixo), mas nasce desligada e não foi ativada no piloto.
 
 ### Rodada 3 · diálogos e Fixados (só CSS em `caderno-vistas.css`) — aprovada pela dona do projeto em 14/12/2026
 - **Diálogos do caderno** (Novo, Mover, Excluir, Gerenciar rotina, Histórico): moldura de placa (raio 4px, linha 1px,
@@ -90,3 +91,17 @@ Arquivo de quadros e notas, geração de pinturas por IA, cobrança e cotas cont
   "Excluir" continua em `--error` com texto papel (7,7:1).
 - **Fixados**: chips em pílula com 32px de altura (44px em toque), com a linha mais escura no hover.
 - Verificados em 1440 e 390 px, claro e escuro. Mais destinos (celular) e Atualizar progresso já seguiam a direção e não mudaram.
+
+### Pinturas por IA (feat/pinturas-ia) — aguardando aprovação; desligada por padrão
+- **Onde:** botão-pílula discreto "Personalizar" logo abaixo do selo da capa do quadro e sob a barra de pinceladas do
+  Meu Quadrinho. Com uma prévia pronta, ganha um ponto `--gold` e o rótulo "Prévia pronta"; nada abre sozinho.
+- **Painel:** mesma moldura dos diálogos (raio 16px, linha 1px, `--card`/`--paper`), título em serifa, "Pintura atual"
+  e "Prévia" lado a lado (empilhadas abaixo de 560px), três grupos de rádio (Motivo, Paleta com amostras, Intensidade),
+  região `role=status` para estados e erros, ações em pílula ≥ 40px. Só uma ação primária por estado.
+- **Capa aplicada:** imagem com `object-fit: cover` no selo e na placa da Visão geral daquele quadro; os demais quadros
+  mantêm a gravura. A imagem é decorativa (`alt=""`): o nome do quadro continua sendo o texto.
+- **Quadrinho:** a imagem ocupa só a abertura da janela; moldura, peitoril e grão continuam da gravura. Cinco fases da
+  mesma imagem: papel com fantasma a 7% → esboço (bordas em duotom tinta/papel) → massas posterizadas em duotom
+  pinho/névoa → cor no centro por máscara radial → imagem inteira. Sem animação; `prefers-reduced-motion` só desliga o
+  indicador giratório de espera.
+- Verificado em 1440 e 390 px, claro e escuro, em Chromium (capturas em `docs/pinturas-ia/capturas`, com fixtures).

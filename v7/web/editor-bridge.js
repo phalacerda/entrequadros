@@ -423,7 +423,12 @@ export function createPilotDatabase({auth,validate,defaultNames,expectedOwner,on
       }catch(e){throw problem(e);}
     });
   }
-  return {beginTemplateReview,endTemplateReview,createBoardFromTemplate,run:(_names,mode,fn,intent)=>schedule(()=>work(mode,fn,intent),mode==='readwrite'),
+  // Pinturas por IA: o mesmo canal autenticado, com a mesma conferência de identidade.
+  async function paintCall(name,args){
+    if(!/^eq_v7_paint_(state|generate|image|apply|restore|discard)$/.test(name))throw error('invalid','Operação inválida.');
+    try{return await call(name,args)}catch(e){throw problem(e)}
+  }
+  return {paintCall,beginTemplateReview,endTemplateReview,createBoardFromTemplate,run:(_names,mode,fn,intent)=>schedule(()=>work(mode,fn,intent),mode==='readwrite'),
     endGoalSession(){goalSessionClosed=true;},
     discardGoalIntent(intent){
       if(intent?.kind==='goal')goalAttempts.set(intent,null);
@@ -463,7 +468,7 @@ export function createPilotDatabase({auth,validate,defaultNames,expectedOwner,on
         if (p===undefined) return {version:state.art_version,painting:null};
         if (!p || typeof p.title!=='string' || !p.title.trim() || !['musgo','argila','ardosia'].includes(p.palette) ||
             !Number.isInteger(p.points) || p.points<0 || p.points>16) throw error('invalid','A pintura não pôde ser lida.');
-        return {version:state.art_version,painting:{title:p.title,palette:p.palette,points:p.points}};
+        return {version:state.art_version,painting:{id:typeof p.id==='string'?p.id:null,title:p.title,palette:p.palette,points:p.points}};
       }catch(e){
         if(e.code==='expired'||e.code==='forbidden')throw problem(e);
         throw e;

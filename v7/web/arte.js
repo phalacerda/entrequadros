@@ -197,10 +197,56 @@
       lines('M2 5l1.8-.4m9 3 .9.2m11-6 1.1-.3m11 8 2-.2M4 26l1.2-.3m11-10 2-.1m5 12 1.1.1m8-8 1.9-.5',p.grain,.72,.42)+
       lines('M7 16l1.5-.2m20-5 1.1.1m6 19 2-.2m-24 1 1.5-.1',p.paper,.85,.5)+'</pattern></defs>';
   }
-  window.quadrinhoArt = function quadrinhoArt(stage=0,palette='musgo') {
+  // Pintura personalizada: a mesma imagem atravessa as cinco fases por filtros determinísticos.
+  // Nada é pedido de novo ao serviço; a fase continua vindo das pinceladas.
+  const customPhases=[
+    ['Tela em branco','O papel ainda está quase vazio; a pintura personalizada espera a primeira pincelada.'],
+    ['Primeiras pinceladas','Um esboço em grafite marca as linhas principais da pintura personalizada.'],
+    ['A forma aparece','As massas da pintura personalizada aparecem em tons apagados.'],
+    ['Camadas de cor','A cor chega ao centro da pintura personalizada; as bordas ainda estão em meio-tom.'],
+    ['Pintura completa','A pintura personalizada aparece inteira, com todas as cores.']
+  ];
+  const safeImage=v=>typeof v==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';
+  // Duotom: a luminância vira uma rampa entre a tinta e o papel da paleta escolhida para a janela.
+  function duotone(dark,light) {
+    const c=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+    const [d,l]=[c(dark),c(light)];
+    return [0,1,2].map(i=>{const k=l[i]-d[i];return [.2126*k,.7152*k,.0722*k,0,d[i]].map(n=>+n.toFixed(4)).join(' ');}).join(' ')+' 0 0 0 1 0';
+  }
+  function customScene(p,id,s,href) {
+    const box='x="15" y="10" width="830" height="356"';
+    const img=(attrs='')=>'<image href="'+href+'" '+box+' preserveAspectRatio="xMidYMid slice" '+attrs+'/>';
+    const region='filterUnits="userSpaceOnUse" '+box+' color-interpolation-filters="sRGB"';
+    const defs='<defs><filter id="'+id+'sketch" '+region+'><feColorMatrix type="saturate" values="0"/>'+
+      '<feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true"/>'+
+      '<feComponentTransfer><feFuncR type="linear" slope="-5" intercept="1"/><feFuncG type="linear" slope="-5" intercept="1"/><feFuncB type="linear" slope="-5" intercept="1"/></feComponentTransfer>'+
+      '<feColorMatrix type="matrix" values="'+duotone(p.shadow,p.paper)+'"/></filter>'+
+      '<filter id="'+id+'mass" '+region+'><feColorMatrix type="saturate" values="0"/>'+
+      '<feComponentTransfer><feFuncR type="discrete" tableValues=".12 .42 .68 .92"/><feFuncG type="discrete" tableValues=".12 .42 .68 .92"/><feFuncB type="discrete" tableValues=".12 .42 .68 .92"/></feComponentTransfer>'+
+      '<feColorMatrix type="matrix" values="'+duotone(p.pine,p.mist)+'"/></filter>'+
+      '<filter id="'+id+'ghost" '+region+'><feColorMatrix type="saturate" values="0"/></filter>'+
+      '<radialGradient id="'+id+'reveal" cx="430" cy="200" r="330" gradientUnits="userSpaceOnUse"><stop offset=".42" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'+
+      '<mask id="'+id+'center" maskUnits="userSpaceOnUse" x="0" y="0" width="860" height="400"><rect width="860" height="400" fill="url(#'+id+'reveal)"/></mask></defs>';
+    let scene='<rect width="860" height="400" fill="'+p.paper+'"/>';
+    if(s===0)scene+=img('filter="url(#'+id+'ghost)" opacity=".07"');
+    if(s===1)scene+=img('filter="url(#'+id+'sketch)" opacity=".78" style="mix-blend-mode:multiply"');
+    if(s===2)scene+=img('filter="url(#'+id+'mass)" opacity=".82"')+img('filter="url(#'+id+'sketch)" opacity=".38" style="mix-blend-mode:multiply"');
+    if(s===3)scene+=img('filter="url(#'+id+'mass)" opacity=".9"')+'<g mask="url(#'+id+'center)">'+img()+'</g>';
+    if(s===4)scene+=img();
+    return defs+scene;
+  }
+  window.quadrinhoArt = function quadrinhoArt(stage=0,palette='musgo',image='') {
     const s=Number.isInteger(stage)?Math.min(4,Math.max(0,stage)):0;
     const p=Object.hasOwn(palettes,palette)?palettes[palette]:palettes.musgo;
     const id='eq-serra-'+(++impression)+'-';
+    const href=safeImage(image);
+    if(href){
+      const [phase,description]=customPhases[s];
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="'+id+'t" aria-describedby="'+id+'d" focusable="false" lang="pt-BR" data-custom="true">'+
+        '<title id="'+id+'t">Pintura personalizada na janela. '+phase+'.</title><desc id="'+id+'d">'+description+'</desc>'+
+        definitions(p,id)+'<rect width="860" height="400" fill="'+p.wood+'"/>'+group('clip-path="url(#'+id+'view)"',customScene(p,id,s,href)+
+        '<rect width="860" height="400" fill="url(#'+id+'grain)" opacity="'+(s===4?'.3':'.56')+'"/>')+frame(p)+'</svg>';
+    }
     const [phase,description]=phases[s];
     let scene='<rect width="860" height="400" fill="'+p.paper+'"/>';
     if(s>=1) {

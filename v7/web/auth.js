@@ -8,7 +8,8 @@ let binding = null;
 let notificationSent = false;
 let timer = null;
 let pilotPasswordRequired = false;
-const dataActions = new Set(['eq_read','eq_head','eq_write','eq_v7_commit','eq_v7_restore','eq_v7_state','eq_v7_art','eq_v7_export','eq_v7_import']);
+const dataActions = new Set(['eq_read','eq_head','eq_write','eq_v7_commit','eq_v7_restore','eq_v7_state','eq_v7_art','eq_v7_export','eq_v7_import',
+  'eq_v7_paint_state','eq_v7_paint_generate','eq_v7_paint_image','eq_v7_paint_apply','eq_v7_paint_restore','eq_v7_paint_discard']);
 
 function failure(code, message, extra = {}) {
   return Object.assign(new Error(message), { code, ...extra });
@@ -98,14 +99,15 @@ function requestData(action, args, accessToken) {
     referrerPolicy: 'strict-origin',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-EQ-Session': accessToken },
     body: JSON.stringify({ action, args })
-  }, true);
+  }, true, action === 'eq_v7_paint_generate' ? 35_000 : 15_000);
 }
 
 const passwordMessage = 'Reabra esta página e confirme a senha do piloto no navegador.';
 
-async function requestJSON(url, options, dataRequest = false) {
+// A geração espera até 25 s no servidor; o limite maior evita tratar uma resposta lenta como perdida.
+async function requestJSON(url, options, dataRequest = false, limit = 15_000) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
+  const timeout = setTimeout(() => controller.abort(), limit);
   try {
     const response = await fetch(url, {
       ...options, cache: 'no-store', redirect: 'error', signal: controller.signal

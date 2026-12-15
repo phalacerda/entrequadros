@@ -19,6 +19,7 @@ jobs:
       - name: Testar rotas, tokens, editor e pacote privado
         run: |
           node --test v7/tests/destinos.mjs v7/tests/tokens.mjs
+          node --test v7/tests/worker/portao.test.mjs v7/tests/worker/pinturas.test.mjs
           node v7/tests/editor/contrato.mjs
           node scripts/check_pages_release.mjs
       - name: Testar a jornada em Chromium, só com dados sintéticos
@@ -36,3 +37,4 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8420/entrar >/dev/null
           node v7/tests/laboratorio/fluxo.mjs
+          node v7/tests/laboratorio/pinturas.mjs
