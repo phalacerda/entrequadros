@@ -9,7 +9,7 @@
 .paintOpen[data-ready=true]::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--gold);flex:none}
 .paintCover{display:block;width:100%;height:100%;object-fit:cover}
 .paintDialog{padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card,var(--paper));color:var(--ink);
-  width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:var(--shadow);overflow:auto}
+  width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:var(--shadow);overflow:auto;scroll-padding-bottom:84px}
 .paintDialog::backdrop{background:#18251e66}
 .paintSheet{padding:22px 24px 20px;display:grid;gap:14px}
 .paintHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -46,7 +46,9 @@
 .paintSwatch b{width:18px;height:12px;border-radius:3px;border:1px solid #0002}
 .paintStatus{margin:0;min-height:1.4em;font-size:14px;line-height:1.45}
 .paintPrivacy{margin:0;font-size:12px;color:var(--muted,var(--soft));line-height:1.45}
-.paintActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.paintActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:-20px;z-index:1;
+  margin:0 -24px -20px;padding:12px 24px 20px;background:var(--card,var(--paper));border-top:1px solid var(--line)}
+.paintActions:empty{display:none}
 .paintActions button{min-height:40px;padding:8px 14px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:650;cursor:pointer}
 .paintPrimary{background:var(--green);color:var(--greenText,var(--light));border:1px solid var(--green)}
 .paintSecondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
@@ -59,7 +61,7 @@
   .paintOptions{grid-template-columns:1fr}
   .paintOption>span{grid-template-columns:auto 1fr;align-items:center;column-gap:10px}
   .paintOption small{grid-column:1/-1}
-  .paintActions{flex-direction:column-reverse;align-items:stretch}
+  .paintActions{flex-direction:column-reverse;align-items:stretch;bottom:-14px;margin:0 -14px -14px;padding:10px 14px 14px}
 }
 @media(prefers-reduced-motion:reduce){.paintEmpty[data-state=generating] span::after{animation:none}}
 @media(forced-colors:active){.paintOption input:checked+span{outline:2px solid CanvasText}}

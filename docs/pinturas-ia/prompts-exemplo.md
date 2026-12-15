@@ -11,7 +11,7 @@ Visual language (fixed): a quiet studio painting for an editorial notebook. Goua
 
 Variation: a botanical study: a few stems, fern fronds and slender leaves with one tall conifer-like silhouette, arranged with air around them and grounded on a low band of hills. Use the moss palette: warm cream paper (#f4efdf), pale sage sky (#d8dfcd), grey-green distant hills (#b0b7a0), muted olive mid-ground (#859775), deep pine green foreground (#304e40), one small honey-gold light accent (#d9a151). Keep a balanced value range: light sky, middle-value planes, a darker foreground band.
 
-Destination: the cover of a notebook board, generated at 16:9. It will be cropped to 4:3 on desktop and to about 3:1 on phones, so keep the subject and every important shape inside the central safe area (the middle 56% of the width and the middle 60% of the height). Let the outer edges be a quiet continuation of sky, paper or mist.
+Destination: the cover of a notebook board, generated at 16:9. It will be shown cropped anywhere from 4:3 (board page on desktop) to about 3.4:1 (overview and phones), so keep the subject and every important shape inside the central safe area: the middle 70% of the width and the middle 50% of the height. Let the outer edges be a quiet continuation of sky, paper or mist.
 
 Must not appear: letters, words, numbers, logos, signatures, drawn watermarks, frames, borders, vignettes, mockups, user interface, devices, 3D render look, photographic or advertising look, people or faces. Do not imitate any specific living artist.
 ```
@@ -25,7 +25,7 @@ Visual language (fixed): a quiet studio painting for an editorial notebook. Goua
 
 Variation: an atmospheric landscape: layered hills and ridges receding into mist under a wide pale sky, with a thin winding river or path catching the light. Use the slate palette: cool ivory paper (#f0ece2), pale blue-grey sky (#c0d0d4), misty slate distant hills (#a8b6b9), blue-grey mid-ground (#879ca5), deep slate-teal foreground (#334e5a), one small soft ochre light accent (#d8a050). Keep it gentle: mostly light and middle values, low contrast, sparse hatching.
 
-Destination: the cover of a notebook board, generated at 16:9. It will be cropped to 4:3 on desktop and to about 3:1 on phones, so keep the subject and every important shape inside the central safe area (the middle 56% of the width and the middle 60% of the height). Let the outer edges be a quiet continuation of sky, paper or mist.
+Destination: the cover of a notebook board, generated at 16:9. It will be shown cropped anywhere from 4:3 (board page on desktop) to about 3.4:1 (overview and phones), so keep the subject and every important shape inside the central safe area: the middle 70% of the width and the middle 50% of the height. Let the outer edges be a quiet continuation of sky, paper or mist.
 
 Must not appear: letters, words, numbers, logos, signatures, drawn watermarks, frames, borders, vignettes, mockups, user interface, devices, 3D render look, photographic or advertising look, people or faces. Do not imitate any specific living artist.
 ```

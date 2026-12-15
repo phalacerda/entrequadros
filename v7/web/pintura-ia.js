@@ -161,7 +161,7 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
   dialog.setAttribute('aria-describedby', 'paintPrivacy');
   const pending = store.pendingFor(kind, id);
   const choice = {...defaults, ...(pending?.choice || {})};
-  let requestId = pending?.id || null, lost = false, busy = false, message = '', messageKey = '', closed = false, focusWant = null;
+  let requestId = pending?.id || null, lost = false, busy = false, message = '', messageKey = '', closed = false, focusWant = null, lastShown = null;
   // Uma mensagem vale para o estado em que foi dita; quando o estado muda, sai e o texto padrão volta.
   const stateKey = () => [requestId, req()?.status, lost, store.appliedId(kind, id), store.state?.requests?.some(r => r.status === 'generating'),
     store.state?.generation_enabled].join('|');
@@ -214,10 +214,14 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     if (active?.closest?.('.paintActions')) focusWant = active.dataset.paint;
     $('[data-role=current]').innerHTML = current(store.imageFor(kind, id));
     const shown = status === 'ready' && r ? store.image(r.id) : null;
+    // Quando a prévia chega, a comparação entra na área visível do painel (no celular ela fica acima das escolhas).
+    const showCompare = status === 'ready' && shown?.url && lastShown !== r.id;
+    if (shown?.url) lastShown = r.id;
     if (status === 'ready' && r) store.ensureImage(r.id);
     $('[data-role=preview]').innerHTML = shown?.url ? preview(shown.url) :
       '<div class="paintEmpty" data-state="' + esc(status) + '"><span>' + esc(status === 'generating' ? 'Gerando…' : status === 'ready' ? 'Abrindo a prévia…' :
         shown?.error ? 'Não foi possível abrir a imagem.' : 'A prévia aparece aqui') + '</span></div>';
+    if (showCompare) { const top = $('.paintCompare').getBoundingClientRect().top - dialog.getBoundingClientRect().top; if (top < 0) dialog.scrollTop += top - 12; }
     $('[data-role=previewCaption]').textContent = status === 'ready' ? 'Prévia · ' + (r ? PAINT_CHOICES.palette.find(p => p[0] === r.choice.palette)[1] : '') : 'Prévia';
     const limits = store.state?.limits;
     $('.paintPrivacy').textContent = 'Só estas três escolhas são enviadas. Títulos, tarefas, notas e o Diário não saem do caderno.' +

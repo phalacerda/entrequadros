@@ -37,8 +37,8 @@ async function boardPreview(size,scheme,{palette='argila',motif='paisagem',mode=
   await reset('modo=on&geracao=on&chave=on&provedor='+mode);
   const {ctx,page}=await enter(size,scheme);const f=frame(page);
   await f.locator('[data-paint-open=board]').click();await f.locator('dialog.paintDialog[open]').waitFor();
-  await f.locator('input[name=palette][value='+palette+']').check({force:true});
-  await f.locator('input[name=motif][value='+motif+']').check({force:true});
+  await f.locator('input[name=palette][value='+palette+']').check();
+  await f.locator('input[name=motif][value='+motif+']').check();
   await f.locator('[data-paint=generate]').click();
   return {ctx,page,f};
 }
@@ -62,12 +62,13 @@ for(const size of ['desktop','390'])for(const scheme of ['light','dark']){
   {await reset('modo=on&geracao=on&chave=on&provedor=ok');
    const {ctx,page}=await enter(size,scheme,'/quadrinho');
    await page.locator('[data-paint-open=quadrinho]').click();await page.locator('dialog.paintDialog[open]').waitFor();
-   await page.locator('input[name=palette][value=musgo]').check({force:true});
+   await page.locator('input[name=palette][value=musgo]').check();
    await page.locator('[data-paint=generate]').click();await until(page,/prévia está pronta/);
    await page.locator('[data-role=preview] svg[data-custom=true]').waitFor();await wait(page,300);
    await shot(page,'quadrinho-previa-'+tag);
    await page.locator('[data-paint=apply]').click();await until(page,/pinceladas e a fase continuam/);await page.locator('.paintClose').click();await wait(page,600);
-   await page.evaluate(()=>scrollTo(0,0));await shot(page,'quadrinho-aplicada-'+tag,{fullPage:true});
+   await page.evaluate(()=>scrollTo(0,0));await shot(page,'quadrinho-aplicada-'+tag,size==='390'?{}:{fullPage:true});
+   if(size==='390'){await page.locator('.phasePanel').scrollIntoViewIfNeeded();await wait(page,300);await shot(page,'quadrinho-fases-'+tag);}
    await ctx.close();}
 }
 // Resultado incerto (celular, claro).

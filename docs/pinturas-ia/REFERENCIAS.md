@@ -37,6 +37,9 @@ cheia. Uma capa personalizada fica no mesmo lugar, mas em pintura: por isso o pr
 | Placa na Visão geral (`.tile .pic`) | 337×121 | 225×95 | 2,4 a 2,8 |
 | Janela do Quadrinho (abertura 830×356 no SVG 860×400) | 654×304 | 408×190 | 2,33 na abertura |
 
-A capa é gerada em 16:9 (1,78) e recortada com `object-fit: cover` entre 1,33 e cerca de 3,5 (celular), por isso o
-motivo fica na faixa central (ver medidas do celular em `TESTES.md`). O Quadrinho é gerado em 21:9 (2,33), a mesma
+No celular (mesma medição): selo no quadro 320×113 (2,8) em 390 px e 302×113 (2,7) em 360 px; placa da Visão geral
+328×96 (3,4) e 310×96 (3,2). Em 768 px o selo volta a 4:3.
+
+A capa é gerada em 16:9 (1,78) e recortada com `object-fit: cover` entre 1,33 e 3,4. A interseção dos recortes é o meio de 75% da largura × 52% da
+altura; o prompt pede a área segura um pouco menor (70% × 50%). O Quadrinho é gerado em 21:9 (2,33), a mesma
 proporção da abertura da janela: praticamente sem recorte.

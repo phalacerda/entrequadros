@@ -28,7 +28,7 @@ para a proporção suportada mais larga **e** ajustar a tolerância de proporç�
 runuser -u pgtest -- env HOME=/tmp node v7/tests/review/banco.cjs --pinturas
 ```
 
-Resultado registrado em `v7/tests/review/pinturas-ia-resultado.json` (PostgreSQL 17.12 embarcado, 12 etapas).
+Resultado registrado em `v7/tests/review/pinturas-ia-resultado.json` (PostgreSQL 17.12 embarcado, 16 verificações).
 
 ## Passo 2 · Migração 005 no piloto (precisa de aprovação)
 

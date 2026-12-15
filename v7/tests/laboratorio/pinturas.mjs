@@ -34,7 +34,7 @@ async function openPanel(page,kind){
   return h;
 }
 async function generate(h,choice={}){
-  for(const [name,value] of Object.entries(choice))await h.locator('input[name='+name+'][value='+value+']').check({force:true});
+  for(const [name,value] of Object.entries(choice))await h.locator('input[name='+name+'][value='+value+']').check();
   await h.locator('[data-paint=generate]').click();
 }
 const status=h=>h.locator('.paintStatus').innerText();
