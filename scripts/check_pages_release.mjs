@@ -30,7 +30,8 @@ try {
   const request = (host, pathname, options = {}, bindings = env) => worker.fetch(new Request('https://' + host + pathname, options),bindings);
   for(const host of [main,custom]) {
     const denied = await request(host,'/quadros');
-    assert.equal(denied.status,401);
+    assert.equal(denied.status, host === main ? 401 : 200);
+    assert.equal(denied.headers.has('www-authenticate'), host === main);
     assert.match(denied.headers.get('cache-control'),/no-store/);
     assert.equal((await request(host,'/quadros',{headers:{authorization:auth}})).status,200);
     const css = await request(host,'/caderno-vistas.css',{headers:{authorization:auth}});
@@ -40,15 +41,18 @@ try {
     assert.match(config.headers.get('content-security-policy'),new RegExp(project + '\\.supabase\\.co'));
     assert((await config.text()).includes(key));
     const other = host === main ? custom : main;
-    const api = (origin) => request(host,'/api/caderno',{method:'POST',headers:{
-      authorization:auth,origin:'https://'+origin,'content-type':'application/json',
+    const api = (origin, headers = {}) => request(host,'/api/caderno',{method:'POST',headers:{
+      ...(host === main ? {authorization:auth} : {}),origin:'https://'+origin,'content-type':'application/json',...headers,
     },body:'{}'});
     assert.equal((await api(other)).status,403);
+        const invalid = await api(host, {'x-eq-session':'invalid'});
+    assert.equal(invalid.status,401);
+    assert.equal(invalid.headers.has('www-authenticate'),false);
     assert.equal((await api(host)).status,401);
   }
   assert.equal((await request('unknown.example.invalid','/quadros',{headers:{authorization:auth}})).status,404);
   assert.equal((await request(custom,'/quadros',{headers:{authorization:auth}},{...env,PILOT_SECRET:undefined})).status,503);
-  console.log('Pacote criptografado: dois endereços, filtros de origem, senha, conteúdo e falha fechada, sem rede externa.');
+  console.log('Pacote criptografado: dois endereços, filtros de origem, Google no domínio próprio, senha no piloto antigo, conteúdo e falha fechada, sem rede externa.');
 } finally {
   await rm(dir,{recursive:true,force:true});
 }
