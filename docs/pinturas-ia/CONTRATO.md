@@ -63,6 +63,9 @@ Ações **internas** do Worker (nunca aceitas do navegador): `eq_v7_paint_reserv
 
 Estados do pedido: `generating` → `ready` | `refused` | `failed`; `ready` → `discarded`; `generating` vencido (> `stale_seconds`)
 é exibido como **incerto** e só sai por `discard` (→ `abandoned`). Nunca há nova chamada automática.
+Se a conexão com o Google cai ou o tempo (45 s) se esgota **depois do envio**, o Worker não grava falha: o pedido continua
+`generating` e vira incerto, porque o Google pode ter processado e cobrado. Falhas com resposta (429, 4xx, 5xx, recusa,
+sem imagem, imagem inválida) são finais.
 
 Limites (sintéticos no laboratório, pequenos na migração): por conta/dia (3), global/dia (30), 1 pedido em andamento por conta.
 Toda reserva conta, inclusive as que falham, porque o provedor pode ter cobrado.
@@ -74,7 +77,7 @@ Toda reserva conta, inclusive as que falham, porque o provedor pode ter cobrado.
   "Voltar à pintura original". A capa aplicada aparece no selo e na placa da Visão geral daquele quadro apenas.
 * **Meu Quadrinho:** o mesmo diálogo, a partir da obra atual. A imagem aplicada substitui só o **conteúdo da janela**;
   moldura, título, fase, pontos, Diário e trava não mudam. As 5 fases são uma adaptação determinística da mesma imagem
-  (papel → esboço em grafite → massas sem cor → cor parcial → obra inteira).
+  (papel com um fantasma da imagem a 7% → esboço em duotom → massas em duotom → cor no centro → obra inteira).
 * **Recuperação:** ao abrir a página, o estado é lido; uma prévia pronta não aplicada vira só um sinal "Prévia pronta" no
   botão, sem abrir o diálogo nem mover o foco. Respostas atrasadas são descartadas se o `request_id`, a conta ou o
   destino visível mudaram.

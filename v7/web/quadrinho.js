@@ -1,6 +1,6 @@
 import './arte.js';
 import './icones.js';
-import {createPaintStore,openPaintDialog,paintButton} from './pintura-ia.js';
+import {createPaintStore,openPaintDialog,paintButton,paintKey} from './pintura-ia.js';
 
 const icon = window.qIcon;
 const artwork = window.quadrinhoArt;
@@ -221,10 +221,11 @@ export async function mountQuadrinho(context) {
       el.innerHTML=artwork(Number(el.dataset.stage),el.dataset.palette,url);
     });
     app.querySelectorAll('[data-paint-slot]').forEach(el=>{
-      const html=page==='quadrinho'&&state?.paintings[0]?.id===el.dataset.paintFor?paintButton(paint,'quadrinho',el.dataset.paintFor):'';
-      if(el.innerHTML===html)return;
+      const show=page==='quadrinho'&&state?.paintings[0]?.id===el.dataset.paintFor;
+      const key=show?paintKey(paint,'quadrinho',el.dataset.paintFor):'none';
+      if(el.dataset.paintKey===key)return;
       const had=el.contains(document.activeElement);
-      el.innerHTML=html;
+      el.dataset.paintKey=key;el.innerHTML=show?paintButton(paint,'quadrinho',el.dataset.paintFor):'';
       if(had)el.querySelector('button')?.focus({preventScroll:true});
     });
   }

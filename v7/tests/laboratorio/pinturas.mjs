@@ -60,6 +60,11 @@ await step('desligado: sem botão, estado {enabled:false}, nenhuma chamada',asyn
   assert.deepEqual(await rpc(page,'eq_v7_paint_state'),{enabled:false});
   assert.equal((await rpc(page,'eq_v7_paint_generate',{request_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,choice:{motif:'formas',palette:'musgo',intensity:'suave'}})).error,'forbidden');
   assert.equal((await lab('')).chamadas,0);
+  await page.goto(B+'/quadros?quadro='+CASA);await wait(page,1500);
+  const before=(await lab('')).leituras;
+  for(let i=0;i<5;i++){await frame(page).evaluate(()=>window.dispatchEvent(new Event('focus')));await wait(page,100);}
+  await wait(page,500);
+  assert.equal((await lab('')).leituras,before,'desligado: focar a janela não gera leituras de pintura');
   assert.deepEqual(page.errors,[]);await ctx.close();
 });
 
@@ -307,6 +312,51 @@ await step('teclado e 390 px: painel acessível e sem rolagem lateral',async()=>
   assert.equal(await f.locator('dialog.paintDialog').count(),0);
   assert.equal(await f.evaluate(()=>document.activeElement?.dataset.paintOpen),'board','foco volta ao botão');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await ctx.close();
+});
+
+// 15. Leituras atrasadas (achado da revisão): uma resposta velha não desfaz o que acabou de ser gravado.
+await step('leitura atrasada não desfaz gerar nem aplicar',async()=>{
+  await reset('modo=on&atraso_estado=2');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  const h=await openPanel(page,'board');
+  await h.locator('[data-paint=generate]').click();
+  await waitStatus(h,/prévia está pronta/,15000);
+  await wait(page,2500);
+  assert.deepEqual(await actions(h),['Aplicar ao quadro','Descartar prévia'],'a leitura velha não voltou o painel a "Gerar prévia"');
+  await h.evaluate(()=>window.dispatchEvent(new Event('focus')));await wait(page,200);
+  await h.locator('[data-paint=apply]').click();await waitStatus(h,/Capa aplicada/,15000);
+  await wait(page,2500);
+  assert.deepEqual(await actions(h),['Gerar prévia','Voltar à pintura original']);
+  assert.equal(await h.locator('.boardSeal img.paintCover').count(),1);
+  assert.equal((await lab('')).chamadas,1);
+  await ctx.close();
+});
+
+// 16. Foco do teclado (achado da revisão): nunca cai no <body> durante e depois das ações.
+await step('teclado: o foco fica no painel durante gerar e aplicar',async()=>{
+  await reset();
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  const h=await openPanel(page,'board');
+  await h.locator('[data-paint=generate]').focus();await page.keyboard.press('Enter');
+  await wait(page,200);
+  assert.notEqual(await h.evaluate(()=>document.activeElement?.tagName),'BODY','durante a espera');
+  await waitStatus(h,/prévia está pronta/);await wait(page,200);
+  assert.equal(await h.evaluate(()=>document.activeElement?.dataset.paint),'apply','vai para a ação principal');
+  await page.keyboard.press('Enter');await waitStatus(h,/Capa aplicada/);await wait(page,200);
+  assert.ok(['generate','restore'].includes(await h.evaluate(()=>document.activeElement?.dataset.paint)),'foco numa ação do painel');
+  await ctx.close();
+});
+
+// 17. Clique duplo depois de uma recusa (achado da revisão): um pedido só e sem aviso de "já existe".
+await step('clique duplo depois de uma recusa gera um pedido só',async()=>{
+  await reset('modo=on&provedor=recusa');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  const h=await openPanel(page,'board');await generate(h);await waitStatus(h,/recusou/);
+  await lab('provedor=ok');
+  await h.locator('[data-paint=generate]').dblclick();
+  await waitStatus(h,/prévia está pronta/);
+  assert.equal((await lab('')).chamadas,2);
   await ctx.close();
 });
 

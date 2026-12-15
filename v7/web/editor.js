@@ -5,7 +5,7 @@ import {createTodayStore} from './escolhas-hoje.js';
 import './icones.js';
 import './arte.js';
 import {createPilotDatabase,draftKey} from './editor-bridge.js';
-import {createPaintStore,openPaintDialog,paintButton} from './pintura-ia.js';
+import {createPaintStore,openPaintDialog,paintButton,paintKey} from './pintura-ia.js';
 import {privatePath,safeDestination,editorPath,calendarMonthLength} from './destino.js';
 let inWorkspace=false;
 try{
@@ -727,10 +727,10 @@ function paintRefresh(){
     el.dataset.paintKey=key;el.innerHTML=boardCover(b);
   });
   document.querySelectorAll('[data-paint-slot]').forEach(el=>{
-    const html=paintButton(paintStore,el.dataset.paintSlot,el.dataset.paintFor);
-    if(el.innerHTML===html)return;
+    const key=paintKey(paintStore,el.dataset.paintSlot,el.dataset.paintFor);
+    if(el.dataset.paintKey===key)return;
     const had=el.contains(document.activeElement);
-    el.innerHTML=html;
+    el.dataset.paintKey=key;el.innerHTML=paintButton(paintStore,el.dataset.paintSlot,el.dataset.paintFor);
     if(had)el.querySelector('button')?.focus({preventScroll:true});
   });
   if(homeArt.painting?.id){
@@ -4682,7 +4682,8 @@ window.addEventListener('beforeunload',e=>{if(!pilotCanLeaveNow() || [...goalPro
 window.addEventListener('pagehide',()=>{++clockEpoch;clockTask=null;checkedClock=-Infinity;clearTimeout(routineExpiry);pilotRemember();resetDayChoices(true);dayChoices.verified=false;dayChoices.phase='loading'});
 window.addEventListener('focus',pilotRefresh);
 // Outra aba pode ter aplicado ou restaurado uma pintura. Relê só o estado das pinturas.
-window.addEventListener('focus',()=>{if(ready&&!pilotLocked)void paintStore.load().catch(()=>{})});
+// Desligado ({enabled:false}), não relê a cada foco: o fluxo atual não ganha requisições.
+window.addEventListener('focus',()=>{if(ready&&!pilotLocked&&paintStore.enabled)void paintStore.load().catch(()=>{})});
 window.addEventListener('pageshow',pilotRefresh);
 window.addEventListener('offline',()=>{
  if(!ready||pilotLocked)return;

@@ -81,6 +81,10 @@ pausadas: é o momento de conferir a interface no piloto sem gasto.
 * Um pedido `generating` que passa de `stale_seconds` (180 s) aparece como **incerto**: a pessoa só pode conferir ou
   descartar (vira `abandoned`). Nunca há nova chamada automática. Se o Worker gravar o resultado depois, ele é guardado
   e aparece como prévia pronta; se o pedido já foi abandonado, o resultado tardio é recusado.
+* Queda de conexão ou tempo esgotado depois do envio ao Google também deixa o pedido incerto (não é falha final).
+  Se o Worker for encerrado antes de gravar, o mesmo acontece: a imagem se perde, mas pode ter sido cobrada.
+* `max_bytes` aceita até 8 MiB no banco, mas o Worker recusa imagens acima de 4 MiB e a leitura de imagem tem teto de
+  8 MiB em base64: não suba `max_bytes` acima de 4 MiB sem mudar também o Worker.
 * Prévias prontas não aplicadas e pedidos presos são limpos só por um administrador:
   `select eq_private.v7_paint_purge(interval '7 days');` — apaga os bytes de prévias prontas não aplicadas mais antigas
   que o intervalo e marca como `abandoned` pedidos presos há mais de um dia. Imagens aplicadas nunca são apagadas.

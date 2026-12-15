@@ -52,23 +52,32 @@ export function createPaintStore({rpc, onChange = () => {}}) {
     clearTimeout(pollTimer);
     if (state?.requests?.some(r => r.status === 'generating') && !document.hidden) pollTimer = setTimeout(() => { void load().catch(() => {}); }, 3000);
   }
-  async function load() {
+  // Cada leitura tem um número. Uma escrita marca como velhas todas as leituras já começadas:
+  // a resposta delas é ignorada e a releitura depois da escrita nunca reaproveita uma delas.
+  let seq = 0, floor = 0, newest = 0, readingSeq = 0;
+  function load() {
     const my = epoch;
-    if (reading) return reading;
-    reading = (async () => {
+    if (reading && readingSeq > floor) return reading;
+    const mine = readingSeq = ++seq;
+    const p = (async () => {
       try {
         const next = await rpc('eq_v7_paint_state', {});
-        if (my !== epoch) return state;
+        if (my !== epoch || mine <= floor || mine < newest) return state;
+        newest = mine;
         state = next && next.enabled ? next : {enabled:false};
         for (const a of state.applied || []) ensureImage(a.request_id);
         schedule(); changed();
         return state;
-      } finally { if (my === epoch) reading = null; }
+      } finally { if (reading === p) reading = null; }
     })();
-    return reading;
+    reading = p;
+    return p;
   }
+  const wrote = () => { floor = seq; };
   function ensureImage(id) {
-    if (!id || images.has(id)) return;
+    // Uma falha passageira não esconde a capa para sempre: a próxima leitura tenta de novo.
+    const known = images.get(id);
+    if (!id || (known && !known.error)) return;
     const my = epoch;
     images.set(id, {loading:true});
     rpc('eq_v7_paint_image', {request_id:id}).then(async r => {
@@ -95,6 +104,7 @@ export function createPaintStore({rpc, onChange = () => {}}) {
     const my = epoch;
     const result = await rpc('eq_v7_paint_generate', {request_id:requestId, target_kind:kind, target_id:id, choice});
     if (my !== epoch) return null;
+    wrote();
     if (result.request) { merge(result.request); if (result.request.status === 'ready') ensureImage(result.request.id); }
     changed();
     await load().catch(() => {});
@@ -103,30 +113,35 @@ export function createPaintStore({rpc, onChange = () => {}}) {
   async function apply(requestId) {
     const my = epoch;
     const r = await rpc('eq_v7_paint_apply', {operation_id:uuid(), request_id:requestId, expected_paint_version:state.paint_version});
-    if (my === epoch) await load();
+    if (my === epoch) { wrote(); await load(); }
     return r;
   }
   async function restore(kind, id) {
     const my = epoch;
     const r = await rpc('eq_v7_paint_restore', {operation_id:uuid(), target_kind:kind, target_id:id, expected_paint_version:state.paint_version});
-    if (my === epoch) await load();
+    if (my === epoch) { wrote(); await load(); }
     return r;
   }
   async function discard(requestId) {
     const my = epoch;
     const r = await rpc('eq_v7_paint_discard', {request_id:requestId});
-    if (my === epoch) await load();
+    if (my === epoch) { wrote(); await load(); }
     return r;
   }
-  function reset() { epoch++; reading = null; clearTimeout(pollTimer); state = null; images.clear(); changed(); }
+  function reset() { epoch++; reading = null; floor = newest = seq; clearTimeout(pollTimer); state = null; images.clear(); changed(); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && state?.requests?.some(r => r.status === 'generating')) void load().catch(() => {}); });
   return {
     get state() { return state; }, get enabled() { return !!state?.enabled; },
-    load, reset, ensureImage, imageFor, appliedId, pendingFor, generate, apply, restore, discard,
+    load, reset, wrote, ensureImage, imageFor, appliedId, pendingFor, generate, apply, restore, discard,
     image: id => images.get(id) || null, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };
 }
 
+// Chave do que o botão mostra: só muda quando o rótulo ou o sinal mudam, para não refazer o botão à toa.
+export function paintKey(store, kind, id) {
+  if (!store.enabled) return 'off';
+  return kind + '|' + id + '|' + (store.pendingFor(kind, id)?.status || 'none');
+}
 // Botão discreto junto à pintura. Sinaliza uma prévia pronta sem abrir nada nem mover o foco.
 export function paintButton(store, kind, id, cls = 'paintOpen') {
   if (!store.enabled) return '';
@@ -146,7 +161,11 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
   dialog.setAttribute('aria-describedby', 'paintPrivacy');
   const pending = store.pendingFor(kind, id);
   const choice = {...defaults, ...(pending?.choice || {})};
-  let requestId = pending?.id || null, lost = false, busy = false, message = '', closed = false;
+  let requestId = pending?.id || null, lost = false, busy = false, message = '', messageKey = '', closed = false, focusWant = null;
+  // Uma mensagem vale para o estado em que foi dita; quando o estado muda, sai e o texto padrão volta.
+  const stateKey = () => [requestId, req()?.status, lost, store.appliedId(kind, id), store.state?.requests?.some(r => r.status === 'generating'),
+    store.state?.generation_enabled].join('|');
+  const say = text => { message = text; messageKey = stateKey(); };
   const radios = (name, legend) => '<fieldset class="paintChoice" data-name="' + name + '"><legend>' + legend + '</legend><div class="paintOptions">' +
     PAINT_CHOICES[name].map(([value, label, extra]) => '<label class="paintOption"><input type="radio" name="' + name + '" value="' + value + '"' +
       (choice[name] === value ? ' checked' : '') + '><span>' + (name === 'palette' ? '<i class="paintSwatch" aria-hidden="true">' + extra.map(c => '<b style="background:' + c + '"></b>').join('') + '</i>' : '') +
@@ -156,7 +175,7 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     '<div class="paintCompare"><figure><div class="paintFrame" data-role="current"></div><figcaption>Pintura atual</figcaption></figure>' +
     '<figure><div class="paintFrame" data-role="preview"></div><figcaption data-role="previewCaption">Prévia</figcaption></figure></div>' +
     radios('motif', 'Motivo') + radios('palette', 'Paleta') + radios('intensity', 'Intensidade') +
-    '<p class="paintStatus" role="status" aria-live="polite" aria-atomic="true"></p>' +
+    '<p class="paintStatus" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p>' +
     '<p class="paintPrivacy" id="paintPrivacy"></p><div class="paintActions"></div></form>';
   host.append(dialog);
   const $ = s => dialog.querySelector(s);
@@ -164,8 +183,11 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
   const selected = () => Object.fromEntries(['motif','palette','intensity'].map(n => [n, dialog.querySelector('input[name=' + n + ']:checked')?.value]));
   const button = (act, text, primary = false) => '<button type="button" class="' + (primary ? 'paintPrimary' : 'paintSecondary') + '" data-paint="' + act + '"' + (busy ? ' disabled' : '') + '>' + esc(text) + '</button>';
   function view() {
+    // Uma prévia já aplicada (aqui, em outra aba ou com a resposta perdida) deixa de ser a prévia deste painel.
+    if (req()?.applied) requestId = null;
     // Um pedido iniciado em outra aba (ou antes de recarregar) passa a ser o deste painel.
     if (!requestId && !lost && !busy) requestId = store.pendingFor(kind, id)?.id || null;
+    if (message && !busy && messageKey !== stateKey()) message = '';
     const r = req(), applied = store.appliedId(kind, id);
     const status = lost ? 'lost' : r?.status || 'idle';
     let text = message, actions = '';
@@ -188,7 +210,8 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
   function paint(keepFocus = true) {
     if (closed) return;
     const {status, text, actions, r} = view();
-    const focused = dialog.contains(document.activeElement) ? document.activeElement.dataset.paint : null;
+    const active = document.activeElement;
+    if (active?.closest?.('.paintActions')) focusWant = active.dataset.paint;
     $('[data-role=current]').innerHTML = current(store.imageFor(kind, id));
     const shown = status === 'ready' && r ? store.image(r.id) : null;
     if (status === 'ready' && r) store.ensureImage(r.id);
@@ -203,52 +226,73 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     if (statusEl.textContent !== text) statusEl.textContent = text;
     $('.paintActions').innerHTML = actions;
     dialog.querySelectorAll('.paintChoice input').forEach(i => { i.disabled = busy || status === 'generating'; });
-    if (keepFocus && focused) (dialog.querySelector('[data-paint="' + focused + '"]') || dialog.querySelector('.paintActions button'))?.focus({preventScroll:true});
+    // Os botões são refeitos a cada estado: o foco do teclado nunca cai no <body>.
+    const lostFocus = !dialog.contains(document.activeElement) || document.activeElement === statusEl;
+    if (keepFocus && focusWant && lostFocus) {
+      if (busy) statusEl.focus({preventScroll:true});
+      else {
+        (dialog.querySelector('.paintActions [data-paint="' + focusWant + '"]:not(:disabled)') ||
+          dialog.querySelector('.paintActions button:not(:disabled)') || $('#paintTitle')).focus({preventScroll:true});
+        focusWant = null;
+      }
+    }
   }
   const unsubscribe = store.subscribe(() => paint());
+  const reread = () => { store.wrote(); return store.load(); };
   async function run(work, done) {
     busy = true; message = ''; paint();
-    try { await work(); if (done) message = done; }
+    try { await work(); busy = false; if (done) say(done); }
     catch (err) {
-      if (err?.code === 'conflict') { message = 'A pintura mudou em outra aba. Confira e tente de novo.'; await store.load().catch(() => {}); }
-      else if (['expired','forbidden','pilot_password'].includes(err?.code)) { message = 'O acesso precisa ser confirmado novamente.'; }
-      else if (err?.code === 'invalid') { message = 'Esta prévia não pode mais ser usada aqui. Confira o estado.'; await store.load().catch(() => {}); }
-      else { message = 'A resposta não chegou. Conferimos o estado: veja abaixo o que ficou gravado.'; await store.load().catch(() => { message = 'A resposta não chegou e não foi possível conferir o estado agora. Tente "Conferir estado" em instantes.'; lost = true; }); }
+      busy = false;
+      if (['expired','forbidden','pilot_password'].includes(err?.code)) say('O acesso precisa ser confirmado novamente.');
+      else {
+        // Conflito, recusa ou resposta perdida: o que vale é o que ficou gravado. Relê antes de dizer.
+        const reached = await reread().then(() => true, () => false);
+        if (err?.code === 'conflict') say('A pintura mudou em outra aba. Confira e tente de novo.');
+        else if (err?.code === 'invalid') say('Esta prévia não pode mais ser usada aqui. Confira o estado.');
+        else if (reached) say('A resposta não chegou. Conferimos o estado: veja abaixo o que ficou gravado.');
+        else { lost = true; say('A resposta não chegou e não foi possível conferir o estado agora. Tente "Conferir estado" em instantes.'); }
+      }
     } finally { busy = false; paint(); }
   }
-  dialog.addEventListener('change', e => {
-    if (!e.target.matches('.paintChoice input')) return;
-    const r = req();
-    if (!r || r.status === 'refused' || r.status === 'failed') { if (!lost) requestId = r && (r.status === 'refused' || r.status === 'failed') ? requestId : null; }
-  });
+  async function generate() {
+    const c = selected(), prior = req();
+    busy = true; message = ''; paint();
+    if (!lost || !requestId) {
+      if (prior && (prior.status === 'refused' || prior.status === 'failed')) await store.discard(prior.id).catch(() => {});
+      requestId = uuid();
+    }
+    const myId = requestId;
+    let text = '';
+    try {
+      const result = await store.generate(kind, id, c, myId);
+      lost = false;
+      if (result?.refused === 'uncertain' || result?.refused === 'busy') requestId = store.pendingFor(kind, id)?.id || null;
+      else if (result?.refused) requestId = null;
+      if (result?.refused) text = result.refused === 'limit' ? 'Você chegou ao limite de prévias de hoje. Amanhã há novas.' : refusals[result.refused] || refusals.unavailable;
+    } catch (err) {
+      if (['expired','forbidden','pilot_password'].includes(err?.code)) text = 'O acesso precisa ser confirmado novamente.';
+      else if (err?.code === 'conflict') { text = 'Este pedido mudou. Confira o estado.'; requestId = null; }
+      else if (err?.code === 'invalid') { text = 'O pedido não foi aceito. Nada foi gerado.'; requestId = null; }
+      else lost = myId === requestId;
+    } finally { busy = false; if (text) say(text); paint(); }
+  }
   dialog.addEventListener('click', async e => {
     const act = e.target.closest('[data-paint]')?.dataset.paint;
     if (!act || busy) return;
     if (act === 'close') { dialog.close(); return; }
-    if (act === 'check') { await run(async () => { await store.load(); lost = lost && !req(); if (lost) { lost = false; message = 'Nenhuma prévia foi iniciada. Você pode pedir de novo.'; } }); return; }
-    if (act === 'generate') {
-      const c = selected(), prior = req();
-      if (!lost || !requestId) {
-        if (prior && (prior.status === 'refused' || prior.status === 'failed')) await store.discard(prior.id).catch(() => {});
-        requestId = uuid();
-      }
-      const myId = requestId;
-      busy = true; message = ''; paint();
-      try {
-        const result = await store.generate(kind, id, c, myId);
-        lost = false;
-        if (result?.refused) { message = result.refused === 'limit' ? 'Você chegou ao limite de prévias de hoje. Amanhã há novas.' : refusals[result.refused] || refusals.unavailable; if (result.refused !== 'uncertain' && result.refused !== 'busy') requestId = null; }
-        if (result?.refused === 'uncertain' || result?.refused === 'busy') { const p = store.pendingFor(kind, id); if (p) requestId = p.id; }
-      } catch (err) {
-        if (['expired','forbidden','pilot_password'].includes(err?.code)) message = 'O acesso precisa ser confirmado novamente.';
-        else if (err?.code === 'conflict') { message = 'Este pedido mudou. Confira o estado.'; requestId = null; }
-        else if (err?.code === 'invalid') { message = 'O pedido não foi aceito. Nada foi gerado.'; requestId = null; }
-        else lost = myId === requestId;
-      } finally { busy = false; paint(); }
+    if (act === 'generate') { await generate(); return; }
+    if (act === 'check') {
+      await run(async () => {
+        await reread();
+        if (lost && !req()) { lost = false; requestId = null; busy = false; say('Nenhuma prévia foi iniciada. Você pode pedir de novo.'); }
+        else lost = false;
+      });
       return;
     }
-    if (act === 'apply') { const r = req(); if (r) await run(() => store.apply(r.id), kind === 'board' ? 'Capa aplicada ao quadro.' : 'Pintura aplicada à obra. As pinceladas e a fase continuam as mesmas.'); requestId = null; paint(); return; }
-    if (act === 'discard') { const r = req(); if (r) await run(() => store.discard(r.id), 'Prévia descartada.'); requestId = null; lost = false; paint(); return; }
+    if (act === 'apply') { const r = req(); if (r) await run(async () => { await store.apply(r.id); requestId = null; },
+      kind === 'board' ? 'Capa aplicada ao quadro.' : 'Pintura aplicada à obra. As pinceladas e a fase continuam as mesmas.'); return; }
+    if (act === 'discard') { const r = req(); if (r) await run(async () => { await store.discard(r.id); requestId = null; lost = false; }, 'Prévia descartada.'); return; }
     if (act === 'restore') { await run(() => store.restore(kind, id), 'A pintura original voltou.'); return; }
   });
   dialog.addEventListener('close', () => {

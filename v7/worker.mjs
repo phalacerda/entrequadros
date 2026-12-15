@@ -395,9 +395,10 @@ function toBase64(bytes) {
   return btoa(s);
 }
 // Adaptador real do Gemini. Uma chamada, uma imagem, sem nova tentativa automática.
+// 45 s cabem no prazo de waitUntil depois da resposta de 25 s, com folga para gravar o resultado.
 async function geminiImage(env, prompt, kind) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 50000);
+  const timer = setTimeout(() => controller.abort(), 45000);
   let response;
   try {
     response = await fetch(PAINT_ENDPOINT, {method:'POST', redirect:'manual', signal:controller.signal,
@@ -406,7 +407,8 @@ async function geminiImage(env, prompt, kind) {
         generationConfig:{responseModalities:['IMAGE'], candidateCount:1,
           imageConfig:{aspectRatio:paintTargets[kind].aspect, imageSize:'1K'}}})});
   } catch (err) {
-    return {outcome:'failed', error_code: err?.name === 'AbortError' ? 'timeout' : 'network'};
+    // O pedido pode ter chegado e sido processado (e cobrado): não é falha final, é incerto.
+    return {outcome:'uncertain', error_code: err?.name === 'AbortError' ? 'timeout' : 'network'};
   } finally { clearTimeout(timer); }
   if (response.status === 429) return {outcome:'failed', error_code:'limit'};
   if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) return {outcome:'failed', error_code:'config'};
@@ -481,7 +483,13 @@ async function servePaint(env, ctx, token, identity, action, args) {
     const job = (async () => {
       let result;
       try { result = await geminiImage(env, paintPrompt(args.target_kind, args.choice), args.target_kind); }
-      catch { result = {outcome:'failed', error_code:'network'}; }
+      catch { result = {outcome:'uncertain', error_code:'network'}; }
+      if (result.outcome === 'uncertain') {
+        // Sem gravação: o pedido continua "generating" e, passado stale_seconds, aparece como incerto.
+        // A pessoa confere ou descarta; nunca há nova chamada automática.
+        console.info(JSON.stringify({event:'eq_paint', outcome:'uncertain', error:result.error_code, ms:Date.now() - started}));
+        return null;
+      }
       const stored = await paintRpc(env, token, identity, 'eq_v7_paint_finish', {request_id:args.request_id, outcome:result.outcome,
         error_code:result.outcome === 'ready' ? null : result.error_code, image:result.outcome === 'ready' ? result.image : null});
       // Métrica operacional mínima: sem identidade, destino, prompt, chave ou bytes.

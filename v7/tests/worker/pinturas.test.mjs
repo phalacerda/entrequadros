@@ -145,7 +145,7 @@ test('sem GEMINI_API_KEY, a geração é indisponível antes de reservar', async
   assert.equal(log.rpc.length + log.google.length, 0);
 });
 
-test('respostas do provedor viram estados finais sem nova tentativa: recusa, sem imagem, limite, indisponível, configuração, rede, imagem inválida', async t => {
+test('respostas do provedor viram estados finais sem nova tentativa: recusa, sem imagem, limite, indisponível, configuração, imagem inválida', async t => {
   const cases = [
     ['refused','refused', () => json({promptFeedback:{blockReason:'SAFETY'}})],
     ['refused','refused', () => json({candidates:[{finishReason:'IMAGE_SAFETY', content:{parts:[]}}]})],
@@ -153,7 +153,6 @@ test('respostas do provedor viram estados finais sem nova tentativa: recusa, sem
     ['failed','limit', () => json({error:{status:'RESOURCE_EXHAUSTED'}},429)],
     ['failed','unavailable', () => json({error:{status:'UNAVAILABLE'}},503)],
     ['failed','config', () => json({error:{status:'INVALID_ARGUMENT'}},400)],
-    ['failed','network', () => { throw new TypeError('conexão perdida'); }],
     ['failed','invalid_image', () => json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png', data:png(1024,1024).toString('base64')}}]}}]})],
     ['failed','invalid_image', () => json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png', data:Buffer.from('GIF89a'+'x'.repeat(3000)).toString('base64')}}]}}]})],
     ['failed','invalid_image', () => json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/webp', data:jpeg(1344,768).toString('base64')}}]}}]})],
@@ -166,6 +165,20 @@ test('respostas do provedor viram estados finais sem nova tentativa: recusa, sem
     assert.equal(body.request.status, outcome, code); assert.equal(body.request.error_code, code);
     assert.equal(log.google.length, 1, 'uma única chamada');
     assert.equal(log.rpc.at(-1).args.image, null);
+    t.mock.restoreAll();
+  }
+});
+
+test('conexão perdida ou tempo esgotado depois do envio: nada é gravado como falha final; o pedido fica incerto', async t => {
+  for (const google of [() => { throw new TypeError('conexão perdida'); }, () => { throw new DOMException('abortado','AbortError'); }]) {
+    const id = randomUUID();
+    const log = network(t, {rpc:stores(id, 'failed'), google});
+    const info = t.mock.method(console, 'info', () => {});
+    const body = await (await call('eq_v7_paint_generate', generate(id))).json();
+    assert.equal(body.request.status, 'generating');
+    assert.equal(log.google.length, 1, 'uma única chamada');
+    assert.deepEqual(log.rpc.map(r => r.action), ['eq_v7_paint_reserve'], 'sem eq_v7_paint_finish');
+    assert.match(info.mock.calls.at(-1).arguments[0], /"outcome":"uncertain"/);
     t.mock.restoreAll();
   }
 });

@@ -47,6 +47,8 @@ class PaintLab:
         self.global_used = 0
         self.accounts = {}
         self.provider_calls = []     # o que "sairia" para o provedor: só prompt_version, destino e escolhas
+        self.state_delay = 0         # atraso_estado=segundos: leituras de estado lentas (respostas fora de ordem)
+        self.state_calls = 0         # leituras de estado recebidas (para conferir o modo desligado)
         self.drop = 'nenhum'         # perder=antes|depois: a conexão cai antes ou depois de gravar (gerar, aplicar, restaurar)
 
     def control(self, q):
@@ -56,10 +58,10 @@ class PaintLab:
         if v('chave') in ('on', 'off'): self.key = v('chave') == 'on'
         if v('provedor') in PROVIDER: self.provider = v('provedor')
         if v('perder') in ('antes', 'depois', 'nenhum'): self.drop = v('perder')
-        for name, attr in (('limite', 'account_day'), ('global', 'global_day'), ('incerto', 'stale'), ('espera', 'wait')):
+        for name, attr in (('atraso_estado', 'state_delay'), ('limite', 'account_day'), ('global', 'global_day'), ('incerto', 'stale'), ('espera', 'wait')):
             if v(name) is not None and v(name).isdigit(): setattr(self, attr, int(v(name)))
         return {'modo': self.mode, 'geracao': self.generation, 'chave': self.key, 'provedor': self.provider,
-                'limite': self.account_day, 'global': self.global_day, 'incerto': self.stale, 'perder': self.drop,
+                'limite': self.account_day, 'global': self.global_day, 'incerto': self.stale, 'perder': self.drop, 'leituras': self.state_calls,
                 'chamadas': len(self.provider_calls), 'registro': self.provider_calls[-6:]}
 
     def acct(self, key):
@@ -94,21 +96,34 @@ class PaintLab:
             return shape('operation_id', 'target_kind', 'target_id', 'expected_paint_version') and a['target_kind'] in SIZES
         return False
 
+    def state_body(self, key):
+        acc = self.acct(key)
+        applied_ids = {v for v in acc['applied'].values()}
+        visible = sorted((r for r in acc['requests'].values() if r['status'] in ('generating', 'ready', 'refused', 'failed')),
+                         key=lambda r: r['created'], reverse=True)[:12]
+        day = now().date()
+        return {'enabled': True, 'generation_enabled': self.generation and self.key, 'paint_version': acc['version'],
+                'limits': {'account_day': self.account_day,
+                           'used_today': sum(r['created'].date() == day for r in acc['requests'].values())},
+                'requests': [self.public(r, applied_ids) for r in visible],
+                'applied': [{'target_kind': k[0], 'target_id': k[1], 'request_id': v} for k, v in sorted(acc['applied'].items())]}
+
     def handle(self, key, data, action, a):
         """Devolve (status_http, corpo)."""
         if not self.valid(action, a): return 400, {'code': 'invalid'}
         if action == 'eq_v7_paint_state':
+            self.state_calls += 1
             if self.mode != 'on': return 200, {'enabled': False}
-            acc = self.acct(key)
-            applied_ids = {v for v in acc['applied'].values()}
-            visible = sorted((r for r in acc['requests'].values() if r['status'] in ('generating', 'ready', 'refused', 'failed')),
-                             key=lambda r: r['created'], reverse=True)[:12]
-            day = now().date()
-            return 200, {'enabled': True, 'generation_enabled': self.generation and self.key, 'paint_version': acc['version'],
-                         'limits': {'account_day': self.account_day,
-                                    'used_today': sum(r['created'].date() == day for r in acc['requests'].values())},
-                         'requests': [self.public(r, applied_ids) for r in visible],
-                         'applied': [{'target_kind': k[0], 'target_id': k[1], 'request_id': v} for k, v in sorted(acc['applied'].items())]}
+            if self.state_delay:
+                # Fotografa o estado agora e responde depois: simula uma leitura que chega atrasada.
+                snapshot = self.state_body(key)
+                self.lock.release()
+                try:
+                    time.sleep(self.state_delay)
+                finally:
+                    self.lock.acquire()
+                return 200, snapshot
+            return 200, self.state_body(key)
         if self.mode != 'on': return 403, {'code': 'denied'}
         acc = self.acct(key)
         applied_ids = {v for v in acc['applied'].values()}

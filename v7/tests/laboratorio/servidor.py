@@ -11,7 +11,7 @@ Uso (na raiz do repositório):
 Controles do laboratório (fora do app):
   /__lab/falha?modo=network|expirar|lento|nenhum   /__lab/reset
   /__lab/pintura?modo=on|off&geracao=on|off&chave=on|off&provedor=ok|lento|recusa|sem_imagem|limite|indisponivel|rede|tempo|travar
-                &limite=N&global=N&incerto=segundos&espera=segundos&perder=antes|depois|nenhum   (pinturas por IA, provedor de fixtures)
+                &limite=N&global=N&incerto=segundos&espera=segundos&perder=antes|depois|nenhum&atraso_estado=segundos   (pinturas por IA, provedor de fixtures)
 """
 import argparse
 import base64
