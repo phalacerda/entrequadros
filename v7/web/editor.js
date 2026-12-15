@@ -5,6 +5,7 @@ import {createTodayStore} from './escolhas-hoje.js';
 import './icones.js';
 import './arte.js';
 import {createPilotDatabase,draftKey} from './editor-bridge.js';
+import {createPaintStore,openPaintDialog,paintButton} from './pintura-ia.js';
 import {privatePath,safeDestination,editorPath,calendarMonthLength} from './destino.js';
 let inWorkspace=false;
 try{
@@ -597,8 +598,10 @@ const pilotDB=createPilotDatabase({auth,validate:store.validateBackup,defaultNam
     }
     parent.postMessage({type:'eq-notebook-updated',owner:pilotOwner,version},location.origin);
   },
-  onOwner:id=>{if(pilotOwner!==id){taskPreferences.clear();entryReceipts.clear();routineProposals.clear();resetHomeArt();}pilotOwner=id},onStatus:pilotStatus,onDenied:pilotDenied,onPainted:pilotPainted});
+  onOwner:id=>{if(pilotOwner!==id){taskPreferences.clear();entryReceipts.clear();routineProposals.clear();resetHomeArt();if(typeof paintStore!=='undefined')paintStore.reset();}pilotOwner=id},onStatus:pilotStatus,onDenied:pilotDenied,onPainted:pilotPainted});
 const $=s=>document.querySelector(s), page=$('#page'),modal=$('#modal');
+// Capas e obra personalizadas. Nada muda sozinho: só o painel aplica, descarta ou restaura.
+const paintStore=createPaintStore({rpc:(name,args)=>pilotDB.paintCall(name,args),onChange:()=>paintRefresh()});
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyph={logo:'M4 6l8-3 8 3v13l-8 3-8-3zm8-3v19M4 6l8 3 8-3',home:'M3 4h7v7H3zm11 0h7v7h-7zM3 15h7v6H3zm11 0h7v6h-7z',bed:'M3 18V6m0 9h18v5m-18-2h18M6 13V9h5v4m2 0V9h5q3 0 3 4v2',house:'m3 11 9-8 9 8M5 9v12h14V9m-9 12v-7h4v7',cups:'M3 9h10v6q0 4-5 4t-5-4zm10 1h2q4 0 1 4l-3 1m3-9h4v5m-15-5 1-2m4 2 1-2',leaf:'M19 3Q4 4 4 13q0 6 6 6 10 0 9-16zM4 21l10-12',lamp:'M3 20h18M6 18l-2-7 8-6 4 3m-3-3 3-2 5 5-7 5-3-5z',new:'M3 5h8l2 3h8v12H3z',side:'M3 5h18v14H3zm6 0v14',search:'M16 16l5 5M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',plus:'M12 5v14M5 12h14',right:'m9 5 7 7-7 7',back:'m14 5-7 7 7 7',write:'M4 20l4-1L21 6l-4-4L4 15zm11-16 4 4M4 22h17',note:'M5 3h11l3 3v15H5zm3 5h6m-6 4h8m-8 4h6',task:'M3 5h17v15H3zm3 7 3 3 7-7',goal:'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20zm0 5a5 5 0 1 1 0 10 5 5 0 1 1 0-10z',lock:'M5 10h14v11H5zm3 0V7a4 4 0 0 1 8 0v3',trash:'M4 6h16M7 6l1 15h8l1-15M9 6V3h6v3',check:'m4 12 5 5L20 6'};
 Object.assign(glyph,{calendar:'M3 6h18v15H3zm0 5h18M7 3v5m10-5v5',pin:'m8 3 10 4-3 3-1 5-3-1-4 7 2-8-4-2 4-3z',link:'M10 14l4-4m-7 2-2 2a4 4 0 0 0 6 6l3-3m-4-10 3-3a4 4 0 0 1 6 6l-2 2',sub:'M4 4v13h5m2-10h9m-9 10h9',backup:'M4 15v5h16v-5m-8 1V3m-5 5 5-5 5 5'});
@@ -707,11 +710,52 @@ function visibleHome(){
   return ready && !pilotLocked && initialRouteApplied && view.type==='home' && !document.hidden &&
     frameElement?.dataset.owner===pilotOwner && Boolean(frameElement.getClientRects().length);
 }
+function boardCover(b){
+  const url=paintStore.imageFor('board',b.id);
+  return url?'<img class="paintCover" alt="" src="'+url+'" decoding="async">':art(kind(b));
+}
+function paintSlot(target,id){
+  return '<span class="paintSlot" data-paint-slot="'+target+'" data-paint-for="'+esc(id)+'">'+paintButton(paintStore,target,id)+'</span>';
+}
+// Atualiza só capas e botões no lugar, sem renderizar a página nem mover o foco.
+function paintRefresh(){
+  if(pilotLocked||!ready)return;
+  document.querySelectorAll('[data-paint-cover]').forEach(el=>{
+    const b=board(el.dataset.paintCover);if(!b)return;
+    const key=paintStore.imageFor('board',b.id)?paintStore.appliedId('board',b.id):'';
+    if((el.dataset.paintKey||'')===key)return;
+    el.dataset.paintKey=key;el.innerHTML=boardCover(b);
+  });
+  document.querySelectorAll('[data-paint-slot]').forEach(el=>{
+    const html=paintButton(paintStore,el.dataset.paintSlot,el.dataset.paintFor);
+    if(el.innerHTML===html)return;
+    const had=el.contains(document.activeElement);
+    el.innerHTML=html;
+    if(had)el.querySelector('button')?.focus({preventScroll:true});
+  });
+  if(homeArt.painting?.id){
+    const key=paintStore.imageFor('quadrinho',homeArt.painting.id,'thumb')?paintStore.appliedId('quadrinho',homeArt.painting.id):'';
+    const thumb=page.querySelector('#homeArtwork .homeArtThumb');
+    if(thumb&&(thumb.dataset.paintKey||'')!==key){thumb.dataset.paintKey=key;repaintHomeArt();}
+  }
+}
+document.addEventListener('click',event=>{
+  const opener=event.target.closest('[data-paint-open]');
+  if(!opener||pilotLocked||!ready||!paintStore.enabled)return;
+  const b=board(opener.dataset.paintId);
+  if(opener.dataset.paintOpen!=='board'||!b)return;
+  const k=kind(b);
+  openPaintDialog({store:paintStore,host:document.body,kind:'board',id:b.id,place:'Capa do quadro',applyLabel:'Aplicar ao quadro',
+    current:url=>'<span class="pic '+k+'" style="width:100%;height:100%">'+(url?'<img class="paintCover" alt="Capa personalizada atual" src="'+url+'">':art(k))+'</span>',
+    preview:url=>'<img alt="Prévia da nova capa" src="'+url+'">',
+    defaults:{motif:'botanico',palette:'musgo',intensity:'equilibrada'},opener});
+});
 function homeArtwork(){
   const p=homeArt.painting, phase=p?[0,1,4,9,16].filter(n=>p.points>=n).length-1:0;
   const title=p?p.title:homeArt.state==='empty'?'Comece sua primeira pintura':homeArt.state==='error'?'Pintura indisponível':'Abrindo a pintura…';
   const progress=p?'<p class="homeArtProgress">'+p.points+' de 16 pinceladas · '+(p.points===16?'Pintura completa':'Fase '+(phase+1)+' de 5')+'</p>':'';
-  const image=p?'<div class="homeArtThumb" aria-hidden="true" data-palette="'+p.palette+'" data-stage="'+phase+'">'+window.quadrinhoArt(phase,p.palette)+'</div>':
+  const custom=p?.id?paintStore.imageFor('quadrinho',p.id,'thumb'):null;
+  const image=p?'<div class="homeArtThumb" aria-hidden="true" data-palette="'+p.palette+'" data-stage="'+phase+'"'+(custom?' data-custom="true"':'')+'>'+window.quadrinhoArt(phase,p.palette,custom||'')+'</div>':
     homeArt.state==='empty'?'<div class="homeArtThumb" aria-hidden="true" data-palette="musgo" data-stage="0">'+window.quadrinhoArt(0,'musgo')+'</div>':'<div class="homeArtThumb homeArtFrame" aria-hidden="true"></div>';
   const steps=p?'<span class="homeArtSteps" aria-hidden="true">'+[0,1,2,3,4].map(n=>'<i'+(n<=phase?' class="on"':'')+'></i>').join('')+'</span>':'';
   const retry=homeArt.state==='error'?btn('homeArtRetry','Tentar novamente','ghost'):'';
@@ -761,7 +805,7 @@ function home() {
   const title = n ? nameOf(n) : 'Uma página em branco';
   const summary = n ? [board(n.boardId).name,noteExcerpt(n)].filter(Boolean).join(' · ') : 'Escolha um quadro e comece a escrever.';
   const feature = '<section class="feature"><div class="featureCopy"><span class="cap">'+(n?'Continuar escrevendo':'Escrita')+'</span><h2>'+esc(title)+'</h2><p>'+esc(summary)+'</p>'+(n?navAnchor(workspaceHref(n.boardId,n.id),'openNote',n.id,'',icon('write')+'Retomar nota'):btn('newNote','Escrever uma nota','','','write'))+'</div><div class="featureArt">'+art('leaf')+'</div></section>';
-  const tiles = data.boards.map(b => navAnchor(workspaceHref(b.id),'board',b.id,'tile','<span class="pic '+kind(b)+'">'+art(kind(b))+'</span><span class="tileContent"><span class="tileTitle"><span class="boardname">'+esc(b.name)+'</span>'+icon('right')+'</span>'+plateSummary(b)+'</span>')).join('');
+  const tiles = data.boards.map(b => navAnchor(workspaceHref(b.id),'board',b.id,'tile','<span class="pic '+kind(b)+'" data-paint-cover="'+esc(b.id)+'">'+boardCover(b)+'</span><span class="tileContent"><span class="tileTitle"><span class="boardname">'+esc(b.name)+'</span>'+icon('right')+'</span>'+plateSummary(b)+'</span>')).join('');
   const actions = '<div class="overviewActions">'+
     navAnchor(focusHref('hoje'),'focus-view','','secondary',icon('calendar')+'Hoje e próximos')+
     btn('captureTask','Capturar tarefa','primary','','plus')+'</div>';
@@ -1221,7 +1265,7 @@ modal.addEventListener('close',refreshReviewDay);
 
 function boardPage(){
  const b=board(view.boardId),list=itemsOf(b.id);
- const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal">'+art(kind(b))+'</div><div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></div>';
+ const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal" data-paint-cover="'+esc(b.id)+'">'+boardCover(b)+'</div>'+paintSlot('board',b.id,'Capa de '+b.name)+'<div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></div>';
  const group={goal:'Metas',note:'Notas'};
  const side=Object.keys(group).map(t=>{
   const items=list.filter(i=>i.type===t).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)),rows=items.map(row).join('');
@@ -4540,6 +4584,7 @@ window.pilotCanLeave=async()=>{
 };
 window.pilotDiscardDraft=()=>{pilotAbandoned=true;clearTimeout(timer);clearEditorDraft(draft);if(draft)draft.dirty=false};
 function pilotDenied(code) {
+ paintStore.reset();
   if(pilotLocked)return;
   if(pilotOwner){linkChecks.clear();saveLinkChecks();pinChecks.clear();persistPinChecks();}
   pilotDB.endGoalSession();
@@ -4619,6 +4664,7 @@ async function init(){
     try{await pilotSyncDay(true)}catch(e){if(pilotLocked)throw e;}
     if(pilotLocked||pilotOwner!==frameElement?.dataset.owner)return;
     ready=true;notice('');pilotRecovery();render();
+    void paintStore.load().catch(()=>{});
   }catch(e){
     if(!pilotLocked){
       ready=false;pilotStatus('');
@@ -4635,6 +4681,8 @@ document.addEventListener('change',event=>{if(event.target.form && !event.target
 window.addEventListener('beforeunload',e=>{if(!pilotCanLeaveNow() || [...goalProgressByKey.values()].some(hasGoalProposal) || [...reflectionDrafts.values()].some(x=>x.owner===pilotOwner&&x.volatile)){pilotRemember();e.preventDefault();e.returnValue=''}});
 window.addEventListener('pagehide',()=>{++clockEpoch;clockTask=null;checkedClock=-Infinity;clearTimeout(routineExpiry);pilotRemember();resetDayChoices(true);dayChoices.verified=false;dayChoices.phase='loading'});
 window.addEventListener('focus',pilotRefresh);
+// Outra aba pode ter aplicado ou restaurado uma pintura. Relê só o estado das pinturas.
+window.addEventListener('focus',()=>{if(ready&&!pilotLocked)void paintStore.load().catch(()=>{})});
 window.addEventListener('pageshow',pilotRefresh);
 window.addEventListener('offline',()=>{
  if(!ready||pilotLocked)return;

@@ -1,0 +1,69 @@
+/* Pinturas por IA: botão discreto junto à pintura e o painel "Personalizar pintura".
+   Serve ao caderno (variáveis de editor.css) e ao Ateliê (variáveis de .q7App). */
+.paintOpen,.q7App .paintOpen{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 10px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card,var(--paper));color:var(--ink);font-size:12.5px;font-weight:600;line-height:1.2;cursor:pointer}
+.paintOpen:hover{background:var(--wash,var(--sel))}
+.paintOpen:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.paintOpen svg{flex:none}
+.paintOpen[data-ready=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.paintOpen[data-ready=true]::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--gold);flex:none}
+.paintCover{display:block;width:100%;height:100%;object-fit:cover}
+.paintDialog{padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card,var(--paper));color:var(--ink);
+  width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:var(--shadow);overflow:auto}
+.paintDialog::backdrop{background:#18251e66}
+.paintSheet{padding:22px 24px 20px;display:grid;gap:14px}
+.paintHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.paintHead h2{font:400 clamp(24px,3vw,30px)/1.1 var(--serif,Georgia,serif);letter-spacing:-.6px;margin:2px 0 0}
+.paintHead h2:focus{outline:none}
+.paintHead h2:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.paintPlace{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:1.4px;font-weight:700;color:var(--muted,var(--soft))}
+.paintClose{width:40px;height:40px;border-radius:10px;font-size:24px;line-height:1;display:grid;place-items:center;border:0;background:none;color:inherit;cursor:pointer}
+.paintClose:hover{background:var(--wash,var(--sel))}
+.paintCompare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
+.paintCompare figure{margin:0;display:grid;gap:6px;min-width:0}
+.paintCompare figcaption{font-size:12.5px;color:var(--muted,var(--soft));font-weight:600}
+.paintFrame{position:relative;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--paper);display:grid;place-items:center;min-height:90px}
+.paintFrame[data-kind=board]{aspect-ratio:16/9}
+.paintFrame>svg,.paintFrame>img{display:block;width:100%;height:100%}
+.paintFrame>img{object-fit:cover}
+.paintFrame .engraving{width:70%;height:70%}
+.paintEmpty{width:100%;height:100%;min-height:90px;display:grid;place-items:center;padding:12px;text-align:center;font-size:13px;color:var(--muted,var(--soft));
+  background:repeating-linear-gradient(135deg,transparent 0 9px,color-mix(in srgb,var(--line) 45%,transparent) 9px 10px)}
+.paintEmpty[data-state=generating] span::after{content:'';display:inline-block;width:9px;height:9px;margin-left:8px;border-radius:50%;
+  border:2px solid currentColor;border-right-color:transparent;vertical-align:-1px;animation:paintSpin 1s linear infinite}
+@keyframes paintSpin{to{transform:rotate(360deg)}}
+.paintChoice{border:0;margin:0;padding:0;min-width:0}
+.paintChoice legend{font-size:13px;font-weight:700;padding:0;margin-bottom:6px}
+.paintOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.paintOption{position:relative;display:block;cursor:pointer}
+.paintOption input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.paintOption>span{display:grid;gap:2px;height:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:13px;line-height:1.3}
+.paintOption small{color:var(--muted,var(--soft));font-size:12px}
+.paintOption input:checked+span{border-color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green)}
+.paintOption input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+.paintOption input:disabled+span{opacity:.6;cursor:not-allowed}
+.paintSwatch{display:flex;gap:3px;margin-bottom:3px}
+.paintSwatch b{width:18px;height:12px;border-radius:3px;border:1px solid #0002}
+.paintStatus{margin:0;min-height:1.4em;font-size:14px;line-height:1.45}
+.paintPrivacy{margin:0;font-size:12px;color:var(--muted,var(--soft));line-height:1.45}
+.paintActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.paintActions button{min-height:40px;padding:8px 14px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:650;cursor:pointer}
+.paintPrimary{background:var(--green);color:var(--greenText,var(--light));border:1px solid var(--green)}
+.paintSecondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.paintActions button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.paintActions button:disabled{opacity:.6;cursor:progress}
+@media(max-width:560px){
+  .paintDialog{width:calc(100% - 12px);border-radius:14px}
+  .paintSheet{padding:16px 14px 14px;gap:12px}
+  .paintCompare{grid-template-columns:1fr}
+  .paintOptions{grid-template-columns:1fr}
+  .paintOption>span{grid-template-columns:auto 1fr;align-items:center;column-gap:10px}
+  .paintOption small{grid-column:1/-1}
+  .paintActions{flex-direction:column-reverse;align-items:stretch}
+}
+@media(prefers-reduced-motion:reduce){.paintEmpty[data-state=generating] span::after{animation:none}}
+@media(forced-colors:active){.paintOption input:checked+span{outline:2px solid CanvasText}}
+.paintArt{display:block;width:100%}
+.paintArt>svg{display:block;width:100%;height:auto;max-width:100%}
+.paintSlot:empty{display:none}
+.q7App .paintSlot{margin-top:10px}

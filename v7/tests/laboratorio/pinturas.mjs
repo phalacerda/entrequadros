@@ -1,0 +1,315 @@
+// Pinturas por IA no laboratório sintético (somente teste). Provedor determinístico com fixtures declaradas:
+// nenhuma imagem aqui é resultado do Gemini e nada sai para o Google.
+// Uso: com `python3 v7/tests/laboratorio/servidor.py --port 8420` rodando, `node v7/tests/laboratorio/pinturas.mjs`.
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+const require=createRequire(import.meta.url);
+let playwright;
+try{playwright=require('playwright');}catch{playwright=require(require('node:child_process').execSync('npm root -g').toString().trim()+'/playwright');}
+const B=process.env.EQ_LAB||'http://127.0.0.1:8420';
+const CASA='35ca2a8e-1dec-4c90-a278-d9d079be23c5';
+const results=[];
+const step=async(name,fn)=>{try{await fn();results.push(['ok',name]);}catch(e){results.push(['FALHOU',name+' — '+e.message.replace(/\n+/g,' ').slice(0,400)]);}};
+const lab=async q=>(await fetch(B+'/__lab/pintura?'+q)).json();
+const reset=async q=>{await fetch(B+'/__lab/reset');return lab(q||'modo=on&geracao=on&chave=on&provedor=ok');};
+const frame=p=>p.frames().find(f=>f.url().includes('quadro.html'));
+const wait=(p,ms)=>p.waitForTimeout(ms);
+const browser=await playwright.chromium.launch();
+
+async function enter(context,account='Caderno sintético A',path='/quadros?quadro='+CASA,viewport={width:1440,height:900}){
+  const page=await context.newPage();await page.setViewportSize(viewport);
+  page.errors=[];page.on('pageerror',e=>page.errors.push(e.message));
+  await page.goto(B+'/entrar');await page.click('text=Continuar com Google');await page.click('text='+account);
+  await page.waitForURL(/\/quadros/);await wait(page,600);
+  if(path!=='/quadros'){await page.goto(B+path);}
+  await wait(page,1500);
+  return page;
+}
+// O painel vive no documento em que foi aberto: no quadro (iframe) ou no Ateliê (página).
+const host=(page,kind)=>kind==='board'?frame(page):page;
+async function openPanel(page,kind){
+  const h=host(page,kind);
+  await h.locator('[data-paint-open='+kind+']').click();
+  await h.locator('dialog.paintDialog[open]').waitFor();
+  return h;
+}
+async function generate(h,choice={}){
+  for(const [name,value] of Object.entries(choice))await h.locator('input[name='+name+'][value='+value+']').check({force:true});
+  await h.locator('[data-paint=generate]').click();
+}
+const status=h=>h.locator('.paintStatus').innerText();
+const actions=async h=>(await h.locator('.paintActions button').allInnerTexts()).map(s=>s.trim());
+async function waitStatus(h,re,timeout=12000){
+  const t=Date.now();let last='';
+  while(Date.now()-t<timeout){last=await status(h).catch(()=>'');if(re.test(last))return last;await new Promise(r=>setTimeout(r,250));}
+  throw new Error('estado esperado '+re+' — último: '+last);
+}
+const rpc=(page,name,args={})=>page.evaluate(async([name,args])=>{
+  const {auth}=await import('/auth.js');
+  try{return await auth.rpc(name,args);}catch(e){return {error:e.code};}
+},[name,args]);
+
+// 1. Desligado por padrão: o fluxo atual não muda.
+await step('desligado: sem botão, estado {enabled:false}, nenhuma chamada',async()=>{
+  await reset('modo=off');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  assert.equal(await frame(page).locator('[data-paint-open]').count(),0);
+  assert.equal(await frame(page).locator('.boardSeal .engraving').count(),1);
+  await page.goto(B+'/quadrinho');await wait(page,1500);
+  assert.equal(await page.locator('[data-paint-open]').count(),0);
+  assert.deepEqual(await rpc(page,'eq_v7_paint_state'),{enabled:false});
+  assert.equal((await rpc(page,'eq_v7_paint_generate',{request_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,choice:{motif:'formas',palette:'musgo',intensity:'suave'}})).error,'forbidden');
+  assert.equal((await lab('')).chamadas,0);
+  assert.deepEqual(page.errors,[]);await ctx.close();
+});
+
+// 2. Capa do quadro: prévia privada, comparação, aplicar, aparecer na Visão geral, recarregar, restaurar.
+await step('quadro: gerar, comparar, aplicar só neste quadro, persistir e restaurar',async()=>{
+  await reset();
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  let h=await openPanel(page,'board');
+  assert.ok((await actions(h)).includes('Gerar prévia'));
+  assert.equal(await h.locator('[data-role=preview] img').count(),0,'sem prévia antes de pedir');
+  await generate(h,{palette:'argila',motif:'paisagem'});
+  await waitStatus(h,/prévia está pronta/);
+  await h.locator('[data-role=preview] img').waitFor();
+  assert.equal(await h.locator('.boardSeal img').count(),0,'nada muda antes de aplicar');
+  assert.deepEqual(await actions(h),['Aplicar ao quadro','Descartar prévia']);
+  await h.locator('[data-paint=apply]').click();await waitStatus(h,/Capa aplicada/);
+  await h.locator('.paintClose').click();
+  assert.equal(await h.locator('.boardSeal img.paintCover').count(),1);
+  await page.goto(B+'/quadros');await wait(page,1800);
+  const f=frame(page);
+  assert.equal(await f.locator('.tile:has-text("Casa") .pic img.paintCover').count(),1);
+  assert.equal(await f.locator('.tile .pic img.paintCover').count(),1,'as outras capas continuam as originais');
+  await page.reload();await wait(page,2000);
+  assert.equal(await frame(page).locator('.tile:has-text("Casa") .pic img.paintCover').count(),1,'persistiu após recarregar');
+  await page.goto(B+'/quadros?quadro='+CASA);await wait(page,1500);
+  h=await openPanel(page,'board');
+  await h.locator('[data-paint=restore]').click();await waitStatus(h,/pintura original voltou/);
+  await h.locator('.paintClose').click();
+  assert.equal(await h.locator('.boardSeal img').count(),0);assert.equal(await h.locator('.boardSeal .engraving').count(),1);
+  assert.equal((await lab('')).chamadas,1,'uma imagem, uma chamada');
+  assert.deepEqual(page.errors,[]);await ctx.close();
+});
+
+// 3. Meu Quadrinho: a mesma obra nas cinco fases; nada de pinceladas, fase, Diário ou trava muda.
+await step('quadrinho: aplicar e restaurar preservam pinceladas, fase, Diário e trava diária',async()=>{
+  await reset();
+  const ctx=await browser.newContext();const page=await enter(ctx,undefined,'/quadrinho');
+  const before=await rpc(page,'eq_v7_state',{});
+  const phaseBefore=await page.locator('.phaseBtn.current').getAttribute('data-i');
+  const h=await openPanel(page,'quadrinho');
+  await generate(h,{palette:'ardosia',motif:'formas',intensity:'marcante'});
+  await waitStatus(h,/prévia está pronta/);
+  await h.locator('[data-paint=apply]').click();await waitStatus(h,/pinceladas e a fase continuam/);
+  await h.locator('.paintClose').click();
+  const after=await rpc(page,'eq_v7_state',{});
+  assert.deepEqual(after,before,'eq_v7_state idêntico: pinceladas, fase, eventos, trava');
+  assert.equal(await page.locator('.phaseBtn.current').getAttribute('data-i'),phaseBefore);
+  assert.equal(await page.locator('.painting .artFrame svg[data-custom=true]').count(),1);
+  const shown=await page.locator('.timeline .miniArt svg[data-custom=true]').count();
+  assert.equal(shown,Number(phaseBefore)+1,'miniaturas das fases já reveladas usam a mesma imagem');
+  await page.goto(B+'/diario');await wait(page,1200);
+  const diary=await page.locator('[data-event]').count();
+  await page.goto(B+'/quadrinho');await wait(page,1500);
+  const h2=await openPanel(page,'quadrinho');
+  await h2.locator('[data-paint=restore]').click();await waitStatus(h2,/pintura original voltou/);
+  await h2.locator('.paintClose').click();
+  assert.deepEqual(await rpc(page,'eq_v7_state',{}),before);
+  assert.equal(await page.locator('.painting .artFrame svg[data-custom=true]').count(),0);
+  await page.goto(B+'/diario');await wait(page,1200);
+  assert.equal(await page.locator('[data-event]').count(),diary,'Diário intocado');
+  assert.deepEqual(page.errors,[]);await ctx.close();
+});
+
+// 4. Recusa e falhas do provedor: mensagem clara, nada aplicado, nova tentativa só por escolha da pessoa.
+for(const [mode,re] of [['recusa',/recusou esta combinação/],['sem_imagem',/sem imagem/],['limite',/limite de uso/],['indisponivel',/indisponível agora/],['rede',/conexão com o serviço de imagens caiu/],['tempo',/não respondeu a tempo/]]){
+  await step('provedor '+mode+': mensagem e nenhuma capa trocada',async()=>{
+    await reset('modo=on&provedor='+mode);
+    const ctx=await browser.newContext();const page=await enter(ctx);
+    const h=await openPanel(page,'board');await generate(h);
+    await waitStatus(h,re);
+    assert.deepEqual(await actions(h),['Gerar prévia']);
+    assert.equal(await h.locator('.boardSeal img').count(),0);
+    assert.equal((await lab('')).chamadas,1);
+    assert.deepEqual(page.errors,[]);await ctx.close();
+  });
+}
+
+// 5. Resposta lenta com o painel fechado: aviso discreto, sem abrir o painel nem roubar o foco.
+await step('lenta com painel fechado: "Prévia pronta" aparece sem abrir nada nem mover o foco',async()=>{
+  await reset('modo=on&provedor=lento&espera=2');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  const h=await openPanel(page,'board');await generate(h);
+  await waitStatus(h,/Gerando a prévia/);
+  await h.locator('.paintClose').click();await wait(page,300);
+  assert.equal(await h.evaluate(()=>document.activeElement?.dataset.paintOpen),'board','fechar devolve o foco ao botão');
+  await h.locator('.boardMast h1').focus();
+  await h.locator('[data-paint-open=board][data-ready=true]').waitFor({timeout:15000});
+  assert.equal(await h.locator('dialog.paintDialog').count(),0,'painel continua fechado');
+  assert.equal(await h.evaluate(()=>document.activeElement?.tagName),'H1','foco ficou onde estava');
+  assert.equal(await h.locator('.boardSeal img').count(),0,'nada foi aplicado');
+  await ctx.close();
+});
+
+// 6. Recarregar durante a geração recupera o resultado; a mesma prévia, sem nova chamada.
+await step('recarregar durante a geração recupera a prévia sem nova chamada',async()=>{
+  await reset('modo=on&provedor=lento&espera=1');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  const h=await openPanel(page,'board');await generate(h);await wait(page,1500);
+  await page.reload();await wait(page,2000);
+  const f=frame(page);
+  assert.match(await f.locator('[data-paint-open=board]').getAttribute('aria-label'),/em andamento/);
+  await f.locator('[data-paint-open=board][data-ready=true]').waitFor({timeout:15000});
+  const h2=await openPanel(page,'board');
+  await waitStatus(h2,/prévia está pronta/);
+  assert.equal((await lab('')).chamadas,1);
+  await ctx.close();
+});
+
+// 7. Resultado incerto: só "Conferir estado" e "Descartar tentativa"; conferir não chama o provedor.
+await step('incerto: oferece conferir, não convida outra chamada',async()=>{
+  await reset('modo=on&provedor=travar&espera=1&incerto=2');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  let h=await openPanel(page,'board');await generate(h);await wait(page,2600);
+  await h.locator('.paintClose').click();
+  h=await openPanel(page,'board');
+  await waitStatus(h,/Não sabemos se esta prévia foi concluída/);
+  assert.deepEqual(await actions(h),['Conferir estado','Descartar tentativa']);
+  await h.locator('[data-paint=check]').click();await wait(page,600);
+  assert.deepEqual(await actions(h),['Conferir estado','Descartar tentativa']);
+  assert.equal((await lab('')).chamadas,1);
+  await h.locator('[data-paint=discard]').click();await wait(page,800);
+  assert.deepEqual(await actions(h),['Gerar prévia']);
+  await ctx.close();
+});
+
+// 8. Conexão perdida antes e depois da gravação.
+await step('conexão perdida antes da gravação: conferir mostra que nada começou',async()=>{
+  await reset('modo=on&perder=antes');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  const h=await openPanel(page,'board');await generate(h);
+  await waitStatus(h,/A resposta não chegou/);
+  assert.deepEqual(await actions(h),['Conferir estado']);
+  await h.locator('[data-paint=check]').click();await waitStatus(h,/Nenhuma prévia foi iniciada/);
+  assert.equal((await lab('')).chamadas,0);
+  await ctx.close();
+});
+await step('conexão perdida depois da gravação: conferir encontra a prévia, sem segunda chamada',async()=>{
+  await reset('modo=on&perder=depois');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  const h=await openPanel(page,'board');await generate(h);
+  await waitStatus(h,/A resposta não chegou/);
+  await lab('perder=nenhum');await wait(page,1500);
+  await h.locator('[data-paint=check]').click();await waitStatus(h,/prévia está pronta/);
+  await lab('perder=depois');
+  await h.locator('[data-paint=apply]').click();await waitStatus(h,/Conferimos o estado/);
+  await lab('perder=nenhum');
+  assert.ok(!(await actions(h)).includes('Aplicar ao quadro'),'aplicação gravada aparece como aplicada');
+  assert.ok((await actions(h)).includes('Voltar à pintura original'));
+  assert.equal(await h.locator('.boardSeal img.paintCover').count(),1);
+  assert.equal((await lab('')).chamadas,1);
+  await ctx.close();
+});
+
+// 9. Duas abas da mesma conta: clique duplo e aplicação concorrente.
+await step('duas abas: uma geração por vez e versão protegida na aplicação',async()=>{
+  await reset('modo=on&provedor=lento&espera=1');
+  const ctx=await browser.newContext();const one=await enter(ctx);const two=await ctx.newPage();await two.setViewportSize({width:1440,height:900});
+  await two.goto(B+'/quadros?quadro='+CASA);await wait(two,1800);
+  const h1=await openPanel(one,'board');
+  await h1.locator('[data-paint=generate]').dblclick();
+  await wait(one,1500);
+  const h2=await openPanel(two,'board');
+  await waitStatus(h2,/Gerando a prévia/);
+  assert.ok(!(await actions(h2)).includes('Gerar prévia'),'a segunda aba não oferece outra geração');
+  assert.equal((await lab('')).chamadas,1,'clique duplo e segunda aba: uma chamada');
+  await waitStatus(h1,/prévia está pronta/,15000);await waitStatus(h2,/prévia está pronta/,15000);
+  await h1.locator('[data-paint=apply]').click();await waitStatus(h1,/Capa aplicada/);
+  await h2.locator('[data-paint=apply]').click();await waitStatus(h2,/mudou em outra aba/);
+  assert.ok((await actions(h2)).includes('Voltar à pintura original'));
+  assert.equal((await lab('')).chamadas,1);
+  await ctx.close();
+});
+
+// 10. Interruptor do servidor: novas prévias param; aplicar o que existe e restaurar continuam.
+await step('interruptor desligado: sem nova geração, restaurar continua',async()=>{
+  await reset();
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  let h=await openPanel(page,'board');await generate(h);await waitStatus(h,/prévia está pronta/);
+  await h.locator('[data-paint=apply]').click();await waitStatus(h,/Capa aplicada/);await h.locator('.paintClose').click();
+  await lab('geracao=off');await page.reload();await wait(page,2000);
+  h=await openPanel(page,'board');
+  await waitStatus(h,/pausada/);
+  assert.deepEqual(await actions(h),['Voltar à pintura original']);
+  await h.locator('[data-paint=restore]').click();await waitStatus(h,/pintura original voltou/);
+  assert.deepEqual(await actions(h),[]);
+  assert.equal((await lab('')).chamadas,1);
+  await ctx.close();
+});
+
+// 11. Limite diário da conta (sintético e baixo).
+await step('limite da conta: recusa clara e nenhuma chamada a mais',async()=>{
+  await reset('modo=on&limite=1');
+  const ctx=await browser.newContext();const page=await enter(ctx);
+  const h=await openPanel(page,'board');await generate(h);await waitStatus(h,/prévia está pronta/);
+  await h.locator('[data-paint=discard]').click();await waitStatus(h,/Prévia descartada/);
+  await generate(h,{palette:'ardosia'});await waitStatus(h,/limite de prévias de hoje/);
+  assert.match(await h.locator('.paintPrivacy').innerText(),/Prévias hoje: 1 de 1/);
+  assert.equal((await lab('')).chamadas,1);
+  await ctx.close();
+});
+
+// 12. Duas contas: a capa de A não aparece para B, e B não alcança o quadro nem a imagem de A.
+await step('duas contas: imagens e destinos privados por conta',async()=>{
+  await reset();
+  const a=await browser.newContext();const pa=await enter(a);
+  const h=await openPanel(pa,'board');await generate(h);await waitStatus(h,/prévia está pronta/);
+  await h.locator('[data-paint=apply]').click();await waitStatus(h,/Capa aplicada/);
+  const stateA=await rpc(pa,'eq_v7_paint_state');
+  const requestA=stateA.applied[0].request_id;
+  const b=await browser.newContext();const pb=await enter(b,'Conta nova (vazia)','/quadros');
+  const stateB=await rpc(pb,'eq_v7_paint_state');
+  assert.deepEqual(stateB.applied,[]);assert.deepEqual(stateB.requests,[]);
+  assert.equal((await rpc(pb,'eq_v7_paint_image',{request_id:requestA})).error,'invalid');
+  const g=await rpc(pb,'eq_v7_paint_generate',{request_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,choice:{motif:'formas',palette:'musgo',intensity:'suave'}});
+  assert.equal(g.refused,'target');
+  assert.equal((await rpc(pb,'eq_v7_paint_restore',{operation_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,expected_paint_version:0})).paint_version,1,'restaurar em B só mexe na conta B');
+  assert.equal((await rpc(pa,'eq_v7_paint_state')).applied.length,1,'a capa de A continua');
+  assert.equal((await lab('')).chamadas,1);
+  await a.close();await b.close();
+});
+
+// 13. Privacidade: só a versão do modelo de prompt, o destino e as três escolhas sairiam para o provedor.
+await step('privacidade: nada do caderno no pedido ao provedor',async()=>{
+  const log=(await lab('')).registro;
+  assert.ok(log.length>=1);
+  for(const call of log){
+    assert.deepEqual(Object.keys(call).sort(),['choice','prompt_version','target_kind']);
+    assert.deepEqual(Object.keys(call.choice).sort(),['intensity','motif','palette']);
+  }
+});
+
+// 14. Teclado e celular: abrir com Enter, setas nas opções, Esc fecha e devolve o foco; sem rolagem lateral em 390 px.
+await step('teclado e 390 px: painel acessível e sem rolagem lateral',async()=>{
+  await reset();
+  const ctx=await browser.newContext({hasTouch:true});const page=await enter(ctx,undefined,'/quadros?quadro='+CASA,{width:390,height:844});
+  const f=frame(page);
+  await f.locator('[data-paint-open=board]').focus();await page.keyboard.press('Enter');
+  await f.locator('dialog.paintDialog[open]').waitFor();
+  assert.equal(await f.evaluate(()=>document.activeElement?.id),'paintTitle');
+  assert.ok(await f.evaluate(()=>document.querySelector('.paintDialog').scrollWidth<=document.querySelector('.paintDialog').clientWidth+1));
+  await f.locator('input[name=palette][value=musgo]').focus();await page.keyboard.press('ArrowRight');
+  assert.equal(await f.locator('input[name=palette]:checked').getAttribute('value'),'argila');
+  await f.locator('[data-paint=generate]').tap();await waitStatus(f,/prévia está pronta/);
+  await page.keyboard.press('Escape');await wait(page,300);
+  assert.equal(await f.locator('dialog.paintDialog').count(),0);
+  assert.equal(await f.evaluate(()=>document.activeElement?.dataset.paintOpen),'board','foco volta ao botão');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await ctx.close();
+});
+
+await browser.close();
+for(const [s,n] of results)console.log(s.padEnd(7),n);
+process.exitCode=results.some(([s])=>s!=='ok')?1:0;

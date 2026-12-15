@@ -1,5 +1,6 @@
 import './arte.js';
 import './icones.js';
+import {createPaintStore,openPaintDialog,paintButton} from './pintura-ia.js';
 
 const icon = window.qIcon;
 const artwork = window.quadrinhoArt;
@@ -25,6 +26,11 @@ const dateFormat = (value,full=false) => {
 };
 const heading = (title,copy,more='') => '<div class="pageHead"><div><h1 id="q-title" tabindex="-1">'+esc(title)+'</h1><p>'+esc(copy)+'</p></div>'+more+'</div>';
 const badge = type => '<span class="typeIcon '+kinds[type][2]+'">'+icon(kinds[type][1],18)+'</span>';
+// Pintura personalizada aplicada a uma obra: a mesma imagem passa pelas cinco fases (arte.js).
+let paintLookup = null;
+const custom = (id,size='url') => id&&paintLookup?paintLookup(id,size)||'':'';
+const art = (stage,palette,id,size='url') => '<span class="paintArt" data-paint-art="'+esc(id||'')+'" data-stage="'+stage+'" data-palette="'+esc(palette)+'" data-size="'+size+'"'+(custom(id,size)?' data-custom="true"':'')+'>'+artwork(stage,palette,custom(id,size))+'</span>';
+const paintSlot = id => '<div class="paintSlot" data-paint-slot="quadrinho" data-paint-for="'+esc(id)+'"></div>';
 const invalid = () => Object.assign(new Error('Resposta de dados inválida.'),{code:'invalid'});
 export function mark(){return '<svg class="brandMark" viewBox="0 0 30 34" aria-hidden="true"><path d="M2 6.5 18 2l1 18L3 25z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m10 12 17-4 .8 19L11 32z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8 10 12-3" stroke="currentColor" stroke-width=".8"/></svg>';}
 export function railArt(){return '<svg class="railArt" viewBox="0 0 165 86" fill="none" stroke="#bfcca8" stroke-width="1.05" aria-hidden="true"><path d="M11 74c33-2 70-1 139-3M15 71l47-9 57 3-39 10zM18 68l44-10 55 5-37 9zM18 68v3m60 1 1 3m38-12v3M42 62l31-8 40 3-26 7zM22 75l42 3 62-8M95 50c3-2 23-2 26 0l-4 17c-5 3-14 3-18 0zM95 50c7 4 22 4 26 0m-22 3 3 12m2-11 1 13m4-12v11m5-13-2 13M101 50 87 22l2-1 16 29m-18-28-2-10 6 8-2 2m18 28-2-33 3 1 2 31m-5-31-2-9 3-6 2 6v9m4 31 9-27 2 1-8 26m5-27c-1-4 3-12 7-16 0 9-2 15-5 17M56 79c15 2 41 1 53-2M27 64l9-3"/></svg>';}
@@ -95,7 +101,7 @@ function source(e,book) {
     title:ok?(sub?.title||i.title):doneLabel[kind],item:e.source_id};
 }
 function wall(stage,palette,id='',expandLabel='Ver pintura ampliada') {
-  return '<div class="galleryWall"><div class="artFrame">'+artwork(stage,palette)+'</div>'+
+  return '<div class="galleryWall"><div class="artFrame">'+art(stage,palette,id)+'</div>'+
     (id?btn('','ampliar','expand','wallExpand','aria-label="'+esc(expandLabel)+'" data-id="'+esc(id)+'"'):'')+'</div>';
 }
 function paintCard(o) {
@@ -103,13 +109,13 @@ function paintCard(o) {
   return '<figure class="painting">'+wall(phase,o.palette,o.id)+'<figcaption class="caption"><div class="captionTop">'+
     label(phase===4?'Obra concluída':'Obra em andamento')+'<span class="pigments" aria-hidden="true"><i></i><i></i><i></i></span></div><h2>'+esc(o.title)+'</h2><p>Fase '+(phase+1)+' de 5 · '+phases[phase]+
     (o.completed_at?' · '+esc(dateFormat(o.completed_at)):'')+'</p><div class="progressBox"><progress class="qMeter" aria-label="Pinceladas na pintura" max="16" value="'+o.points+'"></progress><span>'+o.points+
-    ' de 16 pinceladas</span></div>'+(phase===4?'<div class="completion actionrow">'+btn('Começar nova pintura','nova','plus')+link('Ir aos quadros','/quadros','','plain')+'</div>':'')+'</figcaption></figure>';
+    ' de 16 pinceladas</span></div>'+paintSlot(o.id)+(phase===4?'<div class="completion actionrow">'+btn('Começar nova pintura','nova','plus')+link('Ir aos quadros','/quadros','','plain')+'</div>':'')+'</figcaption></figure>';
 }
 function timeline(o) {
   const now=phaseOf(o.points);
   return '<section class="panel phasePanel"><div class="sectionHead"><h2>As cinco fases</h2>'+btn('Como funciona','regras','','plain','data-focus="phase-rules"')+'</div><div class="timeline">'+phases.map((name,i)=>
     '<button type="button" data-act="fase" data-id="'+esc(o.id)+'" data-i="'+i+'" class="phaseBtn '+(i===now?'current':i<now?'earlier':'')+'" '+(i===now?'aria-current="step"':'')+' aria-label="Fase '+(i+1)+': '+name+(i===now?', fase atual':'')+'"><span class="miniArt" aria-hidden="true">'+
-    (i>now?futurePrint():artwork(i,o.palette))+'</span><small class="phaseTop">'+(i===now?'Fase atual':i>now?'Por revelar':'Fase '+(i+1))+'</small><b>'+name+'</b></button>'
+    (i>now?futurePrint():art(i,o.palette,o.id,'thumb'))+'</span><small class="phaseTop">'+(i===now?'Fase atual':i>now?'Por revelar':'Fase '+(i+1))+'</small><b>'+name+'</b></button>'
   ).join('')+'</div></section>';
 }
 function targetAnchor(b,i,content,cl,eventId='',sub='') {
@@ -202,6 +208,34 @@ export async function mountQuadrinho(context) {
   const live=()=>!signal.aborted&&root.contains(app);
   let state=null,book=null,events=[],cursor=null,editing=null,lastOp=null;
   let epoch=0,busy=false,refreshing=false,paging=false,needsRefresh=false,opener=null,loadFailed=false;
+  const paint=createPaintStore({rpc,onChange:()=>paintRefresh()});
+  paintLookup=(id,size)=>paint.imageFor('quadrinho',id,size);
+  // Atualiza só as pinturas e o botão no lugar: nada é renderizado de novo e o foco fica onde está.
+  function paintRefresh(){
+    if(!live())return;
+    app.querySelectorAll('[data-paint-art]').forEach(el=>{
+      const id=el.dataset.paintArt;if(!id)return;
+      const url=custom(id,el.dataset.size);
+      if((el.dataset.custom==='true')===!!url&&el.dataset.url===(url?url.length+':'+url.slice(-24):''))return;
+      el.dataset.custom=String(!!url);el.dataset.url=url?url.length+':'+url.slice(-24):'';
+      el.innerHTML=artwork(Number(el.dataset.stage),el.dataset.palette,url);
+    });
+    app.querySelectorAll('[data-paint-slot]').forEach(el=>{
+      const html=page==='quadrinho'&&state?.paintings[0]?.id===el.dataset.paintFor?paintButton(paint,'quadrinho',el.dataset.paintFor):'';
+      if(el.innerHTML===html)return;
+      const had=el.contains(document.activeElement);
+      el.innerHTML=html;
+      if(had)el.querySelector('button')?.focus({preventScroll:true});
+    });
+  }
+  function openPaint(el){
+    const o=state?.paintings[0];
+    if(!o||o.id!==el.dataset.paintId||!paint.enabled||dlg.open)return;
+    const phase=phaseOf(o.points);
+    openPaintDialog({store:paint,host:app,kind:'quadrinho',id:o.id,place:'Obra atual · fase '+(phase+1)+' de 5',applyLabel:'Aplicar à obra',
+      current:url=>artwork(4,o.palette,url||''),preview:url=>artwork(4,o.palette,url),
+      defaults:{motif:'paisagem',palette:o.palette,intensity:'equilibrada'},opener:el});
+  }
   const clockInterval=60000;
   let lastVerifiedAt=0,clockTimer=0, refreshGeneration=0, refreshAgain=false, lastReading=false, connectionNotice=false;
   let renameAtEntry=new URL(location.href).searchParams.get('renomear')==='1'&&page==='quadrinho';
@@ -287,6 +321,7 @@ export async function mountQuadrinho(context) {
     if(lastReading)showReading(true);
     document.title=(find('#q-title')?.textContent||'Quadrinho')+' · Entrequadros';
     if(focus)find('#q-title')?.focus({preventScroll:true});
+    paintRefresh();
   }
   function sheet(title,body,wide=false) {
     if(dlg.open)return;
@@ -328,6 +363,8 @@ export async function mountQuadrinho(context) {
     const changed=!state||state.art_version!==next.art_version||book?.version!==nextBook.version;
     if(changed||!events.length){events=next.events.slice();cursor=next.next_before;}
     state=next;book=nextBook;loadFailed=false;needsRefresh=false;confirmReading();armClock();
+    // Desligado, o servidor responde só {enabled:false}; não há nova leitura a cada atualização.
+    if(page!=='diario'&&(!paint.state||paint.enabled))void paint.load().catch(()=>{});
   }
   async function readDiaryWindow(next,count,anchor,current) {
     if(!count)return;
@@ -554,12 +591,12 @@ export async function mountQuadrinho(context) {
     if(action==='renomear'){rename();return;}
     if(action==='ampliar'){
       const art=state.paintings.find(v=>v.id===el.dataset.id);
-      if(art)sheet(art.title,'<div class="artLarge">'+artwork(phaseOf(art.points),art.palette)+'</div><p>'+phases[phaseOf(art.points)]+' · '+art.points+' de 16 pinceladas</p>'+closeButton(),true);
+      if(art)sheet(art.title,'<div class="artLarge">'+artwork(phaseOf(art.points),art.palette,custom(art.id))+'</div><p>'+phases[phaseOf(art.points)]+' · '+art.points+' de 16 pinceladas</p>'+closeButton(),true);
       return;
     }
     if(action==='fase'&&o&&Number.isInteger(i)&&phases[i]){
       const future=i>phaseOf(o.points);
-      sheet(phases[i],'<div class="artLarge">'+(future?futurePrint():artwork(i,o.palette))+'</div><p>Fase '+(i+1)+' de 5 · '+thresholds[i]+(thresholds[i]===1?' pincelada. ':' pinceladas. ')+(future?'Esta parte da gravura será revelada quando a pintura chegar a essa fase.':phaseNotes[i])+'</p>'+closeButton());
+      sheet(phases[i],'<div class="artLarge">'+(future?futurePrint():artwork(i,o.palette,custom(o.id)))+'</div><p>Fase '+(i+1)+' de 5 · '+thresholds[i]+(thresholds[i]===1?' pincelada. ':' pinceladas. ')+(future?'Esta parte da gravura será revelada quando a pintura chegar a essa fase.':phaseNotes[i])+'</p>'+closeButton());
     }
   }
   app.addEventListener('click',e=>{
@@ -570,6 +607,7 @@ export async function mountQuadrinho(context) {
       if(a.dataset.board){void openTarget(a);return;}
       go(a.getAttribute('href'));return;
     }
+    const paintEl=e.target.closest('[data-paint-open]');if(paintEl){if(!busy)openPaint(paintEl);return;}
     const ctl=e.target.closest('button[data-act]');if(ctl&&!ctl.disabled)activate(ctl);
   },{signal});
   app.addEventListener('input',e=>{
@@ -604,6 +642,6 @@ export async function mountQuadrinho(context) {
     if(document.hidden){refreshGeneration++;clearTimeout(clockTimer);}
     else wake();
   },{signal});
-  signal.addEventListener('abort',()=>{epoch++;clearTimeout(clockTimer);if(dlg.open)dlg.close();app.remove();},{once:true});
+  signal.addEventListener('abort',()=>{paint.reset();paintLookup=null;app.querySelector('.paintDialog')?.close();epoch++;clearTimeout(clockTimer);if(dlg.open)dlg.close();app.remove();},{once:true});
   render();await initial();
 }

@@ -25,6 +25,7 @@ ALLOWED = {
     'site.css','editor.css','caderno-vistas.js','escolhas-hoje.js','revisao-projecao.js','caderno-vistas.css','editor-bridge.js','validation.js','config.js',
     'assets/bed.svg','assets/leaf.svg','assets/house.svg','assets/lamp.svg','assets/cups.svg',
     'assets/emblema.svg','assets/google-g.svg','arte.js','icones.js','quadrinho.js','quadrinho.css','conta-pinturas.js','destino.js','caderno-shell.js',
+    'pintura-ia.js','pintura-ia.css',
 }
 MIME = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
         '.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8'}
