@@ -146,6 +146,10 @@ function validArgs(action, a) {
 }
 function jsonSize(value) { return encode.encode(JSON.stringify(value)).length; }
 function checkBody(body) {
+  if (keys(body, ['action','args']) && paintActions.has(body.action)) {
+    if (!paintArgs(body.action, body.args)) throw httpError(400,'invalid');
+    return {action:body.action, args:body.args, serialized:JSON.stringify(body.args), paint:true};
+  }
   if (!keys(body, ['action','args']) || !actions.has(body.action) || !validArgs(body.action,body.args)) throw httpError(400,'invalid');
   const {action,args}=body;
   let serialized;
@@ -300,7 +304,216 @@ function publicResult(action, args, value, identity) {
   if (value.version === 0 ? value.snapshot !== null : !snapshotShape(value.snapshot)) throw invalid;
   return {version:value.version, snapshot:value.snapshot};
 }
-async function serveApi(request, env, url) {
+// ===== Pinturas por IA (desligadas por padrão) =====
+// O navegador envia só escolhas estruturadas. O prompt nasce aqui, versionado, sem dados do caderno.
+const paintActions = new Set(['eq_v7_paint_state','eq_v7_paint_generate','eq_v7_paint_image',
+  'eq_v7_paint_apply','eq_v7_paint_restore','eq_v7_paint_discard']);
+const PAINT_PROMPT_VERSION = 'eq-pintura-v1';
+const PAINT_MODEL = 'gemini-3.1-flash-lite-image';
+const PAINT_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/' + PAINT_MODEL + ':generateContent';
+const paintImageLimit = 4 * 1024 * 1024;
+const paintChoices = {motif:['botanico','paisagem','formas'], palette:['musgo','argila','ardosia'], intensity:['suave','equilibrada','marcante']};
+const paintTargets = {board:{aspect:'16:9', ratio:16/9}, quadrinho:{aspect:'21:9', ratio:21/9}};
+const paintPalettes = {
+  musgo:'moss palette: warm cream paper (#f4efdf), pale sage sky (#d8dfcd), grey-green distant hills (#b0b7a0), muted olive mid-ground (#859775), deep pine green foreground (#304e40), one small honey-gold light accent (#d9a151)',
+  argila:'clay palette: warm blush paper (#f6e9db), peach haze sky (#e5c9b5), dusty rose distant hills (#c9aea5), terracotta mid-ground (#be947f), deep brown-red foreground (#643e39), one small amber light accent (#db8c4c)',
+  ardosia:'slate palette: cool ivory paper (#f0ece2), pale blue-grey sky (#c0d0d4), misty slate distant hills (#a8b6b9), blue-grey mid-ground (#879ca5), deep slate-teal foreground (#334e5a), one small soft ochre light accent (#d8a050)'
+};
+const paintMotifs = {
+  botanico:'a botanical study: a few stems, fern fronds and slender leaves with one tall conifer-like silhouette, arranged with air around them and grounded on a low band of hills',
+  paisagem:'an atmospheric landscape: layered hills and ridges receding into mist under a wide pale sky, with a thin winding river or path catching the light',
+  formas:'a study of forms: overlapping simplified organic shapes, like stacked hills, smooth stones and broad leaves, reduced to flat translucent planes'
+};
+const paintIntensity = {
+  suave:'Keep it gentle: mostly light and middle values, low contrast, sparse hatching.',
+  equilibrada:'Keep a balanced value range: light sky, middle-value planes, a darker foreground band.',
+  marcante:'Make it bolder: deeper darks in the foreground, crisper hatching and a clearer warm light accent, still matte and calm.'
+};
+function paintPrompt(kind, choice) {
+  const composition = kind === 'board'
+    ? 'Destination: the cover of a notebook board, generated at 16:9. It will be cropped to 4:3 on desktop and to about 3:1 on phones, so keep the subject and every important shape inside the central safe area (the middle 56% of the width and the middle 60% of the height). Let the outer edges be a quiet continuation of sky, paper or mist.'
+    : 'Destination: a single artwork that is revealed in five stages, generated at 21:9. Build one clear focal mass in the middle third that still reads as a silhouette when shown as a faint graphite sketch or as flat value masses; keep finer details (hatching, light accents, small elements) as the reward of the final stage. Leave a quiet margin of about 6% on every edge, because a painted window frame drawn by the site covers it.';
+  return [
+    'Visual language (fixed): a quiet studio painting for an editorial notebook. Gouache and ink on warm cream paper with visible paper grain. Flat, layered planes of muted color, each slightly translucent, with soft hand-cut edges and no airbrush gradients. Engraved-looking fine parallel hatching follows the slope of each form. Low to medium contrast, the darkest values reserved for the foreground. A single small warm light accent. Generous negative space: a pale sky or paper area covering about a third of the image. Matte finish, no gloss, no glow.',
+    'Variation: ' + paintMotifs[choice.motif] + '. Use the ' + paintPalettes[choice.palette] + '. ' + paintIntensity[choice.intensity],
+    composition,
+    'Must not appear: letters, words, numbers, logos, signatures, drawn watermarks, frames, borders, vignettes, mockups, user interface, devices, 3D render look, photographic or advertising look, people or faces. Do not imitate any specific living artist.'
+  ].join('\n\n');
+}
+function paintArgs(action, a) {
+  const choice = c => keys(c,['motif','palette','intensity']) && Object.entries(paintChoices).every(([k,list]) => list.includes(c[k]));
+  const target = (kind,id) => (kind === 'board' && bookId(id)) || (kind === 'quadrinho' && okUuid(id));
+  switch (action) {
+    case 'eq_v7_paint_state': return keys(a,[]);
+    case 'eq_v7_paint_generate': return keys(a,['request_id','target_kind','target_id','choice']) && okUuid(a.request_id) &&
+      target(a.target_kind,a.target_id) && choice(a.choice);
+    case 'eq_v7_paint_image': case 'eq_v7_paint_discard': return keys(a,['request_id']) && okUuid(a.request_id);
+    case 'eq_v7_paint_apply': return keys(a,['operation_id','request_id','expected_paint_version']) && okUuid(a.operation_id) &&
+      okUuid(a.request_id) && expected(a.expected_paint_version);
+    case 'eq_v7_paint_restore': return keys(a,['operation_id','target_kind','target_id','expected_paint_version']) &&
+      okUuid(a.operation_id) && target(a.target_kind,a.target_id) && expected(a.expected_paint_version);
+    default: return false;
+  }
+}
+// Dimensões lidas do próprio arquivo; o MIME declarado precisa coincidir com a assinatura dos bytes.
+function imageInfo(b) {
+  const u32 = i => ((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0, u16 = i => (b[i]<<8)|b[i+1];
+  if (b.length > 24 && b[0]===0x89 && b[1]===0x50 && b[2]===0x4e && b[3]===0x47 && b[12]===0x49 && b[13]===0x48 && b[14]===0x44 && b[15]===0x52)
+    return {mime:'image/png', width:u32(16), height:u32(20)};
+  if (b.length > 4 && b[0]===0xff && b[1]===0xd8 && b[2]===0xff) {
+    for (let i=2; i+9<b.length;) {
+      if (b[i] !== 0xff) return null;
+      const marker=b[i+1];
+      if (marker===0xd8 || marker===0x01 || (marker>=0xd0 && marker<=0xd7)) { i+=2; continue; }
+      const len=u16(i+2);
+      if ([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker))
+        return {mime:'image/jpeg', width:u16(i+7), height:u16(i+5)};
+      if (len < 2) return null;
+      i+=2+len;
+    }
+    return null;
+  }
+  if (b.length > 30 && String.fromCharCode(...b.slice(0,4))==='RIFF' && String.fromCharCode(...b.slice(8,12))==='WEBP') {
+    const chunk=String.fromCharCode(...b.slice(12,16));
+    if (chunk==='VP8X') return {mime:'image/webp', width:1+(b[24]|(b[25]<<8)|(b[26]<<16)), height:1+(b[27]|(b[28]<<8)|(b[29]<<16))};
+    if (chunk==='VP8 ') return {mime:'image/webp', width:(b[26]|(b[27]<<8))&0x3fff, height:(b[28]|(b[29]<<8))&0x3fff};
+    if (chunk==='VP8L') { const v=b[21]|(b[22]<<8)|(b[23]<<16)|(b[24]<<24); return {mime:'image/webp', width:(v&0x3fff)+1, height:((v>>>14)&0x3fff)+1}; }
+  }
+  return null;
+}
+function checkImage(bytes, declared, kind) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 1024 || bytes.length > paintImageLimit) return null;
+  const info = imageInfo(bytes);
+  if (!info || (declared && info.mime !== declared)) return null;
+  const {width,height} = info;
+  if (!(width>=256 && width<=4096 && height>=256 && height<=4096)) return null;
+  if (Math.abs(width/height - paintTargets[kind].ratio)/paintTargets[kind].ratio > 0.05) return null;
+  return info;
+}
+function toBase64(bytes) {
+  let s=''; for (let i=0;i<bytes.length;i+=32768) s+=String.fromCharCode(...bytes.subarray(i,i+32768));
+  return btoa(s);
+}
+// Adaptador real do Gemini. Uma chamada, uma imagem, sem nova tentativa automática.
+async function geminiImage(env, prompt, kind) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 50000);
+  let response;
+  try {
+    response = await fetch(PAINT_ENDPOINT, {method:'POST', redirect:'manual', signal:controller.signal,
+      headers:{'Content-Type':'application/json', 'x-goog-api-key':env.GEMINI_API_KEY},
+      body:JSON.stringify({contents:[{role:'user', parts:[{text:prompt}]}],
+        generationConfig:{responseModalities:['IMAGE'], candidateCount:1,
+          imageConfig:{aspectRatio:paintTargets[kind].aspect, imageSize:'1K'}}})});
+  } catch (err) {
+    return {outcome:'failed', error_code: err?.name === 'AbortError' ? 'timeout' : 'network'};
+  } finally { clearTimeout(timer); }
+  if (response.status === 429) return {outcome:'failed', error_code:'limit'};
+  if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) return {outcome:'failed', error_code:'config'};
+  if (!response.ok) return {outcome:'failed', error_code:'unavailable'};
+  let data;
+  try { data = await boundedJson(response, 12 * 1024 * 1024, 'invalid', 'large'); }
+  catch { return {outcome:'failed', error_code:'invalid_image'}; }
+  if (data?.promptFeedback?.blockReason) return {outcome:'refused', error_code:'refused'};
+  const candidate = Array.isArray(data?.candidates) ? data.candidates[0] : null;
+  const blocked = ['SAFETY','IMAGE_SAFETY','PROHIBITED_CONTENT','IMAGE_PROHIBITED_CONTENT','BLOCKLIST','SPII','RECITATION','IMAGE_RECITATION'];
+  const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+  const inline = parts.map(p => p?.inlineData || p?.inline_data).find(d => d && typeof d.data === 'string' && /^image\//.test(d.mimeType || d.mime_type || ''));
+  if (!inline) return blocked.includes(candidate?.finishReason) ? {outcome:'refused', error_code:'refused'} : {outcome:'failed', error_code:'no_image'};
+  let bytes;
+  try { bytes = bytes64(inline.data); } catch { return {outcome:'failed', error_code:'invalid_image'}; }
+  const info = checkImage(bytes, inline.mimeType || inline.mime_type, kind);
+  if (!info) return {outcome:'failed', error_code:'invalid_image'};
+  return {outcome:'ready', image:{mime:info.mime, width:info.width, height:info.height, data:toBase64(bytes)}};
+}
+function bytes64(value) {
+  if (typeof value !== 'string' || value.length > 8 * 1024 * 1024 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw new Error('base64');
+  return Uint8Array.from(atob(value), ch => ch.charCodeAt(0));
+}
+const paintStatus = new Set(['generating','uncertain','ready','refused','failed','discarded','abandoned']);
+const paintErrors = new Set(['refused','no_image','invalid_image','network','unavailable','limit','config','timeout']);
+function paintRequest(r) {
+  if (!keys(r,['id','target_kind','target_id','choice','status','error_code','created_at','finished_at','mime','width','height','applied']) ||
+      !okUuid(r.id) || !paintTargets[r.target_kind] || !bookId(r.target_id) || !paintStatus.has(r.status) ||
+      !(r.error_code === null || paintErrors.has(r.error_code)) || typeof r.applied !== 'boolean' ||
+      !keys(r.choice,['motif','palette','intensity']) || !Object.entries(paintChoices).every(([k,l]) => l.includes(r.choice[k])) ||
+      typeof r.created_at !== 'string' || !(r.finished_at === null || typeof r.finished_at === 'string') ||
+      !(r.mime === null || ['image/png','image/jpeg','image/webp'].includes(r.mime)) ||
+      !(r.width === null || revision(r.width)) || !(r.height === null || revision(r.height))) throw httpError(502,'network');
+  return {id:r.id, target_kind:r.target_kind, target_id:r.target_id, choice:{...r.choice}, status:r.status, error_code:r.error_code,
+    created_at:r.created_at, finished_at:r.finished_at, mime:r.mime, width:r.width, height:r.height, applied:r.applied};
+}
+function paintApplied(a) {
+  if (!keys(a,['target_kind','target_id','request_id']) || !paintTargets[a.target_kind] || !bookId(a.target_id) || !okUuid(a.request_id)) throw httpError(502,'network');
+  return {target_kind:a.target_kind, target_id:a.target_id, request_id:a.request_id};
+}
+function paintOn(env) { return env?.EQ_PAINT_MODE === 'on'; }
+async function paintRpc(env, token, identity, action, args, limit = 262144) {
+  const serialized = JSON.stringify(args);
+  const rpc = await signedArgs(env.EQ_ADMISSION_KEY, identity, action, serialized, Math.floor(Date.now()/1000) + 20);
+  return service('/rest/v1/rpc/eq_pilot_request', env, token, JSON.stringify(rpc), limit);
+}
+async function servePaint(env, ctx, token, identity, action, args) {
+  if (action === 'eq_v7_paint_state') {
+    if (!paintOn(env)) return {enabled:false};
+    const v = await paintRpc(env, token, identity, action, {});
+    if (!object(v) || typeof v.generation_enabled !== 'boolean' || !revision(v.paint_version) || !keys(v.limits,['account_day','used_today']) ||
+        !revision(v.limits.account_day) || !revision(v.limits.used_today) || !Array.isArray(v.requests) || v.requests.length > 12 ||
+        !Array.isArray(v.applied) || v.applied.length > 256) throw httpError(502,'network');
+    return {enabled:true, generation_enabled:v.generation_enabled && typeof env.GEMINI_API_KEY === 'string' && env.GEMINI_API_KEY.length > 0,
+      paint_version:v.paint_version, limits:{account_day:v.limits.account_day, used_today:v.limits.used_today},
+      requests:v.requests.map(paintRequest), applied:v.applied.map(paintApplied)};
+  }
+  if (!paintOn(env)) throw httpError(403,'denied');
+  if (action === 'eq_v7_paint_generate') {
+    if (typeof env.GEMINI_API_KEY !== 'string' || !env.GEMINI_API_KEY) return {request:null, refused:'unavailable'};
+    const reserved = await paintRpc(env, token, identity, 'eq_v7_paint_reserve', {request_id:args.request_id, target_kind:args.target_kind,
+      target_id:args.target_id, choice:args.choice, prompt_version:PAINT_PROMPT_VERSION});
+    if (!object(reserved) || typeof reserved.fresh !== 'boolean') throw httpError(502,'network');
+    if (!reserved.fresh) {
+      if (reserved.refused) {
+        if (!['disabled','target','uncertain','busy','limit'].includes(reserved.refused)) throw httpError(502,'network');
+        return {request:null, refused:reserved.refused};
+      }
+      return {request:paintRequest(reserved.request), refused:null};
+    }
+    const started = Date.now();
+    const job = (async () => {
+      let result;
+      try { result = await geminiImage(env, paintPrompt(args.target_kind, args.choice), args.target_kind); }
+      catch { result = {outcome:'failed', error_code:'network'}; }
+      const stored = await paintRpc(env, token, identity, 'eq_v7_paint_finish', {request_id:args.request_id, outcome:result.outcome,
+        error_code:result.outcome === 'ready' ? null : result.error_code, image:result.outcome === 'ready' ? result.image : null});
+      // Métrica operacional mínima: sem identidade, destino, prompt, chave ou bytes.
+      console.info(JSON.stringify({event:'eq_paint', outcome:result.outcome, error:result.error_code || null, ms:Date.now() - started}));
+      return paintRequest(stored.request);
+    })();
+    const guarded = job.catch(() => null);
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(guarded);
+    const early = await Promise.race([guarded, new Promise(done => setTimeout(() => done(undefined), 25000))]);
+    return {request: early || paintRequest(reserved.request), refused:null};
+  }
+  if (action === 'eq_v7_paint_image') {
+    const v = await paintRpc(env, token, identity, action, args, 8 * 1024 * 1024);
+    if (!keys(v,['request_id','mime','width','height','data']) || v.request_id !== args.request_id) throw httpError(502,'network');
+    let bytes;
+    try { bytes = bytes64(v.data); } catch { throw httpError(502,'network'); }
+    const info = imageInfo(bytes);
+    if (!info || info.mime !== v.mime || info.width !== v.width || info.height !== v.height) throw httpError(502,'network');
+    return {request_id:v.request_id, mime:v.mime, width:v.width, height:v.height, data:v.data};
+  }
+  if (action === 'eq_v7_paint_discard') {
+    const v = await paintRpc(env, token, identity, action, args);
+    if (!keys(v,['request'])) throw httpError(502,'network');
+    return {request:paintRequest(v.request)};
+  }
+  const v = await paintRpc(env, token, identity, action, args);
+  if (!keys(v,['paint_version','target_kind','target_id','request_id']) || !revision(v.paint_version) || !paintTargets[v.target_kind] ||
+      !bookId(v.target_id) || !(v.request_id === null || okUuid(v.request_id))) throw httpError(502,'network');
+  return {paint_version:v.paint_version, target_kind:v.target_kind, target_id:v.target_id, request_id:v.request_id};
+}
+
+async function serveApi(request, env, url, ctx) {
   if (BUNDLE.kind !== 'pilot' || url.pathname !== '/api/caderno') return apiError(request,404,'not_found');
   if (request.method !== 'POST') return apiError(request,405,'method',{Allow:'POST'});
   if (url.search || url.username || url.password || url.hash) return apiError(request,400,'invalid');
@@ -311,10 +524,11 @@ async function serveApi(request, env, url) {
   if (!token || token.length > 16384 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) return apiError(request,401,'expired');
   try {
     const body = await boundedJson(request, bodyLimit, httpError(400,'invalid'), httpError(413,'size'));
-    const {action, args, serialized} = checkBody(body);
+    const {action, args, serialized, paint} = checkBody(body);
     const user = await service('/auth/v1/user', env, token, undefined, 262144);
     const now = Math.floor(Date.now()/1000);
     const identity = sessionFor(token, user, now);
+    if (paint) return reply(request,200,JSON.stringify(await servePaint(env, ctx, token, identity, action, args)),jsonType);
     if (action==='eq_v7_import' && args.backup.payload.owner!==identity.uid) throw httpError(403,'denied');
     const rpc = await signedArgs(env.EQ_ADMISSION_KEY, identity, action, serialized, now + 20);
     const value = await service('/rest/v1/rpc/eq_pilot_request', env, token, JSON.stringify(rpc), action==='eq_v7_export'?backupLimit:bodyLimit, action==='eq_v7_export'?413:502);
@@ -372,7 +586,7 @@ async function assetBody(bundle, asset, path, secret) {
   }, key, bytes(asset.encrypted));
 }
 
-async function serve(request, env) {
+async function serve(request, env, ctx) {
   if (!configured(env)) return reply(request, 503, 'Acesso indisponível.');
   const url = new URL(request.url);
   if (url.host !== env.PILOT_HOST.toLowerCase()) return reply(request, 404, 'Página não encontrada.');
@@ -382,7 +596,7 @@ async function serve(request, env) {
       'WWW-Authenticate':'Basic realm="Piloto privado", charset="UTF-8"'
     });
   }
-  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return serveApi(request, env, url);
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return serveApi(request, env, url, ctx);
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return reply(request, 405, 'Método indisponível.', undefined, {Allow:'GET, HEAD'});
   }
@@ -397,9 +611,9 @@ async function serve(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
-      return await serve(request, env);
+      return await serve(request, env, ctx);
     } catch {
       return reply(request, 503, 'Acesso indisponível.');
     }
