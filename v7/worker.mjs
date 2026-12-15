@@ -449,7 +449,13 @@ function paintApplied(a) {
   if (!keys(a,['target_kind','target_id','request_id']) || !paintTargets[a.target_kind] || !bookId(a.target_id) || !okUuid(a.request_id)) throw httpError(502,'network');
   return {target_kind:a.target_kind, target_id:a.target_id, request_id:a.request_id};
 }
-function paintOn(env) { return env?.EQ_PAINT_MODE === 'on'; }
+function paintOn(env, identity) {
+  if (env?.EQ_PAINT_MODE === 'on') return true;
+  if (env?.EQ_PAINT_MODE !== 'test') return false;
+  const tester = env.EQ_PAINT_TEST_UID, until = Date.parse(env.EQ_PAINT_TEST_UNTIL || '');
+  return typeof tester === 'string' && okUuid(tester) && identity?.uid === tester.toLowerCase() &&
+    Number.isFinite(until) && Date.now() < until;
+}
 async function paintRpc(env, token, identity, action, args, limit = 262144) {
   const serialized = JSON.stringify(args);
   const rpc = await signedArgs(env.EQ_ADMISSION_KEY, identity, action, serialized, Math.floor(Date.now()/1000) + 20);
@@ -457,7 +463,7 @@ async function paintRpc(env, token, identity, action, args, limit = 262144) {
 }
 async function servePaint(env, ctx, token, identity, action, args) {
   if (action === 'eq_v7_paint_state') {
-    if (!paintOn(env)) return {enabled:false};
+    if (!paintOn(env, identity)) return {enabled:false};
     const v = await paintRpc(env, token, identity, action, {});
     if (!object(v) || typeof v.generation_enabled !== 'boolean' || !revision(v.paint_version) || !keys(v.limits,['account_day','used_today']) ||
         !revision(v.limits.account_day) || !revision(v.limits.used_today) || !Array.isArray(v.requests) || v.requests.length > 12 ||
@@ -466,7 +472,7 @@ async function servePaint(env, ctx, token, identity, action, args) {
       paint_version:v.paint_version, limits:{account_day:v.limits.account_day, used_today:v.limits.used_today},
       requests:v.requests.map(paintRequest), applied:v.applied.map(paintApplied)};
   }
-  if (!paintOn(env)) throw httpError(403,'denied');
+  if (!paintOn(env, identity)) throw httpError(403,'denied');
   if (action === 'eq_v7_paint_generate') {
     if (typeof env.GEMINI_API_KEY !== 'string' || !env.GEMINI_API_KEY) return {request:null, refused:'unavailable'};
     const reserved = await paintRpc(env, token, identity, 'eq_v7_paint_reserve', {request_id:args.request_id, target_kind:args.target_kind,
