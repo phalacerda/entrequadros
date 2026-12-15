@@ -261,3 +261,19 @@ test('exemplos do prompt montado para os dois destinos em duas paletas', async t
   }
   assert.equal(Object.keys(prompts).length, 4);
 });
+
+test('teste de produção limitado à identidade autenticada e a uma janela com expiração', async t => {
+  const log = network(t, {rpc:() => json({fresh:false,refused:'disabled'}), google:() => json({})});
+  const testEnv = {...on, EQ_PAINT_MODE:'test', EQ_PAINT_TEST_UID:uid,
+    EQ_PAINT_TEST_UNTIL:new Date(Date.now()+60000).toISOString()};
+  for (const env of [{...testEnv, EQ_PAINT_TEST_UID:randomUUID()}, {...testEnv, EQ_PAINT_TEST_UID:''},
+    {...testEnv, EQ_PAINT_TEST_UNTIL:''}, {...testEnv, EQ_PAINT_TEST_UNTIL:'2000-01-01T00:00:00Z'}]) {
+    assert.deepEqual(await (await call('eq_v7_paint_state', {}, env)).json(), {enabled:false});
+    assert.equal((await call('eq_v7_paint_generate', generate(randomUUID()), env)).status,403);
+  }
+  assert.equal(log.rpc.length+log.google.length,0);
+  assert.deepEqual(await (await call('eq_v7_paint_generate',generate(randomUUID()),testEnv)).json(),
+    {request:null,refused:'disabled'});
+  assert.equal(log.rpc.length,1);
+  assert.equal(log.google.length,0);
+});
