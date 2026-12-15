@@ -54,7 +54,7 @@ const auth={
   }
 };
 // O recorte de domínio termina antes do estado de apresentação; cada editor tem seu próprio Map.
-const context=()=>vm.createContext({auth,createPilotDatabase,crypto:webcrypto,pilotOwner:null,taskPreferences:new Map(),pilotStatus(){},
+const context=()=>vm.createContext({auth,createPilotDatabase,crypto:webcrypto,pilotOwner:null,taskPreferences:new Map(),routineProposals:new Map(),resetHomeArt(){},pilotStatus(){},
   frameElement:{dataset:{owner:'conta-de-teste'}},pilotLocked:false,parent:{postMessage(){}},location:{origin:'https://piloto-teste.invalid'},
   pilotDenied:code=>denied.push(code),pilotPainted:events=>painted.push(copy(events))});
 function editor(){return vm.runInContext(domain+'\n({store,db:pilotDB})',context());}
@@ -101,7 +101,7 @@ ok('A rotina envia ciclo civil e conserva ID, dia e revisão da realização no 
   log.at(-1).args.commands[0].cycle==='2026-11-30'&&snapshot.routineChecks.some(i=>i.id===checked.record.id&&i.day==='2026-12-06'));
 const at=log.length;
 assert(!(await a.store.setRoutineCheck(r.id,'2026-11-30','2026-12-06',true,{reportMutation:true})).changed);
-ok('Marcar novamente o ciclo já concluído não grava nem anuncia.',log.length===at&&painted.length===1);
+ok('Marcar novamente o ciclo já concluído não grava nem anuncia.',log.slice(at).every(r=>['eq_v7_state','eq_head','eq_read'].includes(r.name))&&painted.length===1);
 await a.store.setRoutineCheck(r.id,'2026-11-30','2026-12-06',false);
 ok('Desfazer envia o mesmo tipo de gesto e respeita o recibo sem crédito.',log.at(-1).name==='eq_v7_commit'&&!snapshot.routineChecks.length);
 paint=true;losses=2;
