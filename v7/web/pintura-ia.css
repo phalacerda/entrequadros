@@ -7,66 +7,107 @@
 .paintOpen svg{flex:none}
 .paintOpen[data-ready=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
 .paintOpen[data-ready=true]::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--gold);flex:none}
+/* No cabeçalho do quadro, o botão é mais uma pílula da fila de ações (mesmas medidas de "Editar quadro"). */
+.boardMast .heroActions .paintOpen{min-height:40px;padding:6px 14px;gap:7px;border:1px solid var(--line);border-radius:999px;
+  background:var(--paper);color:var(--ink);font-size:13px;font-weight:500;line-height:1.2;white-space:nowrap}
+.boardMast .heroActions .paintOpen svg{width:19px;height:19px}
+.boardMast .heroActions .paintOpen[data-ready=true]{border-color:var(--green)}
+.boardMast .heroActions .paintSlot{display:contents}
 .paintCover{display:block;width:100%;height:100%;object-fit:cover}
-.paintDialog{padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card,var(--paper));color:var(--ink);
-  width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:var(--shadow);overflow:auto;scroll-padding-bottom:84px}
+.boardMast .boardSeal:has(>.paintCover){overflow:hidden}
+.boardMast .boardSeal>.paintCover{border-radius:1px}
+/* Capa na Visão geral: passe-partout fino na cor do quadro, como as gravuras das outras placas. */
+.overview .tile .pic:has(>.paintCover){overflow:hidden;padding:6px}
+.overview .tile .pic>.paintCover{border-radius:1px;box-shadow:0 0 0 1px color-mix(in srgb,currentColor 24%,transparent)}
+
+/* Painel. Os dois documentos dão nomes diferentes aos mesmos papéis; aqui eles viram um só conjunto. */
+.paintDialog,.q7App .paintDialog{--pd-surface:var(--card,var(--paper));--pd-well:var(--canvas,var(--paper));--pd-muted:var(--muted,var(--soft));
+  --pd-wash:var(--wash,var(--sel));--pd-on:var(--greenText,var(--light));
+  /* Borda de campo: tinta suave misturada à linha, ≥ 3:1 sobre o passe-partout e o fundo nos dois temas. */
+  --pd-field-line:color-mix(in srgb,var(--pd-muted) 72%,var(--line));--pd-foot:72px;
+  padding:0;border:1px solid var(--line);border-radius:var(--radius-plate,4px);background:var(--pd-surface);color:var(--ink);
+  width:min(760px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);box-shadow:var(--shadow);overflow:auto;
+  scroll-padding-bottom:calc(var(--pd-foot) + 12px)}
 .paintDialog::backdrop{background:#18251e66}
 .paintSheet{padding:22px 24px 20px;display:grid;gap:14px}
 .paintHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .paintHead h2{font:400 clamp(24px,3vw,30px)/1.1 var(--serif,Georgia,serif);letter-spacing:-.6px;margin:2px 0 0}
 .paintHead h2:focus{outline:none}
 .paintHead h2:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-.paintPlace{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:1.4px;font-weight:700;color:var(--muted,var(--soft))}
-.paintClose{width:40px;height:40px;border-radius:10px;font-size:24px;line-height:1;display:grid;place-items:center;border:0;background:none;color:inherit;cursor:pointer}
-.paintClose:hover{background:var(--wash,var(--sel))}
+.paintDialog .paintPlace{margin:0;font-size:11px;line-height:1.3;text-transform:uppercase;letter-spacing:1.4px;font-weight:700;color:var(--pd-muted)}
+.paintDialog .paintClose{width:40px;height:40px;border-radius:999px;font-size:24px;line-height:1;display:grid;place-items:center;border:0;background:none;color:inherit;cursor:pointer;flex:none}
+.paintDialog .paintClose:hover{background:var(--pd-wash)}
 .paintCompare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
 .paintCompare figure{margin:0;display:grid;gap:6px;min-width:0}
-.paintCompare figcaption{font-size:12.5px;color:var(--muted,var(--soft));font-weight:600}
-.paintFrame{position:relative;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--paper);display:grid;place-items:center;min-height:90px}
+.paintCompare figcaption{font-size:12.5px;color:var(--pd-muted);font-weight:600}
+.paintFrame{position:relative;border:1px solid var(--line);border-radius:2px;overflow:hidden;background:var(--pd-well);display:grid;place-items:center;min-height:90px}
 .paintFrame[data-kind=board]{aspect-ratio:16/9}
 .paintFrame>svg,.paintFrame>img{display:block;width:100%;height:100%}
 .paintFrame>img{object-fit:cover}
 .paintFrame .engraving{width:70%;height:70%}
-.paintEmpty{width:100%;height:100%;min-height:90px;display:grid;place-items:center;padding:12px;text-align:center;font-size:13px;color:var(--muted,var(--soft));
+.paintEmpty{width:100%;height:100%;min-height:90px;display:grid;place-items:center;padding:12px;text-align:center;font-size:13px;color:var(--pd-muted);
   background:repeating-linear-gradient(135deg,transparent 0 9px,color-mix(in srgb,var(--line) 45%,transparent) 9px 10px)}
 .paintEmpty[data-state=generating] span::after{content:'';display:inline-block;width:9px;height:9px;margin-left:8px;border-radius:50%;
   border:2px solid currentColor;border-right-color:transparent;vertical-align:-1px;animation:paintSpin 1s linear infinite}
 @keyframes paintSpin{to{transform:rotate(360deg)}}
-.paintField{min-width:0}
-.paintField input{display:block;width:100%;box-sizing:border-box}
-.paintChoice{border:0;margin:0;padding:0;min-width:0}
-.paintChoice legend{font-size:13px;font-weight:700;padding:0;margin-bottom:6px}
+
+/* Campos de texto (tema e nome): rótulo com a mesma voz das legendas; campo rebaixado no papel do fundo. */
+.paintDialog .paintField{display:grid;gap:6px;min-width:0;margin:0;font-size:13px;font-weight:700;line-height:1.3;color:var(--ink)}
+.paintDialog .paintField[hidden]{display:none}
+.paintDialog .paintField input{display:block;width:100%;max-width:none;height:auto;min-height:40px;box-sizing:border-box;margin:0;padding:9px 12px;
+  border:1px solid var(--pd-field-line);border-radius:6px;background:var(--pd-well);color:var(--ink);opacity:1;
+  font-family:inherit;font-size:15px;font-weight:400;line-height:1.35;letter-spacing:normal;text-transform:none}
+.paintDialog .paintField input::placeholder{color:var(--pd-muted);opacity:1}
+.paintDialog .paintField input:hover{border-color:var(--pd-muted)}
+.paintDialog .paintField input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-color:var(--focus)}
+.paintDialog .paintField input[readonly]{background:var(--pd-wash);border-style:dashed;border-color:var(--pd-muted);color:var(--ink);opacity:1;cursor:default}
+.paintDialog .paintChoice{border:0;margin:0;padding:0;min-width:0}
+.paintDialog .paintChoice legend{font-size:13px;font-weight:700;line-height:1.3;color:var(--ink);padding:0;margin-bottom:6px}
 .paintOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .paintOption{position:relative;display:block;cursor:pointer}
 .paintOption input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.paintOption>span{display:grid;gap:2px;height:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:13px;line-height:1.3}
-.paintOption small{color:var(--muted,var(--soft));font-size:12px}
+.paintOption>span{display:grid;gap:2px;height:100%;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--pd-well);font-size:13px;line-height:1.3}
+.paintOption small{color:var(--pd-muted);font-size:12px}
+.paintOption:hover>span{border-color:var(--pd-field-line)}
 .paintOption input:checked+span{border-color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green)}
 .paintOption input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
 .paintOption input:disabled+span{opacity:.6;cursor:not-allowed}
 .paintSwatch{display:flex;gap:3px;margin-bottom:3px}
 .paintSwatch b{width:18px;height:12px;border-radius:3px;border:1px solid #0002}
-.paintStatus{margin:0;min-height:1.4em;font-size:14px;line-height:1.45}
-.paintPrivacy{margin:0;font-size:12px;color:var(--muted,var(--soft));line-height:1.45}
-.paintActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:-20px;z-index:1;
-  margin:0 -24px -20px;padding:12px 24px 20px;background:var(--card,var(--paper));border-top:1px solid var(--line)}
-.paintActions:empty{display:none}
-.paintActions button{min-height:40px;padding:8px 14px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:650;cursor:pointer}
-.paintPrimary{background:var(--green);color:var(--greenText,var(--light));border:1px solid var(--green)}
-.paintSecondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.paintActions button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.paintActions button:disabled{opacity:.6;cursor:progress}
+.paintDialog .paintStatus{margin:0;min-height:1.4em;font-size:14px;line-height:1.45;color:var(--ink)}
+.paintDialog .paintPrivacy{margin:0;font-size:12px;color:var(--pd-muted);line-height:1.45}
+
+/* Rodapé: uma ação principal em musgo, a alternativa em pílula com linha e "Descartar" sem moldura,
+   na mesma ordem do DOM (a ordem do Tab é a ordem da leitura). */
+.paintDialog .paintActions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-start;position:sticky;bottom:-20px;z-index:1;
+  margin:0 -24px -20px;padding:12px 24px 20px;background:var(--pd-surface);border-top:1px solid var(--line)}
+.paintDialog .paintActions:empty{display:none}
+.paintDialog .paintActions button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 18px;border-radius:999px;
+  font:inherit;font-size:13.5px;font-weight:650;line-height:1.2;text-align:center;cursor:pointer}
+.paintDialog .paintPrimary{background:var(--green);color:var(--pd-on);border:1px solid var(--green)}
+.paintDialog .paintSecondary{background:var(--pd-surface);color:var(--ink);border:1px solid var(--line)}
+.paintDialog .paintSecondary:hover:not(:disabled){background:var(--pd-wash);border-color:var(--pd-field-line)}
+.paintDialog .paintActions [data-paint=discard]{margin-left:auto;background:transparent;border-color:transparent}
+.paintDialog .paintActions [data-paint=discard]:hover:not(:disabled){background:var(--pd-well);border-color:var(--line)}
+.paintDialog .paintActions button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.paintDialog .paintActions button:disabled{opacity:.6;cursor:progress}
+@media(pointer:coarse){.paintDialog .paintField input{font-size:16px;min-height:44px}.paintDialog .paintActions button{min-height:44px}}
 @media(max-width:560px){
-  .paintDialog{width:calc(100% - 12px);border-radius:14px}
+  .paintDialog,.q7App .paintDialog{width:calc(100% - 12px);--pd-foot:112px}
   .paintSheet{padding:16px 14px 14px;gap:12px}
   .paintCompare{grid-template-columns:1fr}
   .paintOptions{grid-template-columns:1fr}
   .paintOption>span{grid-template-columns:auto 1fr;align-items:center;column-gap:10px}
   .paintOption small{grid-column:1/-1}
-  .paintActions{flex-direction:column-reverse;align-items:stretch;bottom:-14px;margin:0 -14px -14px;padding:10px 14px 14px}
+  /* Duas colunas quando cabem; "Descartar" ocupa a linha de baixo. Em 320 px, uma ação por linha. */
+  .paintDialog .paintActions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));bottom:-14px;margin:0 -14px -14px;padding:10px 14px 14px}
+  .paintDialog .paintActions button{padding-inline:12px}
+  .paintDialog .paintActions [data-paint=discard]{grid-column:1/-1;margin-left:0}
 }
+@media(max-width:345px){.paintDialog,.q7App .paintDialog{--pd-foot:160px}}
 @media(prefers-reduced-motion:reduce){.paintEmpty[data-state=generating] span::after{animation:none}}
-@media(forced-colors:active){.paintOption input:checked+span{outline:2px solid CanvasText}}
+@media(forced-colors:active){.paintOption input:checked+span{outline:2px solid CanvasText}
+  .paintDialog .paintActions [data-paint=discard]{border-color:ButtonText}}
 .paintArt{display:block;width:100%}
 .paintArt>svg{display:block;width:100%;height:auto;max-width:100%}
 .paintSlot:empty{display:none}

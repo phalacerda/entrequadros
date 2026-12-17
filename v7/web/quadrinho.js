@@ -108,7 +108,7 @@ function paintCard(o) {
   const phase=phaseOf(o.points);
   return '<figure class="painting">'+wall(phase,o.palette,o.id)+'<figcaption class="caption"><div class="captionTop">'+
     label(phase===4?'Obra concluída':'Obra em andamento')+'<span class="pigments" aria-hidden="true"><i></i><i></i><i></i></span></div>'+
-    '<div class="sectionHead"><h2>'+esc(o.title)+'</h2>'+btn('Renomear','renomear','','plain')+'</div><p>Fase '+(phase+1)+' de 5 · '+phases[phase]+
+    '<div class="captionTitle"><h2>'+esc(o.title)+'</h2>'+btn('Renomear','renomear','pen-line','plain captionRename')+'</div><p>Fase '+(phase+1)+' de 5 · '+phases[phase]+
     (o.completed_at?' · '+esc(dateFormat(o.completed_at)):'')+'</p><div class="progressBox"><progress class="qMeter" aria-label="Pinceladas na pintura" max="16" value="'+o.points+'"></progress><span>'+o.points+
     ' de 16 pinceladas</span></div>'+paintSlot(o.id)+(phase===4?'<div class="completion actionrow">'+btn('Começar nova pintura','nova','plus')+link('Ir aos quadros','/quadros','','plain')+'</div>':'')+'</figcaption></figure>';
 }

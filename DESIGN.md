@@ -105,3 +105,13 @@ existe no código (seção abaixo), mas nasce desligada e não foi ativada no pi
   pinho/névoa → cor no centro por máscara radial → imagem inteira. Sem animação; `prefers-reduced-motion` só desliga o
   indicador giratório de espera.
 - Verificado em 1440 e 390 px, claro e escuro, em Chromium (capturas em `docs/pinturas-ia/capturas`, com fixtures).
+- **Ajustes v2 (EQ-2026-12-17-01):** no cabeçalho do quadro, "Personalizar" entra em `.heroActions` com a mesma
+  pílula das ações vizinhas (40px, 13px, tinta, `--paper`, linha 1px); com prévia pronta, só a borda vira musgo. O painel
+  passa à placa da Direção B (raio 4px, linha 1px) nos dois documentos, sem herdar `.q7App dialog`/`button`. Campos
+  "Tema da imagem" e "Nome da pintura": rótulo igual à legenda dos grupos (13px/700), caixa ≥ 40px (44px em toque) com
+  fundo do papel, raio 6px e borda ≥ 3:1; foco com `--focus`; `readonly` (enquanto gera) em fundo lavado e borda
+  tracejada. Rodapé fixo: primária musgo + secundária com linha à esquerda, "Descartar" como ação de texto à direita;
+  abaixo de 560px vira grade de duas colunas com "Descartar" na linha inteira, na mesma ordem do Tab, e o painel reserva
+  `scroll-padding-bottom` para o foco não ficar sob o rodapé. Capa aplicada na Visão geral ganha passe-partout de 6px.
+  No Meu Quadrinho, o título da obra mantém a serifa itálica e "Renomear" (ícone + texto, ≥ 40px) fica na mesma linha;
+  abaixo de 360px desce para a linha seguinte.
