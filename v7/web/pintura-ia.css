@@ -32,6 +32,8 @@
 .paintEmpty[data-state=generating] span::after{content:'';display:inline-block;width:9px;height:9px;margin-left:8px;border-radius:50%;
   border:2px solid currentColor;border-right-color:transparent;vertical-align:-1px;animation:paintSpin 1s linear infinite}
 @keyframes paintSpin{to{transform:rotate(360deg)}}
+.paintField{min-width:0}
+.paintField input{display:block;width:100%;box-sizing:border-box}
 .paintChoice{border:0;margin:0;padding:0;min-width:0}
 .paintChoice legend{font-size:13px;font-weight:700;padding:0;margin-bottom:6px}
 .paintOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

@@ -6,6 +6,25 @@ Branch: `feat/pinturas-ia`.
 A candidata da prova anterior (Durable Object/SQLite) **não foi disponibilizada** nesta sessão. Nada dela foi reaproveitado:
 nem testes, nem contratos, nem UI. Tudo abaixo foi escrito a partir do código da main e deste briefing.
 
+## Atualização para `eq-pintura-v2` e migração 006
+
+A documentação abaixo registra a rodada 1. Para a candidata v2, aplicam-se estas mudanças.
+
+* Aplique `v7/db/006_up.sql` sobre a 005 antes do Worker e da interface v2.
+  A migração preserva as tabelas e configurações. A reversão com `006_down.sql` restaura a função da 005
+  e mantém os pedidos com tema. Mantenha o leitor compatível com os dois formatos enquanto existirem esses
+  pedidos. O Worker v1 rejeita um estado com quatro campos em `choice`. Suspenda o envio de temas antes de reverter o banco.
+* `eq_v7_paint_generate` aceita também `choice.subject` opcional, de até 80 caracteres em uma linha.
+  O tema fica no pedido. Só na reserva nova de capa o banco retorna ao Worker `board_name`, com até 80 caracteres
+  do nome do quadro do titular. O Worker filtra os dois textos e os trata como dados visuais. Descrições, tarefas,
+  metas, rotinas, notas, Diário e nome da obra ficam fora da geração.
+* A capa usa gravura de traço fino em papel pastel uniforme, em 16:9. A ação fica ao lado de Editar quadro.
+  O Quadrinho pede guache e nanquim em 21:9 e aceita relação largura/altura de 1,70 a 2,50.
+  A prévia acompanha a fase da obra, com esboço em grafite na primeira fase.
+* Gerar outra prévia descarta a anterior antes da nova reserva. Mesmo se a reserva global ou o provedor
+  recusar a nova tentativa, a imagem já aplicada permanece. Renomear após aplicar usa uma chamada separada
+  a `eq_v7_art` com a versão da obra. Em caso de conflito, confira o título no cartão e use Renomear.
+
 ## 1. O que existe hoje (lido do código)
 
 | Peça | Onde | Fato |

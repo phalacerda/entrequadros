@@ -1,15 +1,15 @@
 """Pinturas por IA no laboratório — SOMENTE TESTE.
 
-Reproduz o contrato do Worker + migração 005 em memória, com um provedor determinístico que devolve
+Reproduz o contrato do Worker + migração 006 em memória, com um provedor determinístico que devolve
 FIXTURES sintéticas (fixtures/*.jpg, geradas por gerar.py). Nada aqui chama o Google.
-As regras de verdade estão em v7/db/005_up.sql e v7/worker.mjs, testadas em banco descartável e em Node.
+As regras de verdade estão em v7/db/006_up.sql e v7/worker.mjs, testadas em banco descartável e em Node.
 """
 import base64
 import hashlib
 import json
 import threading
 import time
-import uuid
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -33,7 +33,8 @@ def iso(t):
 
 
 class PaintLab:
-    def __init__(self, lock):
+    def __init__(self, lock, prompt_version):
+        self.prompt_version = prompt_version
         self.lock = lock
         self.reset()
 
@@ -46,7 +47,7 @@ class PaintLab:
         self.wait = 4                # quanto o Worker espera antes de responder "generating"
         self.global_used = 0
         self.accounts = {}
-        self.provider_calls = []     # o que "sairia" para o provedor: só prompt_version, destino e escolhas
+        self.provider_calls = []     # o que "sairia" para o provedor: tema, escolhas e nome só na capa
         self.state_delay = 0         # atraso_estado=segundos: leituras de estado lentas (respostas fora de ordem)
         self.state_calls = 0         # leituras de estado recebidas (para conferir o modo desligado)
         self.drop = 'nenhum'         # perder=antes|depois: a conexão cai antes ou depois de gravar (gerar, aplicar, restaurar)
@@ -83,7 +84,13 @@ class PaintLab:
 
     def valid(self, action, a):
         is_uuid = lambda s: isinstance(s, str) and len(s) == 36 and s.count('-') == 4
-        choice = lambda c: isinstance(c, dict) and set(c) == set(CHOICES) and all(c[k] in CHOICES[k] for k in CHOICES)
+        def choice(c):
+            if not isinstance(c, dict) or set(c) - {'subject'} != set(CHOICES):
+                return False
+            subject = c.get('subject', '')
+            return (isinstance(subject, str) and len(subject) <= 80
+                    and all(unicodedata.category(ch) not in ('Cc', 'Cs', 'Zl', 'Zp') for ch in subject)
+                    and all(c[k] in CHOICES[k] for k in CHOICES))
         shape = lambda *k: isinstance(a, dict) and set(a) == set(k)
         if action == 'eq_v7_paint_state': return shape()
         if action == 'eq_v7_paint_generate':
@@ -166,14 +173,19 @@ class PaintLab:
         acc['receipts'][a['operation_id']] = ((action, digest), res)
         return 200, res
 
-    def generate(self, key, data, acc, a, applied_ids):
-        if not self.key: return 200, {'request': None, 'refused': 'unavailable'}
+    def reserve(self, data, acc, a):
+        # eq_v7_paint_reserve é interna. O navegador só recebe a projeção pública.
+        choice = dict(a['choice'])
+        subject = choice.pop('subject', '').strip()
+        if subject:
+            choice['subject'] = subject
+        a = {**a, 'choice': choice}
         digest = hashlib.sha256(json.dumps(a, sort_keys=True).encode()).hexdigest()
         r = acc['requests'].get(a['request_id'])
         if r:
-            if r['digest'] != digest: return 409, {'code': '40001', 'error': 'conflict'}
-            return 200, {'request': self.public(r, applied_ids), 'refused': None}
-        refuse = lambda why: (200, {'request': None, 'refused': why})
+            if r['digest'] != digest: return {'conflict': True}
+            return {'fresh': False, 'request': r}
+        refuse = lambda why: {'fresh': False, 'refused': why}
         if not self.generation: return refuse('disabled')
         if not self.target_ok(data, a['target_kind'], a['target_id']): return refuse('target')
         pending = [r for r in acc['requests'].values() if r['status'] == 'generating']
@@ -186,8 +198,24 @@ class PaintLab:
              'digest': digest, 'status': 'generating', 'error_code': None, 'created': now(), 'finished': None,
              'mime': None, 'width': None, 'height': None, 'image': None}
         acc['requests'][r['id']] = r
+        reserved = {'fresh': True, 'request': r}
+        if r['target_kind'] == 'board':
+            board = next(b for b in data['snapshot']['boards'] if b['id'] == r['target_id'])
+            reserved['board_name'] = board['name'].strip()[:80]
+        return reserved
+
+    def generate(self, key, data, acc, a, applied_ids):
+        if not self.key: return 200, {'request': None, 'refused': 'unavailable'}
+        reserved = self.reserve(data, acc, a)
+        if reserved.get('conflict'): return 409, {'code': '40001', 'error': 'conflict'}
+        if reserved.get('refused'): return 200, {'request': None, 'refused': reserved['refused']}
+        r = reserved['request']
+        if not reserved['fresh']: return 200, {'request': self.public(r, applied_ids), 'refused': None}
         outcome, code, delay = PROVIDER[self.provider]
-        self.provider_calls.append({'prompt_version': 'eq-pintura-v1', 'target_kind': r['target_kind'], 'choice': dict(r['choice'])})
+        call = {'prompt_version': self.prompt_version, 'target_kind': r['target_kind'], 'choice': dict(r['choice'])}
+        if 'board_name' in reserved:
+            call['board_name'] = reserved['board_name']
+        self.provider_calls.append(call)
         done = threading.Event()
         if outcome is not None:
             def finish():

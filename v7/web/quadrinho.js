@@ -107,7 +107,8 @@ function wall(stage,palette,id='',expandLabel='Ver pintura ampliada') {
 function paintCard(o) {
   const phase=phaseOf(o.points);
   return '<figure class="painting">'+wall(phase,o.palette,o.id)+'<figcaption class="caption"><div class="captionTop">'+
-    label(phase===4?'Obra concluída':'Obra em andamento')+'<span class="pigments" aria-hidden="true"><i></i><i></i><i></i></span></div><h2>'+esc(o.title)+'</h2><p>Fase '+(phase+1)+' de 5 · '+phases[phase]+
+    label(phase===4?'Obra concluída':'Obra em andamento')+'<span class="pigments" aria-hidden="true"><i></i><i></i><i></i></span></div>'+
+    '<div class="sectionHead"><h2>'+esc(o.title)+'</h2>'+btn('Renomear','renomear','','plain')+'</div><p>Fase '+(phase+1)+' de 5 · '+phases[phase]+
     (o.completed_at?' · '+esc(dateFormat(o.completed_at)):'')+'</p><div class="progressBox"><progress class="qMeter" aria-label="Pinceladas na pintura" max="16" value="'+o.points+'"></progress><span>'+o.points+
     ' de 16 pinceladas</span></div>'+paintSlot(o.id)+(phase===4?'<div class="completion actionrow">'+btn('Começar nova pintura','nova','plus')+link('Ir aos quadros','/quadros','','plain')+'</div>':'')+'</figcaption></figure>';
 }
@@ -234,8 +235,38 @@ export async function mountQuadrinho(context) {
     if(!o||o.id!==el.dataset.paintId||!paint.enabled||dlg.open)return;
     const phase=phaseOf(o.points);
     openPaintDialog({store:paint,host:app,kind:'quadrinho',id:o.id,place:'Obra atual · fase '+(phase+1)+' de 5',applyLabel:'Aplicar à obra',
-      current:url=>artwork(4,o.palette,url||''),preview:url=>artwork(4,o.palette,url),
+      current:url=>artwork(phase,o.palette,url||''),
+      preview:(url,r)=>artwork(phase===0?1:phase,r?.choice?.palette||o.palette,url),
+      previewPhase:'Fase '+(phase+1)+' de 5',titleInput:{get value(){return state.paintings[0]?.title||o.title;}},
+      onApply:title=>renameApplied(o,title),onDone:()=>{if(needsRefresh)void refresh();},
       defaults:{motif:'paisagem',palette:o.palette,intensity:'equilibrada'},opener:el});
+  }
+  // A imagem já está aplicada. A escrita do nome tem versão própria e nunca desfaz a imagem.
+  async function renameApplied(o,title){
+    if(!live()||!title)return;
+    const warning='Pintura aplicada. Não foi possível confirmar o novo nome. Confira o título e use Renomear se precisar.';
+    if(state.paintings[0]?.id!==o.id)return warning;
+    if(state.paintings[0].title===title)return;
+    const token=++epoch;
+    busy=true;
+    try{
+      try{
+        await rpc('eq_v7_art',{operation_id:crypto.randomUUID(),expected_art_version:state.art_version,kind:'rename',title,palette:o.palette});
+      }catch(err){
+        if(authFailure(err))return warning;
+        // Mesmo sem resposta, o nome pode ter sido salvo. Confira antes de avisar.
+      }
+      const [next,nextBook]=await readData();
+      if(!live()||token!==epoch)return;
+      applyData(next,nextBook);render();
+      if(next.paintings[0]?.id!==o.id||next.paintings[0].title!==title){
+        return 'Pintura aplicada. O nome mudou ou não foi salvo. Confira a obra e use Renomear.';
+      }
+      return 'Pintura aplicada e nome salvo. As pinceladas e a fase continuam as mesmas.';
+    }catch(err){
+      if(!authFailure(err))needsRefresh=true;
+      return warning;
+    }finally{busy=false;}
   }
   const clockInterval=60000;
   let lastVerifiedAt=0,clockTimer=0, refreshGeneration=0, refreshAgain=false, lastReading=false, connectionNotice=false;
@@ -414,7 +445,7 @@ export async function mountQuadrinho(context) {
     if(refreshing){if(clockOnly!==true)refreshAgain=true;return;}
     const token=epoch,generation=refreshGeneration;
     const current=()=>live()&&token===epoch&&generation===refreshGeneration;
-    const protectedView=()=>dlg.open||editing?.dirty||editing?.mode==='next';
+    const protectedView=()=>dlg.open||Boolean(app.querySelector('.paintDialog[open]'))||editing?.dirty||editing?.mode==='next';
     refreshing=true;
     try {
       if(page==='quadrinho'&&(clockOnly===true||protectedView())){

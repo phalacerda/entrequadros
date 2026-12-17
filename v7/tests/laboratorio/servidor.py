@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dados  # noqa: E402
 from pinturas.lab import PaintLab  # noqa: E402
 
+PAINT_PROMPT_VERSION = 'eq-pintura-v2'
 WEB = Path(__file__).resolve().parents[2] / 'web'
 ROUTES = {'/', '/entrar', '/auth/callback', '/quadros', '/foco', '/conta', '/quadrinho', '/diario', '/galeria'}
 KEY = 'sb_publishable_laboratorio_sintetico'
@@ -71,7 +72,7 @@ class State:
         if hasattr(self, 'paint'):
             self.paint.reset()
         else:
-            self.paint = PaintLab(self.lock)
+            self.paint = PaintLab(self.lock, PAINT_PROMPT_VERSION)
 
     def session(self, key):
         now = int(time.time())

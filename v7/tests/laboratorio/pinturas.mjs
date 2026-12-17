@@ -72,14 +72,19 @@ await step('desligado: sem botão, estado {enabled:false}, nenhuma chamada',asyn
 await step('quadro: gerar, comparar, aplicar só neste quadro, persistir e restaurar',async()=>{
   await reset();
   const ctx=await browser.newContext();const page=await enter(ctx);
+  assert.equal(await frame(page).locator('.heroActions [data-paint-open=board]').count(),1);
   let h=await openPanel(page,'board');
+  assert.equal(await h.locator('[name=subject]').getAttribute('maxlength'),'80');
+  assert.equal(await h.locator('.paintDialog [name=title]').count(),0);
+  await h.locator('[name=subject]').fill('luminárias');
   assert.ok((await actions(h)).includes('Gerar prévia'));
   assert.equal(await h.locator('[data-role=preview] img').count(),0,'sem prévia antes de pedir');
   await generate(h,{palette:'argila',motif:'paisagem'});
   await waitStatus(h,/prévia está pronta/);
   await h.locator('[data-role=preview] img').waitFor();
   assert.equal(await h.locator('.boardSeal img').count(),0,'nada muda antes de aplicar');
-  assert.deepEqual(await actions(h),['Aplicar ao quadro','Descartar prévia']);
+  assert.equal((await lab('')).registro[0].choice.subject,'luminárias');
+  assert.deepEqual(await actions(h),['Aplicar ao quadro','Gerar outra prévia','Descartar prévia']);
   await h.locator('[data-paint=apply]').click();await waitStatus(h,/Capa aplicada/);
   await h.locator('.paintClose').click();
   assert.equal(await h.locator('.boardSeal img.paintCover').count(),1);
@@ -126,6 +131,55 @@ await step('quadrinho: aplicar e restaurar preservam pinceladas, fase, Diário e
   await page.goto(B+'/diario');await wait(page,1200);
   assert.equal(await page.locator('[data-event]').count(),diary,'Diário intocado');
   assert.deepEqual(page.errors,[]);await ctx.close();
+});
+
+await step('Quadrinho: retomar, trocar tema, gerar de novo e nomear sem antecipar a obra',async()=>{
+  await reset();
+  const ctx=await browser.newContext();const page=await enter(ctx,undefined,'/quadrinho');
+  const before=await rpc(page,'eq_v7_state',{});
+  const phase=Number(await page.locator('.phaseBtn.current').getAttribute('data-i'));
+  const h=await openPanel(page,'quadrinho');
+  assert.equal(await h.locator('[data-role=current] svg title').textContent(),await page.locator('.painting svg title').textContent());
+  await generate(h);await waitStatus(h,/prévia está pronta/);
+  await h.locator('.paintClose').click();
+  await h.locator('.paintDialog').waitFor({state:'detached'});
+  await openPanel(page,'quadrinho');
+  await h.locator('[data-role=preview] svg').waitFor({state:'attached'});
+  assert.doesNotMatch(await h.locator('[data-role=preview] svg title').textContent(),/Pintura completa/);
+  assert.match(await h.locator('[data-role=previewCaption]').innerText(),new RegExp('Fase '+(phase+1)+' de 5'));
+  const primary=()=>h.locator('.paintActions .paintPrimary').innerText();
+  assert.equal(await primary(),'Aplicar à obra');
+  const theme=h.locator('.paintDialog input[name=subject]');
+  await theme.fill('prédios');
+  assert.equal(await primary(),'Gerar nova prévia');
+  await theme.fill('');
+  assert.equal(await primary(),'Aplicar à obra');
+  await theme.fill('árvores');
+  await generate(h,{palette:'argila'});
+  await waitStatus(h,/prévia está pronta/);
+  await h.locator('[data-paint=apply]:enabled').waitFor();
+  assert.equal(await primary(),'Aplicar à obra');
+  const log=await lab('');
+  assert.equal(log.chamadas,2);
+  assert.equal(log.registro[1].choice.subject,'árvores');
+  assert.ok(log.registro.every(c=>!('board_name' in c)));
+  assert.equal((await rpc(page,'eq_v7_paint_state')).requests.length,1);
+  const title=h.locator('.paintDialog input[name=title]');
+  assert.equal(await title.inputValue(),before.paintings[0].title);
+  await title.fill('Janela de teste');
+  await h.locator('[data-paint=apply]').click();await waitStatus(h,/nome salvo/);
+  await h.locator('.paintClose').click();
+  assert.equal(await page.locator('.painting h2').innerText(),'Janela de teste');
+  await page.locator('.painting [data-act=renomear]').click();
+  await page.locator('#sheetForm input').fill('Novo nome');
+  await page.locator('#sheetForm button[type=submit]').click();
+  await page.locator('#sheet').waitFor({state:'hidden'});
+  const after=await rpc(page,'eq_v7_state',{});
+  assert.equal(after.paintings[0].title,'Novo nome');
+  assert.equal(after.paintings[0].points,before.paintings[0].points);
+  assert.deepEqual(after.events,before.events);
+  assert.equal(await page.locator('.painting svg[data-custom=true]').count(),1);
+  await ctx.close();
 });
 
 // 4. Recusa e falhas do provedor: mensagem clara, nada aplicado, nova tentativa só por escolha da pessoa.
@@ -286,12 +340,14 @@ await step('duas contas: imagens e destinos privados por conta',async()=>{
   await a.close();await b.close();
 });
 
-// 13. Privacidade: só a versão do modelo de prompt, o destino e as três escolhas sairiam para o provedor.
-await step('privacidade: nada do caderno no pedido ao provedor',async()=>{
+// 13. A capa pode usar o nome do quadro. O restante do caderno fica de fora.
+await step('privacidade: da conta A, apenas o nome do quadro no pedido da capa',async()=>{
   const log=(await lab('')).registro;
   assert.ok(log.length>=1);
   for(const call of log){
-    assert.deepEqual(Object.keys(call).sort(),['choice','prompt_version','target_kind']);
+    assert.deepEqual(Object.keys(call).sort(),['board_name','choice','prompt_version','target_kind']);
+    assert.equal(call.board_name,'Casa');
+    assert.equal(call.prompt_version,'eq-pintura-v2');
     assert.deepEqual(Object.keys(call.choice).sort(),['intensity','motif','palette']);
   }
 });
@@ -323,7 +379,7 @@ await step('leitura atrasada não desfaz gerar nem aplicar',async()=>{
   await h.locator('[data-paint=generate]').click();
   await waitStatus(h,/prévia está pronta/,15000);
   await wait(page,2500);
-  assert.deepEqual(await actions(h),['Aplicar ao quadro','Descartar prévia'],'a leitura velha não voltou o painel a "Gerar prévia"');
+  assert.deepEqual(await actions(h),['Aplicar ao quadro','Gerar outra prévia','Descartar prévia'],'a leitura velha não voltou o painel a "Gerar prévia"');
   await h.evaluate(()=>window.dispatchEvent(new Event('focus')));await wait(page,200);
   await h.locator('[data-paint=apply]').click();await waitStatus(h,/Capa aplicada/,15000);
   await wait(page,2500);
