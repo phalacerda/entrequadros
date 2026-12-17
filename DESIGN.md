@@ -81,6 +81,34 @@ atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa conclu�
 - **Entrada, sessão encerrada e erro** (`site.css`): o conteúdo vira uma placa sobre o fundo de lona; botões em pílula ≥ 44px.
   O botão "Continuar com Google" mantém o estilo atual (marca de terceiro).
 
+### Página inicial pública (`/`, sem sessão) · EQ-2026-12-17-02
+Módulo próprio: `v7/web/pagina-inicial.js` (marcação + comportamento, importa `arte.js` e `icones.js`) e
+`v7/web/pagina-inicial.css` (tokens locais no escopo `.hpPage`). `shell.js` só chama `homeMarkup()`/`mountHome()`; quem
+tem sessão continua indo direto para `/quadros`. Todos os exemplos são sintéticos (nenhum dado de conta).
+- **Cabeçalho**: marca + âncoras (Quadros `#caderno`, Dia a dia `#vistas`, Ateliê `#atelie`, Privacidade e dados
+  `#privacidade`) a partir de 880px; abaixo disso só marca e "Entrar". Âncoras e pílulas com alvo ≥ 44px.
+- **Abertura**: sobrelinha, título serifa 500 com "uma pincelada" em itálico, texto e duas ações ("Abrir meu caderno" musgo,
+  "Explorar funcionalidades" contorno). Ao lado, díptico: placa do quadro Casa (caderno) e a pintura emoldurada do
+  Meu Quadrinho (`quadrinhoArt(2,'musgo')`, "Fase 3 de 5 · 7 de 16 pinceladas"). Uma coluna abaixo de 820px.
+- **01 Quadros (`#caderno`)**: lista de abas (`role=tablist`, tabindex móvel; setas, Home e End com volta) com os cinco
+  quadros iniciais e um painel de anatomia com os quatro pilares: Tarefas e subtarefas (Lista/Colunas), Metas, Rotinas,
+  Notas · Fixados · Vínculos. Pilares em duas colunas ≥ 720px.
+- **02 Dia a dia (`#vistas`)**: grade 2×2 (uma coluna abaixo de 720px) com Foco, Calendário, Buscar e Revisão. Cada
+  amostra é decorativa (`aria-hidden`); o parágrafo abaixo carrega o sentido.
+- **03 Ateliê (`#atelie`)**: faixa de parede (`--wash`). Ateliê ao vivo (uma coluna abaixo de 900px): 5 fases (0/1/4/9/16 pinceladas) × 3 paletas
+  (Musgo, Argila, Ardósia) como grupos de rádio nativos; a troca redesenha a arte, o nome, o texto, a barra e avisa por
+  `role=status`. Três placas: sem sequências, Diário da pintura e Galeria, Pinturas por IA (marcada "Em teste", pois nasce
+  desligada; o texto fala em "limite diário de prévias por conta" sem número, já que a cota é configurável).
+- **04 Conta e dados (`#privacidade`)**: quatro placas (entrada com Google, cópias em JSON, o que fica fora da IA, qualquer
+  tela) e o fecho com os cinco medalhões pastel e os botões `/quadros` e `/entrar`.
+- **Contraste e selos**: selos SVG sempre sobre a placa pastel clara (`--tint`, borda #cfc8b0); texto nunca em `--ink`
+  sobre pastel. Texto ≥ 4,5:1 e bordas/controles ≥ 3:1 nos dois temas (medido em 320/390/1280/1440); a borda dos rádios
+  do Ateliê usa `--hp-control-line` (#827a63 no claro) para passar de 3:1 sobre `--wash`. Nesta página a marca e o link do
+  rodapé ganham alvo de 44px (regra com `:has`, sem tocar nas outras telas).
+- **Movimento**: transições curtas; `prefers-reduced-motion` remove todas. Sem rolagem lateral em 320px.
+- As regras antigas da página inicial em `site.css` (`.hero`, `.desk`, `.volume`, `.collection`, `.boardShelf`) ficaram sem
+  uso e podem sair numa limpeza à parte.
+
 ### Fora do redesenho
 Arquivo de quadros e notas, cobrança e cotas continuam fora do piloto e não foram ligados. A geração de pinturas por IA
 existe no código (seção abaixo), mas nasce desligada e não foi ativada no piloto.

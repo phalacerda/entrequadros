@@ -4,12 +4,12 @@ import {mountQuadrinho} from "./quadrinho.js";
 import { safeDestination, privatePath, editorPath, rememberDestination, takeDestination, forgetDestination } from './destino.js';
 import { connectPaintingBackup } from './conta-pinturas.js';
 import { auth } from './auth.js';
+import { homeMarkup, homeNav, mountHome } from './pagina-inicial.js';
 import { validateBackup } from './validation.js';
 
 const app = document.querySelector('#app');
 const path = location.pathname.replace(/\/+$/, '') || '/';
 const onProtectedPage = privatePath(path);
-const boards = [['bed','Quarto'],['house','Casa'],['cups','Amigos'],['leaf','Vida pessoal'],['lamp','Trabalho']];
 const text = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 let user = null;
 let requestEpoch = 0;
@@ -36,7 +36,6 @@ function currentDiaryVisit(){
 const brand = '<a class="brand" href="/" aria-label="Entrequadros, início"><img src="/assets/emblema.svg" width="33" height="33" alt="">Entrequadros</a>';
 const link = (label, href, variant='quiet', attrs='') => '<a class="btn '+variant+'" href="'+href+'" '+attrs+'>'+label+'</a>';
 const button = (label, action, variant='subtle', attrs='') => '<button type="button" class="btn '+variant+'" data-action="'+action+'" '+attrs+'>'+label+'</button>';
-const arrow = '<span class="arrow" aria-hidden="true">→</span>';
 
 function header(nav='') {
   return '<header class="siteHeader"><div class="frame headerRow">'+brand+'<nav class="headerNav" aria-label="Navegação principal">'+nav+'</nav></div></header>';
@@ -54,7 +53,8 @@ function screen(title, content, nav='', workspace=false) {
   app.innerHTML = header(nav)+content+(workspace?'':footer());
 }
 function home() {
-  screen('Entrequadros','<main class="frame" id="principal" tabindex="-1"><section class="hero"><div><h1>Um lugar para <em>cada parte</em> da sua vida.</h1><p>Organize tarefas, acompanhe metas e rotinas e guarde o que escrever. No Quadrinho, suas ações dão forma a uma pintura particular.</p><div class="actions">'+link('Abrir meus quadros '+arrow,'/quadros','strong')+link('Conhecer os quadros','#colecao')+'</div></div><div class="desk" aria-hidden="true"><div class="underVolume"></div><div class="volume"><div class="coverArt"></div><b>Entrequadros</b></div></div></section><section class="collection" id="colecao" aria-labelledby="collection-title"><div class="sectionLead"><h2 id="collection-title">Seus primeiros quadros</h2><p>Comece com estes cinco e crie outros quando quiser.</p></div><div class="boardShelf">'+boards.map(([key,name])=>'<figure><div class="plate plate-'+key+'"><img alt="" src="/assets/'+key+'.svg" width="180" height="100"></div><figcaption>'+name+'</figcaption></figure>').join('')+'</div></section></main>',link('Entrar','/entrar','subtle'));
+  screen('Entrequadros',homeMarkup(),homeNav(link('Entrar','/entrar','subtle')));
+  mountHome(document.querySelector('#principal'));
 }
 function login() {
   screen('Entrar','<main id="principal" tabindex="-1" class="frame entry"><div class="entryArt" aria-hidden="true"><img src="/assets/leaf.svg" width="180" height="100" alt=""></div><section class="entryCopy"><h1>Abra seu caderno.</h1><p>Use sua conta Google para abrir seus próprios quadros.</p>'+button('<img src="/assets/google-g.svg" width="20" height="20" alt="">Continuar com Google','google','googleButton')+'<p class="fine">O Google confirma sua identidade. O piloto usa seu nome e e-mail e não solicita acesso ao Gmail ou ao Drive.</p><p id="login-status" class="notice" role="status"></p></section></main>');
