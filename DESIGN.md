@@ -93,15 +93,37 @@ existe no código (seção abaixo), mas nasce desligada e não foi ativada no pi
 - Verificados em 1440 e 390 px, claro e escuro. Mais destinos (celular) e Atualizar progresso já seguiam a direção e não mudaram.
 
 ### Pinturas por IA (feat/pinturas-ia) — aguardando aprovação; desligada por padrão
-- **Onde:** botão-pílula discreto "Personalizar" logo abaixo do selo da capa do quadro e sob a barra de pinceladas do
-  Meu Quadrinho. Com uma prévia pronta, ganha um ponto `--gold` e o rótulo "Prévia pronta"; nada abre sozinho.
-- **Painel:** mesma moldura dos diálogos (raio 16px, linha 1px, `--card`/`--paper`), título em serifa, "Pintura atual"
-  e "Prévia" lado a lado (empilhadas abaixo de 560px), três grupos de rádio (Motivo, Paleta com amostras, Intensidade),
-  região `role=status` para estados e erros, ações em pílula ≥ 40px. Só uma ação primária por estado.
-- **Capa aplicada:** imagem com `object-fit: cover` no selo e na placa da Visão geral daquele quadro; os demais quadros
-  mantêm a gravura. A imagem é decorativa (`alt=""`): o nome do quadro continua sendo o texto.
+- **Onde:** no cabeçalho do quadro, "Personalizar" é mais uma pílula de `.heroActions` (40px, 13px, tinta, `--paper`,
+  linha 1px); no Meu Quadrinho fica sob a barra de pinceladas. Com uma prévia pronta, a borda vira musgo (e, no
+  Quadrinho, aparece "Prévia pronta"); nada abre sozinho.
+- **Painel:** placa da Direção B (raio 4px, linha 1px) igual em `quadro.html` e `/quadrinho`, sem herdar
+  `.q7App dialog`/`button`; cada documento mapeia os próprios tokens (`--pd-*`), então o painel claro do Ateliê não
+  herda a tinta do sistema escuro. Título em serifa; "Pintura atual" e "Prévia" lado a lado (empilhadas abaixo de 560px).
+  Depois, o campo "Tema da imagem" e dois grupos de rádio: Paleta (com amostras) e Intensidade. Não há grupo "Motivo":
+  o tema escrito decide o assunto. Região `role=status` para estados e erros. Só uma ação primária por estado.
+- **Tema da imagem:** no Meu Quadrinho é obrigatório ("Tema da imagem", `required`, placeholder "Ex.: árvores, natureza…").
+  Na capa é opcional ("Tema da imagem (opcional)", placeholder "Ex.: luminárias, livros…"): o placeholder é curto para caber
+  em 320px e uma linha de ajuda abaixo do rótulo (`.paintHint`, 12,5px, tinta suave, ligada por `aria-describedby`)
+  diz que, em branco, a capa usa o nome do quadro. Tema inválido (vazio no Quadrinho, mais de 80 caracteres, quebra de linha,
+  controle ou texto que parece comando) mostra `#paintSubjectError` logo abaixo do campo (13px/600, cor de erro de cada tema),
+  `aria-invalid` com borda e filete de 3px na cor de erro, e devolve o foco ao campo; o erro some ao corrigir.
+- **Campos:** rótulo igual à legenda dos grupos (13px/700); caixa ≥ 40px (44px em toque), fundo do papel, raio 6px,
+  borda ≥ 3:1; foco com `--focus`; `readonly` (enquanto gera) em fundo lavado e borda tracejada. "Nome da pintura"
+  aparece no Quadrinho com a prévia pronta.
+- **Rodapé fixo:** primária musgo + secundária com linha à esquerda, "Descartar" como ação de texto à direita, na mesma
+  ordem do Tab. Abaixo de 560px vira grade: duas colunas de 380 a 560px ("Descartar" e ações sozinhas na linha inteira)
+  e uma coluna abaixo de 380px. O painel reserva `scroll-padding-bottom` calculado pela altura do botão (40px; 44px em
+  toque) para o foco nunca ficar sob o rodapé.
+- **Dois estilos, um por destino:** a capa do quadro é gravura editorial monoline, traço vazado sobre fundo pastel
+  chapado, como as gravuras que já ilustram os quadros; a obra do Meu Quadrinho é pintura em guache e nanquim que se
+  revela em cinco fases. Os dois não se misturam: a capa não vira pintura e a obra não vira gravura.
+- **Capa aplicada:** imagem com `object-fit: cover` no selo do cabeçalho e, na Visão geral, com passe-partout de 6px na
+  cor do quadro; os demais quadros mantêm a gravura. A imagem é decorativa (`alt=""`): o nome do quadro continua sendo o
+  texto.
 - **Quadrinho:** a imagem ocupa só a abertura da janela; moldura, peitoril e grão continuam da gravura. Cinco fases da
   mesma imagem: papel com fantasma a 7% → esboço (bordas em duotom tinta/papel) → massas posterizadas em duotom
-  pinho/névoa → cor no centro por máscara radial → imagem inteira. Sem animação; `prefers-reduced-motion` só desliga o
-  indicador giratório de espera.
-- Verificado em 1440 e 390 px, claro e escuro, em Chromium (capturas em `docs/pinturas-ia/capturas`, com fixtures).
+  pinho/névoa → cor no centro por máscara radial → imagem inteira; a prévia mostra a fase atual, nunca a obra completa
+  antes da Fase 5. O título da obra mantém a serifa itálica e "Renomear" (ícone + texto, ≥ 40px) fica na mesma linha;
+  abaixo de 360px desce para a linha seguinte. Sem animação; `prefers-reduced-motion` só desliga o indicador de espera.
+- Verificado em 1440, 1280, 390, 346–350 (toque) e 320px, claro e escuro e sistema escuro × app claro, em Chromium,
+  com imagens procedurais do laboratório (`v7/tests/laboratorio/pinturas/gerar.py`), não do Gemini.

@@ -98,3 +98,15 @@
 .q7App .accountSection h2{font-size:clamp(22px,2vw,26px)}
 .q7App .accountPage>h1+p{margin:8px 0 24px;max-width:64ch;color:var(--muted)}
 .q7App .accountSection>p+table,.q7App .accountSection>table+p{margin-top:14px}
+
+/* ===== Pinturas: título da obra com "Renomear" (cartão do Meu Quadrinho) ===== */
+/* O título continua na voz editorial do cartão (serifa itálica, tamanho de .caption h2); a ação fica na mesma linha,
+   alinhada à primeira linha do título, e a fase vem logo abaixo. */
+.q7App .captionTitle{display:flex;align-items:flex-start;justify-content:space-between;gap:4px 12px;margin:0}
+.q7App .captionTitle h2{min-width:0;flex:1 1 auto}
+.q7App .captionTitle .captionRename{flex:none;min-height:40px;padding:0 10px;margin:0 -10px 0 0;border-radius:999px;gap:6px;font-size:13px;white-space:nowrap}
+.q7App .captionTitle .captionRename svg{width:16px;height:16px}
+.q7App .captionTitle .captionRename:hover{background:var(--wash);filter:none}
+.q7App .painting .paintOpen{min-height:40px;padding:6px 14px;gap:7px;font-size:13px}
+@media (pointer:coarse){.q7App .captionTitle .captionRename,.q7App .painting .paintOpen{min-height:44px}}
+@media (max-width:360px){.q7App .captionTitle{flex-wrap:wrap}.q7App .captionTitle .captionRename{margin-left:-10px}}

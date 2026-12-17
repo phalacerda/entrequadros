@@ -6,6 +6,52 @@ Branch: `feat/pinturas-ia`.
 A candidata da prova anterior (Durable Object/SQLite) **não foi disponibilizada** nesta sessão. Nada dela foi reaproveitado:
 nem testes, nem contratos, nem UI. Tudo abaixo foi escrito a partir do código da main e deste briefing.
 
+## Atualização para `eq-pintura-v2` e migração 006
+
+A documentação abaixo registra a rodada 1. Para a candidata v2, aplicam-se estas mudanças.
+
+### Geração
+
+* A interface envia apenas `palette` (musgo, argila ou ardosia), `intensity` (suave, equilibrada ou marcante)
+  e, conforme o destino, `subject`. Um pedido novo com `motif` é inválido.
+* No Meu Quadrinho, o tema é obrigatório. Na capa, o campo pode ficar vazio. O Worker aceita até
+  80 caracteres em uma linha, sem controles, tabulações ou separadores U+2028 e U+2029.
+  Um tema preenchido precisa conter letra ou número e manter conteúdo visual após a filtragem de comandos.
+  O diálogo valida antes de reler ou descartar a prévia. O Worker recusa entrada inválida com HTTP 400 antes da reserva.
+* A reserva normaliza o tema com `btrim` e verifica o comprimento e a presença de letra ou número.
+  Na capa sem tema, remove a chave antes de calcular o hash e gravar. **Só nesse caso e em reserva nova**
+  retorna ao Worker até 80 caracteres do nome do quadro do titular. Descrição, tarefas, metas, rotinas,
+  notas, Diário e nome da obra ficam fora da geração.
+* `boardCoverPrompt` usa exclusivamente o tema filtrado. Na ausência dele, usa o nome filtrado do quadro
+  ou, se não houver nome aproveitável, “caderno e objetos simples de mesa”. Desenha um ou dois objetos
+  em traço fino de tinta única sobre fundo pastel liso, com margem de 35% em cada borda da capa 16:9.
+* `quadrinhoPrompt` usa o tema como silhueta central em guache e nanquim sobre papel creme.
+  Pede 21:9 e aceita relação largura/altura de 1,70 a 2,50. A prévia acompanha a fase da obra,
+  com esboço em grafite na primeira fase. Renomear após aplicar usa uma chamada separada
+  a `eq_v7_art` com a versão da obra. Em caso de conflito, a pintura aplicada permanece.
+* Gerar outra prévia descarta a anterior antes da nova reserva. Uma recusa por limite ou pelo provedor
+  pode deixar a pessoa sem a prévia anterior. A imagem já aplicada permanece.
+
+### Compatibilidade e reversão
+
+A migração `006_up.sql` substitui a função da 005 e preserva as tabelas e configurações.
+O teste de letra ou dígito usa a colação ICU determinística `und-x-icu`, presente no PostgreSQL 17 do
+Supabase do piloto. A migração verifica a presença dessa colação antes de alterar a função. Suspenda novas gerações durante a troca coordenada de banco,
+Worker e interface. O leitor aceita pedidos v1 com `motif`, inclusive com tema, e pedidos v2 sem esse campo.
+A reserva de um identificador já usado na v1 compara o hash com os dados originais e não consome nova cota.
+A reversão por `006_down.sql` restaura a função da 005 sem apagar pedidos ou imagens.
+Mantenha a leitura compatível com ambos os formatos enquanto houver pedidos v2.
+
+### Laboratório
+
+O servidor local requer Python 3 e Pillow (a partir de 10.2). O provedor sintético desenha na memória
+com `v7/tests/laboratorio/pinturas/gerar.py`. A capa é PNG 1344×768 e a obra é JPEG 1536×672.
+O vocabulário é limitado a exemplos. Temas desconhecidos usam um caderno na capa ou um estudo botânico
+na obra. As capturas demonstram o comportamento da interface. A qualidade do Gemini exige avaliação separada.
+Os exemplos de texto em [prompts-exemplo.md](prompts-exemplo.md) vêm do Worker com rede simulada.
+
+## Histórico da rodada 1
+
 ## 1. O que existe hoje (lido do código)
 
 | Peça | Onde | Fato |

@@ -1,8 +1,10 @@
 // Capturas de evidência das pinturas por IA no laboratório sintético (somente teste).
-// As imagens dentro das capturas são FIXTURES procedurais (v7/tests/laboratorio/pinturas/fixtures), não resultados do Gemini.
+// As imagens dentro das capturas são desenhos procedurais (v7/tests/laboratorio/pinturas/gerar.py), não resultados do Gemini.
 // Uso: servidor do laboratório na porta 8420, depois `node v7/tests/laboratorio/pinturas-capturas.mjs [pasta]`.
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const require=createRequire(import.meta.url);
 let playwright;
@@ -33,12 +35,12 @@ async function until(h,re,timeout=15000){
   while(Date.now()-t<timeout){if(re.test(await h.locator('.paintStatus').innerText().catch(()=>'')))return;await new Promise(r=>setTimeout(r,250));}
   throw new Error('estado não alcançado: '+re);
 }
-async function boardPreview(size,scheme,{palette='argila',motif='paisagem',mode='ok'}={}){
+async function boardPreview(size,scheme,{palette='argila',subject='luminárias',mode='ok'}={}){
   await reset('modo=on&geracao=on&chave=on&provedor='+mode);
   const {ctx,page}=await enter(size,scheme);const f=frame(page);
   await f.locator('[data-paint-open=board]').click();await f.locator('dialog.paintDialog[open]').waitFor();
   await f.locator('input[name=palette][value='+palette+']').check();
-  await f.locator('input[name=motif][value='+motif+']').check();
+  await f.locator('#paintSubject').fill(subject);
   await f.locator('[data-paint=generate]').click();
   return {ctx,page,f};
 }
@@ -62,6 +64,7 @@ for(const size of ['desktop','390'])for(const scheme of ['light','dark']){
   {await reset('modo=on&geracao=on&chave=on&provedor=ok');
    const {ctx,page}=await enter(size,scheme,'/quadrinho');
    await page.locator('[data-paint-open=quadrinho]').click();await page.locator('dialog.paintDialog[open]').waitFor();
+   await page.locator('#paintSubject').fill('árvores');
    await page.locator('input[name=palette][value=musgo]').check();
    await page.locator('[data-paint=generate]').click();await until(page,/prévia está pronta/);
    await page.locator('[data-role=preview] svg[data-custom=true]').waitFor();await wait(page,300);
@@ -82,8 +85,9 @@ for(const size of ['desktop','390'])for(const scheme of ['light','dark']){
 {const ctx=await browser.newContext({viewport:{width:1300,height:760},deviceScaleFactor:2});const page=await ctx.newPage();
  const arte=fs.readFileSync(new URL('../../web/arte.js',import.meta.url),'utf8');
  for(const palette of ['musgo','argila','ardosia']){
-   const motif=palette==='ardosia'?'formas':palette==='argila'?'paisagem':'botanico';
-   const raw=fs.readFileSync(new URL('./pinturas/fixtures/quadrinho-'+palette+'-'+motif+'.jpg',import.meta.url)).toString('base64');
+   const subject={musgo:'árvores',argila:'prédios',ardosia:'sistema solar'}[palette];
+   const generator=fileURLToPath(new URL('./pinturas/gerar.py',import.meta.url));
+   const raw=execFileSync('python3',[generator,palette,subject]).toString('base64');
    await page.setContent('<body style="margin:0;padding:12px;background:#efe9da;font:13px system-ui;color:#24302a"><div id=g style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div></body>');
    await page.addScriptTag({content:arte});
    await page.evaluate(([img,palette])=>{
