@@ -196,7 +196,9 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     store.state?.generation_enabled].join('|');
   const say = text => { message = text; messageKey = stateKey(); };
   const cover = kind === 'board';
-  const placeholder = cover ? 'Ex.: luminárias, livros, plantas… (em branco, usa o nome do quadro)' : 'Ex.: árvores, natureza, prédios…';
+  // Placeholder curto (cabe com folga em 320 px, mesmo com fonte de sistema mais larga); a regra do campo em branco fica numa linha de ajuda que não some ao digitar.
+  const placeholder = cover ? 'Ex.: luminárias, livros…' : 'Ex.: árvores, natureza…';
+  const hint = cover ? 'Se ficar em branco, usamos o nome do quadro.' : '';
   const choices = kind === 'board' ? coverChoices : PAINT_CHOICES;
   const radios = (name, legend) => '<fieldset class="paintChoice" data-name="' + name + '"><legend>' + legend + '</legend><div class="paintOptions">' +
     choices[name].map(([value, label, extra]) => '<label class="paintOption"><input type="radio" name="' + name + '" value="' + value + '"' +
@@ -207,7 +209,9 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     '<div class="paintCompare"><figure><div class="paintFrame" data-role="current"></div><figcaption>Pintura atual</figcaption></figure>' +
     '<figure><div class="paintFrame" data-role="preview"></div><figcaption data-role="previewCaption">Prévia</figcaption></figure></div>' +
     '<div class="paintField"><label for="paintSubject">Tema da imagem' + (cover ? ' (opcional)' : '') + '</label>' +
-    '<input id="paintSubject" type="text" name="subject" maxlength="80" autocomplete="off" placeholder="' + placeholder + '"' + (cover ? '' : ' required') + ' value="' + esc(choice.subject) + '">' +
+    (hint ? '<span class="paintHint" id="paintSubjectHint">' + hint + '</span>' : '') +
+    '<input id="paintSubject" type="text" name="subject" maxlength="80" autocomplete="off" placeholder="' + placeholder + '"' + (cover ? '' : ' required') +
+    (hint ? ' aria-describedby="paintSubjectHint"' : '') + ' value="' + esc(choice.subject) + '">' +
     '<span id="paintSubjectError" hidden></span></div>' +
     radios('palette', 'Paleta') + radios('intensity', 'Intensidade') +
     (titleInput ? '<label class="paintField" data-role="paintName" hidden>Nome da pintura<input type="text" name="title" maxlength="120" autocomplete="off" value="' + esc(titleInput.value) + '"></label>' : '') +
@@ -238,10 +242,10 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     themeError.hidden = !error;
     if (error) {
       subject.setAttribute('aria-invalid','true');
-      subject.setAttribute('aria-describedby',themeError.id);
+      subject.setAttribute('aria-describedby',themeError.id + (hint ? ' paintSubjectHint' : ''));
     } else {
       subject.removeAttribute('aria-invalid');
-      subject.removeAttribute('aria-describedby');
+      if (hint) subject.setAttribute('aria-describedby','paintSubjectHint'); else subject.removeAttribute('aria-describedby');
     }
     return !error;
   }
