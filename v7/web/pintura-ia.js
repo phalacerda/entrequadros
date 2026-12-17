@@ -3,21 +3,44 @@
 // Nada é trocado sozinho: aplicar, descartar e restaurar são sempre ações explícitas.
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PAINT_CHOICES = {
-  motif: [['paisagem','Paisagem atmosférica','Serras e névoa sob um céu amplo'],
-          ['botanico','Estudo botânico','Ramos, folhas e frondes com espaço ao redor'],
-          ['formas','Estudo de formas','Planos orgânicos simplificados, como pedras e folhas']],
   palette: [['musgo','Musgo',['#d8dfcd','#859775','#304e40']],['argila','Argila',['#e5c9b5','#be947f','#643e39']],
             ['ardosia','Ardósia',['#c0d0d4','#879ca5','#334e5a']]],
   intensity: [['suave','Suave','Pouco contraste'],['equilibrada','Equilibrada','Luz, meio-tom e sombra'],['marcante','Marcante','Primeiro plano mais escuro']]
 };
 // A capa mantém os identificadores dos pedidos antigos, mas usa repertório de gravura.
 const coverChoices = {
-  motif: [['paisagem','Cotidiano','Objetos e arquitetura'],['botanico','Botânica','Folhas, flores e ramos'],['formas','Formas','Objetos de mesa e formas simples']],
   palette: [['musgo','Musgo',['#e9eadb','#526345']],['argila','Argila',['#f1e3d6','#79583f']],['ardosia','Ardósia',['#e4e9ec','#50656c']]],
   intensity: [['suave','Suave','Traço quase sem hachuras'],['equilibrada','Equilibrada','Poucas hachuras'],['marcante','Marcante','Hachuras mais próximas']]
 };
+// Mesma filtragem do Worker antes de descartar uma prévia. Paridade coberta em pinturas.test.mjs.
+function visualTheme(value) {
+  // [[:alnum:]] no banco não aceita números isolados como ½ ou ².
+  // Verifique antes do NFKC, que os transformaria em dígitos comuns.
+  if (typeof value !== 'string' || !/[\p{L}\p{Nl}\p{Nd}]/u.test(value)) return '';
+  const words = [...value.normalize('NFKC')].slice(0,80).join('')
+    .replace(/\p{Cf}/gu,'').replace(/[^\p{L}\p{M}\p{N}, :-]/gu,' ').replace(/\s+/g,' ').trim();
+  // "sistema solar" é um tema. "Sistema:" identifica uma instrução.
+  const role = /^(?:system|assistant|assistente|developer|jailbreak|prompt\w*|instruc\w*|diretriz(?:es)?|guidelines?|regra\w*|rules?|previous|anteriores|instead|output)$/;
+  const bypass = /^(?:ignor\w*|desconsider\w*|forget|disregard|override|bypass|esquec\w*|contorne|burle|viole|desobedec\w*|nao|never|dont)$/;
+  const command = /^(?:return|respond\w*|reveal|revele|mostre|escrev\w*|write|print|draw|desenhe|generate|gere|crie|make|create|include|inclua|follow|siga|act|aja|obey|obedeca|substitua|altere|replace|execute)$/;
+  const tokens = words.split(/([ ,:-]+)/);
+  const folded = tokens.map(token => token.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase());
+  const theme = [];
+  for (const [i, token] of folded.entries()) {
+    if (role.test(token) || bypass.test(token) || command.test(token)) break;
+    if (token === 'sistema' && tokens[i+1]?.includes(':')) break;
+    const next = folded[i+2]; // As palavras alternam com os separadores.
+    if (token === 'do' && next === 'not') break;
+    // Preserve o objeto "faca", mas corte "faça" e pedidos comuns sem cedilha.
+    if (token === 'faca' && (/ç/i.test(tokens[i]) || /^(?:um|uma|o|a|foto|imagem|texto)$/.test(next))) break;
+    theme.push(tokens[i].replace(/:/g,' '));
+  }
+  const label = theme.join('').replace(/ +/g,' ').replace(/^[, -]+|[, -]+$/g,'');
+  return /[\p{L}\p{N}]/u.test(label) ? label : '';
+}
+
 const failures = {
-  refused:'O serviço de imagens recusou esta combinação. Tente outro motivo ou outra paleta.',
+  refused:'O serviço de imagens recusou esta combinação. Tente outro tema ou outra paleta.',
   no_image:'O serviço respondeu sem imagem. Nada foi aplicado.',
   invalid_image:'A imagem recebida não passou na verificação e foi descartada.',
   network:'A conexão com o serviço de imagens caiu antes da resposta. Nada foi aplicado.',
@@ -172,6 +195,8 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
   const stateKey = () => [requestId, req()?.status, lost, store.appliedId(kind, id), store.state?.requests?.some(r => r.status === 'generating'),
     store.state?.generation_enabled].join('|');
   const say = text => { message = text; messageKey = stateKey(); };
+  const cover = kind === 'board';
+  const placeholder = cover ? 'Ex.: luminárias, livros, plantas… (em branco, usa o nome do quadro)' : 'Ex.: árvores, natureza, prédios…';
   const choices = kind === 'board' ? coverChoices : PAINT_CHOICES;
   const radios = (name, legend) => '<fieldset class="paintChoice" data-name="' + name + '"><legend>' + legend + '</legend><div class="paintOptions">' +
     choices[name].map(([value, label, extra]) => '<label class="paintOption"><input type="radio" name="' + name + '" value="' + value + '"' +
@@ -181,10 +206,10 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     '<h2 id="paintTitle" tabindex="-1">Personalizar pintura</h2></div><button type="button" class="paintClose" data-paint="close" aria-label="Fechar">×</button></div>' +
     '<div class="paintCompare"><figure><div class="paintFrame" data-role="current"></div><figcaption>Pintura atual</figcaption></figure>' +
     '<figure><div class="paintFrame" data-role="preview"></div><figcaption data-role="previewCaption">Prévia</figcaption></figure></div>' +
-    '<div class="paintField"><label for="paintSubject">Tema da imagem (opcional)</label>' +
-    '<input id="paintSubject" type="text" name="subject" maxlength="80" autocomplete="off" placeholder="Ex.: árvores, natureza, prédios…" value="' + esc(choice.subject) + '">' +
-    '<span id="paintSubjectError" hidden>Use até 80 caracteres no tema, em uma linha, sem tabulações nem caracteres de controle.</span></div>' +
-    radios('motif', 'Motivo') + radios('palette', 'Paleta') + radios('intensity', 'Intensidade') +
+    '<div class="paintField"><label for="paintSubject">Tema da imagem' + (cover ? ' (opcional)' : '') + '</label>' +
+    '<input id="paintSubject" type="text" name="subject" maxlength="80" autocomplete="off" placeholder="' + placeholder + '"' + (cover ? '' : ' required') + ' value="' + esc(choice.subject) + '">' +
+    '<span id="paintSubjectError" hidden></span></div>' +
+    radios('palette', 'Paleta') + radios('intensity', 'Intensidade') +
     (titleInput ? '<label class="paintField" data-role="paintName" hidden>Nome da pintura<input type="text" name="title" maxlength="120" autocomplete="off" value="' + esc(titleInput.value) + '"></label>' : '') +
     '<p class="paintStatus" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p>' +
     '<p class="paintPrivacy" id="paintPrivacy"></p><div class="paintActions"></div></form>';
@@ -200,13 +225,28 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
   };
   dialog.addEventListener('submit', e => e.preventDefault());
   const themeError = $('#paintSubjectError');
-  const validTheme = () => [...subject.value].length <= 80 && !/[\p{Cc}\p{Cs}\u2028\u2029]/u.test(subject.value);
-  dialog.addEventListener('input', e => {
-    if (e.target === subject && !themeError.hidden && validTheme()) {
-      themeError.hidden = true;
+  function subjectError() {
+    const raw = subject.value;
+    if ([...raw].length > 80 || /[\p{Cc}\p{Cs}\u2028\u2029]/u.test(raw))
+      return 'Use até 80 caracteres no tema, em uma linha, sem tabulações nem caracteres de controle.';
+    if ((cover && !raw.trim()) || (/[\p{L}\p{N}]/u.test(raw) && visualTheme(raw.trim()))) return '';
+    return 'Escreva um tema curto para a pintura, como árvores, natureza ou prédios.';
+  }
+  function validateSubject() {
+    const error = subjectError();
+    themeError.textContent = error;
+    themeError.hidden = !error;
+    if (error) {
+      subject.setAttribute('aria-invalid','true');
+      subject.setAttribute('aria-describedby',themeError.id);
+    } else {
       subject.removeAttribute('aria-invalid');
       subject.removeAttribute('aria-describedby');
     }
+    return !error;
+  }
+  dialog.addEventListener('input', e => {
+    if (e.target === subject && !themeError.hidden) validateSubject();
     if (e.target === title || req()?.status !== 'ready' || busy) return;
     $('.paintActions').innerHTML = view().actions;
   });
@@ -265,8 +305,8 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     }
     const limits = store.state?.limits;
     $('.paintPrivacy').textContent = (kind === 'board'
-      ? 'São enviados apenas o nome deste quadro, o tema curto escrito e as três escolhas visuais. Tarefas, metas, rotinas, notas e o Diário não saem do caderno.'
-      : 'São enviados apenas o tema curto escrito e as três escolhas visuais. Tarefas, notas e o Diário não saem do caderno.') +
+      ? 'São enviados apenas o tema escrito (ou o nome deste quadro se o tema ficar em branco) e as duas escolhas visuais. Tarefas, metas, rotinas, notas e o Diário não saem do caderno.'
+      : 'São enviados apenas o tema curto escrito e as duas escolhas visuais. Tarefas, notas e o Diário não saem do caderno.') +
       (limits ? ' Prévias hoje: ' + limits.used_today + ' de ' + limits.account_day + '.' : '');
     const statusEl = $('.paintStatus');
     if (statusEl.textContent !== text) statusEl.textContent = text;
@@ -307,14 +347,7 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     } finally { busy = false; paint(); }
   }
   async function generate() {
-    // Mesmo contrato de paintChoice e da reserva 006, antes de reler ou descartar.
-    if (!validTheme()) {
-      themeError.hidden = false;
-      subject.setAttribute('aria-invalid','true');
-      subject.setAttribute('aria-describedby',themeError.id);
-      subject.focus();
-      return;
-    }
+    if (!validateSubject()) { subject.focus(); return; }
     const c = selected(), prior = req();
     busy = true; message = 'Preparando a prévia…'; paint();
     let text = '', myId;

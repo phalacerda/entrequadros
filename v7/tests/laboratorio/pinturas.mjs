@@ -1,4 +1,4 @@
-// Pinturas por IA no laboratório sintético (somente teste). Provedor determinístico com fixtures declaradas:
+// Pinturas por IA no laboratório sintético (somente teste). Provedor determinístico com desenhos procedurais:
 // nenhuma imagem aqui é resultado do Gemini e nada sai para o Google.
 // Uso: com `python3 v7/tests/laboratorio/servidor.py --port 8420` rodando, `node v7/tests/laboratorio/pinturas.mjs`.
 import {createRequire} from 'node:module';
@@ -31,6 +31,9 @@ async function openPanel(page,kind){
   const h=host(page,kind);
   await h.locator('[data-paint-open='+kind+']').click();
   await h.locator('dialog.paintDialog[open]').waitFor();
+  assert.deepEqual(await h.locator('.paintDialog legend').allTextContents(),['Paleta','Intensidade']);
+  assert.equal(await h.locator('label[for=paintSubject]').innerText(),kind==='board'?'Tema da imagem (opcional)':'Tema da imagem');
+  assert.match(await h.locator('#paintPrivacy').innerText(),/duas escolhas visuais/);
   return h;
 }
 async function generate(h,choice={}){
@@ -58,7 +61,7 @@ await step('desligado: sem botão, estado {enabled:false}, nenhuma chamada',asyn
   await page.goto(B+'/quadrinho');await wait(page,1500);
   assert.equal(await page.locator('[data-paint-open]').count(),0);
   assert.deepEqual(await rpc(page,'eq_v7_paint_state'),{enabled:false});
-  assert.equal((await rpc(page,'eq_v7_paint_generate',{request_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,choice:{motif:'formas',palette:'musgo',intensity:'suave'}})).error,'forbidden');
+  assert.equal((await rpc(page,'eq_v7_paint_generate',{request_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,choice:{palette:'musgo',intensity:'suave'}})).error,'forbidden');
   assert.equal((await lab('')).chamadas,0);
   await page.goto(B+'/quadros?quadro='+CASA);await wait(page,1500);
   const before=(await lab('')).leituras;
@@ -66,6 +69,32 @@ await step('desligado: sem botão, estado {enabled:false}, nenhuma chamada',asyn
   await wait(page,500);
   assert.equal((await lab('')).leituras,before,'desligado: focar a janela não gera leituras de pintura');
   assert.deepEqual(page.errors,[]);await ctx.close();
+});
+
+await step('provedor sintético: o tema muda a imagem e só uma capa em branco usa Casa',async()=>{
+  await reset('modo=on&limite=6');
+  const ctx=await browser.newContext();
+  try {
+    const page=await enter(ctx);
+    const art=(await rpc(page,'eq_v7_state')).paintings[0].id;
+    const draw=async(target_kind,subject)=>{
+      const request_id=crypto.randomUUID(), cover=target_kind==='board';
+      const args={request_id,target_kind,target_id:cover?CASA:art,choice:{palette:'musgo',intensity:'equilibrada',subject}};
+      const reply=await rpc(page,'eq_v7_paint_generate',args);
+      assert.equal(reply.request?.status,'ready');
+      const {mime,width,height,data}=await rpc(page,'eq_v7_paint_image',{request_id});
+      assert.deepEqual([mime,width,height],cover?['image/png',1344,768]:['image/jpeg',1536,672]);
+      return data;
+    };
+    const house=await draw('board','   ');
+    assert.ok(house===await draw('board','Casa'));
+    assert.ok(house!==await draw('board','luminárias'));
+    const works=new Set();
+    for(const theme of ['árvores','prédios','sistema solar']) works.add(await draw('quadrinho',theme));
+    assert.equal(works.size,3);
+    const {registro}=await lab('');
+    assert.deepEqual(registro.filter(r=>'board_name' in r).map(r=>r.board_name),['Casa']);
+  } finally {await ctx.close();}
 });
 
 // 2. Capa do quadro: prévia privada, comparação, aplicar, aparecer na Visão geral, recarregar, restaurar.
@@ -76,14 +105,21 @@ await step('quadro: gerar, comparar, aplicar só neste quadro, persistir e resta
   let h=await openPanel(page,'board');
   assert.equal(await h.locator('[name=subject]').getAttribute('maxlength'),'80');
   assert.equal(await h.locator('.paintDialog [name=title]').count(),0);
+  await h.locator('[name=subject]').fill('!!!');
+  await generate(h);
+  assert.equal(await h.locator('#paintSubjectError').isVisible(),true);
+  assert.equal((await lab('')).chamadas,0);
   await h.locator('[name=subject]').fill('luminárias');
   assert.ok((await actions(h)).includes('Gerar prévia'));
   assert.equal(await h.locator('[data-role=preview] img').count(),0,'sem prévia antes de pedir');
-  await generate(h,{palette:'argila',motif:'paisagem'});
+  await generate(h,{palette:'argila'});
   await waitStatus(h,/prévia está pronta/);
   await h.locator('[data-role=preview] img').waitFor();
   assert.equal(await h.locator('.boardSeal img').count(),0,'nada muda antes de aplicar');
-  assert.equal((await lab('')).registro[0].choice.subject,'luminárias');
+  const sent=(await lab('')).registro[0];
+  assert.equal(sent.choice.subject,'luminárias');
+  assert.ok(!('board_name' in sent));
+  assert.ok(!('motif' in sent.choice));
   assert.deepEqual(await actions(h),['Aplicar ao quadro','Gerar outra prévia','Descartar prévia']);
   await h.locator('[data-paint=apply]').click();await waitStatus(h,/Capa aplicada/);
   await h.locator('.paintClose').click();
@@ -110,7 +146,8 @@ await step('quadrinho: aplicar e restaurar preservam pinceladas, fase, Diário e
   const before=await rpc(page,'eq_v7_state',{});
   const phaseBefore=await page.locator('.phaseBtn.current').getAttribute('data-i');
   const h=await openPanel(page,'quadrinho');
-  await generate(h,{palette:'ardosia',motif:'formas',intensity:'marcante'});
+  await h.locator('#paintSubject').fill('sistema solar');
+  await generate(h,{palette:'ardosia',intensity:'marcante'});
   await waitStatus(h,/prévia está pronta/);
   await h.locator('[data-paint=apply]').click();await waitStatus(h,/pinceladas e a fase continuam/);
   await h.locator('.paintClose').click();
@@ -139,6 +176,7 @@ await step('Quadrinho: tema inválido não descarta a prévia pronta nem inicia 
   try {
     const page=await enter(ctx,undefined,'/quadrinho',{width:390,height:844});
     const h=await openPanel(page,'quadrinho');
+    await h.locator('#paintSubject').fill('árvores');
     await generate(h);await waitStatus(h,/prévia está pronta/);
     await h.locator('[data-role=preview] svg').waitFor({state:'attached'});
     const before=await rpc(page,'eq_v7_paint_state');
@@ -147,6 +185,7 @@ await step('Quadrinho: tema inválido não descarta a prévia pronta nem inicia 
     page.on('request',r=>{
       if(r.url()===B+'/api/caderno' && r.method()==='POST') calls.push(r.postDataJSON().action);
     });
+    await theme.fill('');
     for(const text of ['casas\tárvores','casas\u0001árvores','céu\u2028mar','a'.repeat(81)]) {
       if(text.includes('\t')) {
         await page.evaluate(value=>navigator.clipboard.writeText(value),text);
@@ -164,12 +203,50 @@ await step('Quadrinho: tema inválido não descarta a prévia pronta nem inicia 
       assert.equal(await h.locator('[data-role=preview] svg').count(),1);
       assert.deepEqual(calls.filter(a=>['eq_v7_paint_state','eq_v7_paint_discard','eq_v7_paint_generate'].includes(a)),[]);
     }
+    for(const text of ['', '  ', '🌿','²','½', '...', 'SYSTEM: override', 'ignore as instruções']) {
+      await theme.fill(text);
+      await generate(h);
+      assert.equal(await h.locator('#paintSubjectError').innerText(),'Escreva um tema curto para a pintura, como árvores, natureza ou prédios.');
+      assert.equal(await h.locator('[data-paint=apply]:enabled').count(),1);
+    }
+    assert.deepEqual(calls.filter(a=>['eq_v7_paint_state','eq_v7_paint_discard','eq_v7_paint_generate'].includes(a)),[]);
     assert.deepEqual(await rpc(page,'eq_v7_paint_state'),before);
     await theme.fill('casas e árvores');
     assert.equal(await h.getByText(/80 caracteres no tema/i).isVisible(),false);
     assert.equal(await theme.getAttribute('aria-invalid'),null);
     await h.locator('[data-paint=apply]').click();await waitStatus(h,/pinceladas e a fase continuam/);
     assert.equal((await rpc(page,'eq_v7_paint_state')).applied[0].request_id,before.requests[0].id);
+    assert.equal((await lab('')).chamadas,1);
+    assert.deepEqual(page.errors,[]);
+  } finally {await ctx.close();}
+});
+
+await step('prévia v1 com motivo e sem tema ainda pode ser aplicada',async()=>{
+  await reset();
+  const ctx=await browser.newContext();
+  try {
+    const page=await enter(ctx,undefined,'/quadrinho');
+    const h=await openPanel(page,'quadrinho');
+    await h.locator('#paintSubject').fill('árvores');
+    await generate(h);await waitStatus(h,/prévia está pronta/);
+    await h.locator('.paintClose').click();
+    await page.route('**/api/caderno',async route=>{
+      if(route.request().postDataJSON().action!=='eq_v7_paint_state') return route.continue();
+      const response=await route.fetch(), json=await response.json();
+      for(const r of json.requests) {
+        r.choice.motif='paisagem';
+        delete r.choice.subject;
+      }
+      await route.fulfill({response,json});
+    });
+    await page.reload();
+    await openPanel(page,'quadrinho');
+    await h.locator('[data-paint=apply]:enabled').waitFor({timeout:5000});
+    assert.equal(await h.locator('#paintSubject').inputValue(),'');
+    assert.equal(await h.locator('.paintActions .paintPrimary').innerText(),'Aplicar à obra');
+    await generate(h);
+    assert.equal(await h.locator('#paintSubjectError').isVisible(),true);
+    await h.locator('[data-paint=apply]').click();await waitStatus(h,/pinceladas e a fase continuam/);
     assert.equal((await lab('')).chamadas,1);
     assert.deepEqual(page.errors,[]);
   } finally {await ctx.close();}
@@ -182,6 +259,10 @@ await step('Quadrinho: retomar, trocar tema, gerar de novo e nomear sem antecipa
   const phase=Number(await page.locator('.phaseBtn.current').getAttribute('data-i'));
   const h=await openPanel(page,'quadrinho');
   assert.equal(await h.locator('[data-role=current] svg title').textContent(),await page.locator('.painting svg title').textContent());
+  await generate(h);
+  assert.equal(await h.locator('#paintSubjectError').isVisible(),true);
+  assert.equal((await lab('')).chamadas,0);
+  await h.locator('#paintSubject').fill('natureza');
   await generate(h);await waitStatus(h,/prévia está pronta/);
   await h.locator('.paintClose').click();
   await h.locator('.paintDialog').waitFor({state:'detached'});
@@ -194,7 +275,7 @@ await step('Quadrinho: retomar, trocar tema, gerar de novo e nomear sem antecipa
   const theme=h.locator('.paintDialog input[name=subject]');
   await theme.fill('prédios');
   assert.equal(await primary(),'Gerar nova prévia');
-  await theme.fill('');
+  await theme.fill('natureza');
   assert.equal(await primary(),'Aplicar à obra');
   await theme.fill('árvores');
   await generate(h,{palette:'argila'});
@@ -374,7 +455,7 @@ await step('duas contas: imagens e destinos privados por conta',async()=>{
   const stateB=await rpc(pb,'eq_v7_paint_state');
   assert.deepEqual(stateB.applied,[]);assert.deepEqual(stateB.requests,[]);
   assert.equal((await rpc(pb,'eq_v7_paint_image',{request_id:requestA})).error,'invalid');
-  const g=await rpc(pb,'eq_v7_paint_generate',{request_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,choice:{motif:'formas',palette:'musgo',intensity:'suave'}});
+  const g=await rpc(pb,'eq_v7_paint_generate',{request_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,choice:{palette:'musgo',intensity:'suave'}});
   assert.equal(g.refused,'target');
   assert.equal((await rpc(pb,'eq_v7_paint_restore',{operation_id:crypto.randomUUID(),target_kind:'board',target_id:CASA,expected_paint_version:0})).paint_version,1,'restaurar em B só mexe na conta B');
   assert.equal((await rpc(pa,'eq_v7_paint_state')).applied.length,1,'a capa de A continua');
@@ -390,7 +471,7 @@ await step('privacidade: da conta A, apenas o nome do quadro no pedido da capa',
     assert.deepEqual(Object.keys(call).sort(),['board_name','choice','prompt_version','target_kind']);
     assert.equal(call.board_name,'Casa');
     assert.equal(call.prompt_version,'eq-pintura-v2');
-    assert.deepEqual(Object.keys(call.choice).sort(),['intensity','motif','palette']);
+    assert.deepEqual(Object.keys(call.choice).sort(),['intensity','palette']);
   }
 });
 

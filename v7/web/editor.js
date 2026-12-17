@@ -748,7 +748,7 @@ document.addEventListener('click',event=>{
   openPaintDialog({store:paintStore,host:document.body,kind:'board',id:b.id,place:'Capa do quadro',applyLabel:'Aplicar ao quadro',
     current:url=>'<span class="pic '+k+'" style="width:100%;height:100%">'+(url?'<img class="paintCover" alt="Capa personalizada atual" src="'+url+'">':art(k))+'</span>',
     preview:url=>'<img alt="Prévia da nova capa" src="'+url+'">',
-    defaults:{motif:'botanico',palette:'musgo',intensity:'equilibrada'},opener});
+    defaults:{palette:'musgo',intensity:'equilibrada'},opener});
 });
 function homeArtwork(){
   const p=homeArt.painting, phase=p?[0,1,4,9,16].filter(n=>p.points>=n).length-1:0;

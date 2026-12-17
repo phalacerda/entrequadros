@@ -1,27 +1,37 @@
 """Pinturas por IA no laboratório — SOMENTE TESTE.
 
 Reproduz o contrato do Worker + migração 006 em memória, com um provedor determinístico que devolve
-FIXTURES sintéticas (fixtures/*.jpg, geradas por gerar.py). Nada aqui chama o Google.
+desenhos sintéticos de gerar.py. Nada aqui chama o Google.
 As regras de verdade estão em v7/db/006_up.sql e v7/worker.mjs, testadas em banco descartável e em Node.
 """
 import base64
 import hashlib
 import json
+import re
 import threading
 import time
 import unicodedata
 from datetime import datetime, timezone
-from pathlib import Path
+from .gerar import SIZES, render
 
-FIXTURES = Path(__file__).resolve().parent / 'fixtures'
-CHOICES = {'motif': ('botanico', 'paisagem', 'formas'), 'palette': ('musgo', 'argila', 'ardosia'),
+CHOICES = {'palette': ('musgo', 'argila', 'ardosia'),
            'intensity': ('suave', 'equilibrada', 'marcante')}
-SIZES = {'board': (1344, 768), 'quadrinho': (1536, 672)}
 PROVIDER = {  # modo → (resultado, código, atraso em segundos)
     'ok': ('ready', None, 1.2), 'lento': ('ready', None, 9), 'recusa': ('refused', 'refused', .8),
     'sem_imagem': ('failed', 'no_image', .8), 'limite': ('failed', 'limit', .5), 'indisponivel': ('failed', 'unavailable', .5),
     'rede': ('failed', 'network', .5), 'tempo': ('failed', 'timeout', 3), 'travar': (None, None, 0),
 }
+
+
+def visual_theme(value):
+    # Aproxima o corte de instruções nos exemplos do laboratório. O filtro
+    # usado na geração real é testado diretamente no Worker.
+    if not any(ch.isalpha() or unicodedata.category(ch) in ('Nl', 'Nd') for ch in value):
+        return ''
+    words = unicodedata.normalize('NFKC', value.strip())[:80]
+    words = re.split(r'\b(?:system|sistema(?=\s*:)|prompt|ignore|override|não|nao|faça|desenhe|gere|crie|escreva|do not|draw|make|write|generate)\b',
+                     words, maxsplit=1, flags=re.I)[0].strip(' ,:-')
+    return words if any(ch.isalnum() for ch in words) else ''
 
 
 def now():
@@ -90,12 +100,15 @@ class PaintLab:
             subject = c.get('subject', '')
             return (isinstance(subject, str) and len(subject) <= 80
                     and all(unicodedata.category(ch) not in ('Cc', 'Cs', 'Zl', 'Zp') for ch in subject)
+                    and (bool(visual_theme(subject))
+                         or (a['target_kind'] == 'board' and not subject.strip()))
                     and all(c[k] in CHOICES[k] for k in CHOICES))
         shape = lambda *k: isinstance(a, dict) and set(a) == set(k)
         if action == 'eq_v7_paint_state': return shape()
         if action == 'eq_v7_paint_generate':
             return shape('request_id', 'target_kind', 'target_id', 'choice') and is_uuid(a['request_id']) and \
-                a['target_kind'] in SIZES and isinstance(a['target_id'], str) and choice(a['choice'])
+                isinstance(a['target_kind'], str) and a['target_kind'] in SIZES and \
+                isinstance(a['target_id'], str) and choice(a['choice'])
         if action in ('eq_v7_paint_image', 'eq_v7_paint_discard'): return shape('request_id') and is_uuid(a['request_id'])
         if action == 'eq_v7_paint_apply':
             return shape('operation_id', 'request_id', 'expected_paint_version') and is_uuid(a['operation_id'])
@@ -199,7 +212,7 @@ class PaintLab:
              'mime': None, 'width': None, 'height': None, 'image': None}
         acc['requests'][r['id']] = r
         reserved = {'fresh': True, 'request': r}
-        if r['target_kind'] == 'board':
+        if r['target_kind'] == 'board' and 'subject' not in choice:
             board = next(b for b in data['snapshot']['boards'] if b['id'] == r['target_id'])
             reserved['board_name'] = board['name'].strip()[:80]
         return reserved
@@ -214,21 +227,30 @@ class PaintLab:
         outcome, code, delay = PROVIDER[self.provider]
         call = {'prompt_version': self.prompt_version, 'target_kind': r['target_kind'], 'choice': dict(r['choice'])}
         if 'board_name' in reserved:
-            call['board_name'] = reserved['board_name']
+            call['board_name'] = visual_theme(reserved['board_name'])
+        elif 'subject' in call['choice']:
+            call['choice']['subject'] = visual_theme(call['choice']['subject'])
         self.provider_calls.append(call)
         done = threading.Event()
         if outcome is not None:
             def finish():
-                with self.lock:
-                    if r['status'] == 'generating':
-                        if outcome == 'ready':
-                            c = r['choice']
-                            raw = (FIXTURES / f"{r['target_kind']}-{c['palette']}-{c['motif']}.jpg").read_bytes()
-                            w, h = SIZES[r['target_kind']]
-                            r.update(status='ready', mime='image/jpeg', width=w, height=h, image=raw, finished=now())
-                        else:
-                            r.update(status=outcome, error_code=code, finished=now())
-                done.set()
+                status, error = outcome, code
+                try:
+                    if status == 'ready':
+                        c = call['choice']
+                        subject = c.get('subject') or call.get('board_name') or 'caderno e objetos simples de mesa'
+                        mime, raw = render(r['target_kind'], c['palette'], c['intensity'], subject)
+                except Exception:
+                    status, error = 'failed', 'invalid_image'
+                    raise
+                finally:
+                    with self.lock:
+                        if r['status'] == 'generating':
+                            if status == 'ready':
+                                w, h = SIZES[r['target_kind']]
+                                r.update(mime=mime, width=w, height=h, image=raw)
+                            r.update(status=status, error_code=error, finished=now())
+                    done.set()
             threading.Timer(delay, finish).start()
         self.lock.release()
         try:

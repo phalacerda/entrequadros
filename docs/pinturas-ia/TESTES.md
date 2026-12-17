@@ -1,10 +1,26 @@
 # Pinturas por IA · matriz de testes e evidência
 
+## Como testar a v2
+
+Consulte o [contrato de geração](CONTRATO.md) e os [pedidos simulados](prompts-exemplo.md).
+O laboratório exige Python 3 com Pillow 10.2 ou posterior, Playwright e Chromium.
+Na raiz do projeto, execute `python3 -B v7/tests/laboratorio/servidor.py --port 8420`.
+Em outro terminal, rode `node v7/tests/laboratorio/fluxo.mjs` e depois
+`node v7/tests/laboratorio/pinturas.mjs`. Encerre o servidor ao terminar.
+
+Para gerar capturas em uma pasta separada, use `node v7/tests/laboratorio/pinturas-capturas.mjs PASTA`
+com o servidor ativo. A nova simulação desenha luminárias na capa de Casa e árvores no Quadrinho.
+Confira também o campo vazio em ambos os destinos. Na capa ele deve usar Casa. Na obra ele deve
+preservar a prévia e pedir um tema antes de gerar. A suíte do banco `node v7/tests/review/banco.cjs --pinturas`
+inclui a migração 006, a repetição de pedidos legados e a reversão com dados das duas versões.
+
+## Evidências históricas da primeira rodada
+
 Todas as imagens dentro das capturas são **fixtures procedurais** (`v7/tests/laboratorio/pinturas/fixtures`), não
 resultados do Gemini. Nenhuma chamada real ao Google foi feita. Só Chromium (Playwright); WebKit/Safari não estava
 disponível e **não foi verificado**, nem iPhone de verdade.
 
-## Matriz
+### Matriz
 
 | Suíte | Comando | Resultado |
 |---|---|---|

@@ -239,7 +239,7 @@ export async function mountQuadrinho(context) {
       preview:(url,r)=>artwork(phase===0?1:phase,r?.choice?.palette||o.palette,url),
       previewPhase:'Fase '+(phase+1)+' de 5',titleInput:{get value(){return state.paintings[0]?.title||o.title;}},
       onApply:title=>renameApplied(o,title),onDone:()=>{if(needsRefresh)void refresh();},
-      defaults:{motif:'paisagem',palette:o.palette,intensity:'equilibrada'},opener:el});
+      defaults:{palette:o.palette,intensity:'equilibrada'},opener:el});
   }
   // A imagem já está aplicada. A escrita do nome tem versão própria e nunca desfaz a imagem.
   async function renameApplied(o,title){

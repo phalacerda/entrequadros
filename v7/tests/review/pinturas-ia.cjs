@@ -1,5 +1,5 @@
 'use strict';
-// Suíte da migração 005 (pinturas por IA) em cluster PostgreSQL descartável.
+// Suíte das migrações 005 e 006 (pinturas por IA) em cluster PostgreSQL descartável.
 // Rode: node v7/tests/review/banco.cjs --pinturas  (como usuário sem privilégios; veja docs/pinturas-ia/TESTES.md)
 const assert=require('node:assert/strict'),crypto=require('node:crypto');
 module.exports=async function cases({admin,gateway,uidA,uidB,files,version,step,signed,migrate,catalog,connect}){
@@ -127,21 +127,29 @@ module.exports=async function cases({admin,gateway,uidA,uidB,files,version,step,
   const updated=await dispatch();
   assert.deepEqual(updated.proacl,original.proacl);
   assert.equal(updated.proowner,original.proowner);
-  const v2=(request_id,subject,target_kind='board',target_id=boardA)=>A('eq_v7_paint_reserve',
-    {request_id,target_kind,target_id,choice:{...choice,subject},prompt_version:'eq-pintura-v2'});
+  const options={palette:choice.palette,intensity:choice.intensity};
+  const v2=(request_id,subject,target_kind='board',target_id=boardA,who=A,opts=options)=>who('eq_v7_paint_reserve',
+    {request_id,target_kind,target_id,choice:{...opts,subject},prompt_version:'eq-pintura-v2'});
   assert.deepEqual(await v2(id(),'folhas'),{fresh:false,refused:'disabled'});
   await settings('generation_enabled=true');
   assert.equal((await v2(r1,undefined)).fresh,false,'pedido v1 repetido pelo Worker v2');
+  assert.equal((await reserve(A,r1,'board',boardA)).fresh,false);
+  assert.deepEqual((await v2(r1,undefined,'board',boardA,A,choice)).request.choice,choice);
+  await assert.rejects(v2(id(),undefined,'board',boardA,A,choice),code('22023'));
+  await assert.rejects(v2(id(),'folhas','quadrinho',art0.painting_id,A,choice),code('22023'));
   await assert.rejects(v2(r1,'folhas'),code('40001'));
-  for(const bad of [null,4,{},'a'.repeat(81),'a\nb','a\u0085b','a\u2028b'])
+  for(const bad of [null,4,{},'...','🌿','²','½','a'.repeat(81),'a\tb','a\nb','a\u0085b','a\u2028b','a\u2029b']) {
     await assert.rejects(v2(id(),bad),code('22023'));
+    await assert.rejects(v2(id(),bad,'quadrinho',art0.painting_id),code('22023'));
+  }
+  for(const bad of [undefined,'','   '])
+    await assert.rejects(v2(id(),bad,'quadrinho',art0.painting_id),code('22023'));
   const cover=id(),subject='á'.repeat(80);
-  const reserved=await v2(cover,subject);
-  assert.deepEqual(Object.keys(reserved).sort(),['board_name','fresh','request']);
-  assert.equal(reserved.board_name,files[1].boards[0].name);
-  assert.deepEqual(reserved.request.choice,{...choice,subject});
+  const reserved=await v2(cover," "+subject+" ");
+  assert.deepEqual(Object.keys(reserved).sort(),['fresh','request']);
+  assert.deepEqual(reserved.request.choice,{...options,subject});
   assert.deepEqual(await v2(cover,subject),{fresh:false,request:reserved.request});
-  assert.deepEqual(await reserve(B,id(),'board',boardA),{fresh:false,refused:'target'});
+  assert.deepEqual(await v2(id(),undefined,'board',boardA,B),{fresh:false,refused:'target'});
   await finish(A,cover);
   await A('eq_v7_paint_apply',{operation_id:id(),request_id:cover,expected_paint_version:v+1});
   const qid=id(),q=await v2(qid,'  árvores  ','quadrinho',art0.painting_id);
@@ -149,11 +157,16 @@ module.exports=async function cases({admin,gateway,uidA,uidB,files,version,step,
   assert.equal(q.request.choice.subject,'árvores');
   await finish(A,qid,'refused','refused');
   const empty=id();
-  assert.deepEqual((await v2(empty,'  ')).request.choice,choice);
+  const fallback=await v2(empty,'  ');
+  assert.equal(fallback.board_name,files[1].boards[0].name);
+  assert.deepEqual(fallback.request.choice,options);
+  assert.ok(!('board_name' in await v2(empty,undefined)));
   assert.equal((await v2(empty,undefined)).fresh,false);
   await finish(A,empty,'refused','refused');
-  step('006 reaplicável: ACL, isolamento, tema de 0 a 80, repetição v1/v2 e nome só na nova reserva de capa.');
+  step('006 reaplicável: ACL, isolamento, tema obrigatório na obra, repetição v1/v2 e nome só na capa sem tema.');
   const beforeDown=await A('eq_v7_paint_state');
+  assert.ok(beforeDown.requests.some(r=>'motif' in r.choice));
+  assert.ok(beforeDown.requests.some(r=>!('motif' in r.choice)));
   await migrate(admin,'db/006_down.sql');
   assert.deepEqual(await dispatch(),original);
   assert.deepEqual(await A('eq_v7_paint_state'),beforeDown);

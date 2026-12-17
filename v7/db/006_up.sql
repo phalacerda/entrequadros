@@ -1,4 +1,4 @@
--- Após 005. Tema opcional e nome do quadro na reserva interna de uma capa.
+-- Após 005. Tema obrigatório na obra, opcional na capa. Motivo só no histórico.
 begin;
 set local search_path = pg_catalog;
 select pg_advisory_xact_lock(174349,2);
@@ -21,7 +21,7 @@ language plpgsql volatile security definer set search_path='' set timezone='UTC'
 declare
  u uuid:=eq_private.request_uid(); s eq_private.v7_paint_settings; instant timestamptz; local_day date;
  r eq_private.v7_paint_requests; rid uuid; h text; op uuid; prior eq_private.v7_paint_receipts; v bigint;
- result jsonb; img bytea; n_used integer; choice jsonb; kind text; target text; was_applied boolean;
+ result jsonb; img bytea; n_used integer; subject text; kind text; target text; was_applied boolean;
 begin
  if u is null or not exists(select from eq_private.allowlist where user_id=u) then raise insufficient_privilege using message='Access not granted.';end if;
  if not exists(select from eq_private.v7_settings where singleton and enabled) then raise insufficient_privilege using message='Access not granted.';end if;
@@ -39,27 +39,35 @@ begin
   perform eq_private.require(eq_private.v7_paint_exact(args,array['request_id','target_kind','target_id','choice','prompt_version'])
    and pg_input_is_valid(args->>'request_id','uuid') and args->>'target_kind' in ('board','quadrinho')
    and jsonb_typeof(args->'target_id')='string' and args->>'target_id' ~ '^[A-Za-z0-9_-]{1,128}$'
-   and jsonb_typeof(args->'prompt_version')='string' and args->>'prompt_version' ~ '^eq-pintura-v[0-9]{1,4}$'
-   and (eq_private.v7_paint_exact(args->'choice',array['motif','palette','intensity'])
-     or (eq_private.v7_paint_exact(args->'choice',array['motif','palette','intensity','subject'])
-       and jsonb_typeof(args#>'{choice,subject}')='string'
-       and char_length(args#>>'{choice,subject}')<=80
-       and args#>>'{choice,subject}' !~ U&'[[:cntrl:]\007F-\009F\2028\2029]'))
-   and args->'choice'->>'motif' in ('botanico','paisagem','formas')
-   and args->'choice'->>'palette' in ('musgo','argila','ardosia')
-   and args->'choice'->>'intensity' in ('suave','equilibrada','marcante'),'Invalid paint request.');
-  -- Tema vazio equivale ao pedido legado, inclusive para a chave de idempotência.
-  if args->'choice' ? 'subject' then
-   args:=case when btrim(args#>>'{choice,subject}')='' then args #- '{choice,subject}'
-     else jsonb_set(args,'{choice,subject}',to_jsonb(btrim(args#>>'{choice,subject}'))) end;
-  end if;
-  rid:=(args->>'request_id')::uuid;h:=encode(sha256(convert_to(args::text,'UTF8')),'hex');
+   and args->>'prompt_version' in ('eq-pintura-v1','eq-pintura-v2')
+   and jsonb_typeof(args->'choice')='object','Invalid paint request.');
+  rid:=(args->>'request_id')::uuid;
   select * into r from eq_private.v7_paint_requests where owner=u and id=rid;
-  if found then
-   -- Repetição após a troca do Worker: compare com a versão reservada, sem gerar de novo.
-   if r.prompt_version='eq-pintura-v1' and args->>'prompt_version'='eq-pintura-v2' then
-    h:=encode(sha256(convert_to(jsonb_set(args,'{prompt_version}',to_jsonb(r.prompt_version))::text,'UTF8')),'hex');
+  -- Só uma repetição idêntica pode usar a escolha antiga. Reconstitua o motivo
+  -- salvo quando um cliente v2 consultar o mesmo pedido sem esse campo.
+  if r.prompt_version='eq-pintura-v1' and args->>'prompt_version'='eq-pintura-v2' then
+   args:=jsonb_set(args,'{prompt_version}',to_jsonb(r.prompt_version));
+   if not (args->'choice' ? 'motif') then
+    args:=jsonb_set(args,'{choice,motif}',r.choice->'motif');
    end if;
+  end if;
+  if r.id is null or r.prompt_version<>'eq-pintura-v1' then
+   perform eq_private.require(args->>'prompt_version'='eq-pintura-v2'
+    and (eq_private.v7_paint_exact(args->'choice',array['palette','intensity'])
+      or (eq_private.v7_paint_exact(args->'choice',array['palette','intensity','subject'])
+        and jsonb_typeof(args#>'{choice,subject}')='string'))
+    and args#>>'{choice,palette}' in ('musgo','argila','ardosia')
+    and args#>>'{choice,intensity}' in ('suave','equilibrada','marcante'),'Invalid paint request.');
+   subject:=btrim(coalesce(args#>>'{choice,subject}',''));
+   perform eq_private.require(subject !~ U&'[[:cntrl:]\007F-\009F\2028\2029]'
+    and ((subject='' and args->>'target_kind'='board')
+      or (char_length(subject) between 1 and 80 and subject collate pg_catalog."pg_unicode_fast" ~ '[[:alnum:]]')),
+    'Invalid paint subject.');
+   args:=case when subject='' then args #- '{choice,subject}'
+     else jsonb_set(args,'{choice,subject}',to_jsonb(subject)) end;
+  end if;
+  h:=encode(sha256(convert_to(args::text,'UTF8')),'hex');
+  if r.id is not null then
    if r.args_hash<>h then raise serialization_failure using message='Operation changed.';end if;
    return jsonb_build_object('fresh',false,'request',eq_private.v7_paint_public(r,s.stale_seconds,instant,
      exists(select from eq_private.v7_paint_applied a where a.owner=u and a.request_id=r.id)));
@@ -82,7 +90,7 @@ begin
    returning * into r;
   result:=jsonb_build_object('fresh',true,'request',eq_private.v7_paint_public(r,s.stale_seconds,instant,false));
   -- Somente a reserva nova da capa recebe o nome. Não o gravamos no pedido.
-  if r.target_kind='board' then
+  if r.target_kind='board' and not (r.choice ? 'subject') then
    result:=result || jsonb_build_object('board_name',(
     select left(btrim(b->>'name'),80)
     from eq_private.snapshots snap,
