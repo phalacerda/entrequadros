@@ -35,8 +35,8 @@ A documentação abaixo registra a rodada 1. Para a candidata v2, aplicam-se est
 ### Compatibilidade e reversão
 
 A migração `006_up.sql` substitui a função da 005 e preserva as tabelas e configurações.
-O teste de letra ou dígito usa a colação `pg_unicode_fast` do PostgreSQL 17 ou superior para reconhecer
-acentos mesmo em bancos com locale C. Suspenda novas gerações durante a troca coordenada de banco,
+O teste de letra ou dígito usa a colação ICU determinística `und-x-icu`, presente no PostgreSQL 17 do
+Supabase do piloto. A migração verifica a presença dessa colação antes de alterar a função. Suspenda novas gerações durante a troca coordenada de banco,
 Worker e interface. O leitor aceita pedidos v1 com `motif`, inclusive com tema, e pedidos v2 sem esse campo.
 A reserva de um identificador já usado na v1 compara o hash com os dados originais e não consome nova cota.
 A reversão por `006_down.sql` restaura a função da 005 sem apagar pedidos ou imagens.

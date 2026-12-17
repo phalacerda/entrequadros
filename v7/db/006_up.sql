@@ -14,6 +14,7 @@ do $$declare r name;begin
 end $$;
 do $$begin
  if to_regprocedure('eq_private.v7_paint_dispatch(text,jsonb)') is null then raise exception 'Expected migration 005.'; end if;
+ if to_regcollation('pg_catalog."und-x-icu"') is null then raise exception 'Expected ICU root collation (und-x-icu).'; end if;
 end $$;
 
 create or replace function eq_private.v7_paint_dispatch(action text,args jsonb) returns jsonb
@@ -61,7 +62,7 @@ begin
    subject:=btrim(coalesce(args#>>'{choice,subject}',''));
    perform eq_private.require(subject !~ U&'[[:cntrl:]\007F-\009F\2028\2029]'
     and ((subject='' and args->>'target_kind'='board')
-      or (char_length(subject) between 1 and 80 and subject collate pg_catalog."pg_unicode_fast" ~ '[[:alnum:]]')),
+      or (char_length(subject) between 1 and 80 and subject collate pg_catalog."und-x-icu" ~ '[[:alnum:]]')),
     'Invalid paint subject.');
    args:=case when subject='' then args #- '{choice,subject}'
      else jsonb_set(args,'{choice,subject}',to_jsonb(subject)) end;
