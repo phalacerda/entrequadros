@@ -2,6 +2,7 @@
 // Uso: com `python3 v7/tests/laboratorio/servidor.py --port 8420` rodando, `node v7/tests/laboratorio/fluxo.mjs`.
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
+import {testHome} from './pagina-inicial.mjs';
 const require=createRequire(import.meta.url);
 let playwright;
 try{playwright=require('playwright');}catch{playwright=require(require('node:child_process').execSync('npm root -g').toString().trim()+'/playwright');}
@@ -67,6 +68,7 @@ for(const [label,viewport] of [['1440',{width:1440,height:900}],['390',{width:39
   await step(label+' sem erros de página',async()=>assert.deepEqual(errors,[]));
   await page.close();
 }
-await browser.close();
+try { await testHome(browser,B); }
+finally { await browser.close(); }
 for(const [s,n] of results)console.log(s.padEnd(7),n);
 process.exitCode=results.some(([s])=>s!=='ok')?1:0;
