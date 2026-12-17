@@ -133,6 +133,48 @@ await step('quadrinho: aplicar e restaurar preservam pinceladas, fase, Diário e
   assert.deepEqual(page.errors,[]);await ctx.close();
 });
 
+await step('Quadrinho: tema inválido não descarta a prévia pronta nem inicia outro pedido',async()=>{
+  await reset();
+  const ctx=await browser.newContext({permissions:['clipboard-write']});
+  try {
+    const page=await enter(ctx,undefined,'/quadrinho',{width:390,height:844});
+    const h=await openPanel(page,'quadrinho');
+    await generate(h);await waitStatus(h,/prévia está pronta/);
+    await h.locator('[data-role=preview] svg').waitFor({state:'attached'});
+    const before=await rpc(page,'eq_v7_paint_state');
+    const theme=h.locator('.paintDialog input[name=subject]');
+    const calls=[];
+    page.on('request',r=>{
+      if(r.url()===B+'/api/caderno' && r.method()==='POST') calls.push(r.postDataJSON().action);
+    });
+    for(const text of ['casas\tárvores','casas\u0001árvores','céu\u2028mar','a'.repeat(81)]) {
+      if(text.includes('\t')) {
+        await page.evaluate(value=>navigator.clipboard.writeText(value),text);
+        await theme.press('Control+v');
+      } else {
+        // Inclui excesso inserido por script, apesar do maxlength do campo.
+        await theme.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));},text);
+      }
+      assert.equal(await theme.inputValue(),text);
+      await generate(h);
+      assert.equal(await h.getByText(/80 caracteres no tema/i).isVisible(),true);
+      assert.equal(await theme.getAttribute('aria-invalid'),'true');
+      assert.equal(await theme.evaluate(el=>el===document.activeElement),true);
+      assert.equal(await h.locator('[data-paint=apply]:enabled').count(),1);
+      assert.equal(await h.locator('[data-role=preview] svg').count(),1);
+      assert.deepEqual(calls.filter(a=>['eq_v7_paint_state','eq_v7_paint_discard','eq_v7_paint_generate'].includes(a)),[]);
+    }
+    assert.deepEqual(await rpc(page,'eq_v7_paint_state'),before);
+    await theme.fill('casas e árvores');
+    assert.equal(await h.getByText(/80 caracteres no tema/i).isVisible(),false);
+    assert.equal(await theme.getAttribute('aria-invalid'),null);
+    await h.locator('[data-paint=apply]').click();await waitStatus(h,/pinceladas e a fase continuam/);
+    assert.equal((await rpc(page,'eq_v7_paint_state')).applied[0].request_id,before.requests[0].id);
+    assert.equal((await lab('')).chamadas,1);
+    assert.deepEqual(page.errors,[]);
+  } finally {await ctx.close();}
+});
+
 await step('Quadrinho: retomar, trocar tema, gerar de novo e nomear sem antecipar a obra',async()=>{
   await reset();
   const ctx=await browser.newContext();const page=await enter(ctx,undefined,'/quadrinho');

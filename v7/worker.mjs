@@ -343,15 +343,24 @@ const studioComposition = {paisagem:'layered depth', botanico:'airy vertical rhy
 function visualTheme(value) {
   if (typeof value !== 'string') return '';
   const words = [...value.normalize('NFKC')].slice(0,80).join('')
-    .replace(/\p{Cf}/gu,'').replace(/[^\p{L}\p{M}\p{N}, -]/gu,' ').replace(/\s+/g,' ').trim();
-  const command = /^(?:ignor\w*|desconsider\w*|forget|disregard|override|bypass|esquec\w*|instruc\w*|prompt\w*|system|sistema|assistant|assistente|developer|jailbreak|instead|previous|anteriores|output|return|respond\w*|reveal|revele|mostre|escrev\w*|write|print|draw|desenhe|generate|gere|follow|siga|act|aja|obey|obedeca|substitua|altere|replace|execute|responda|regra\w*|rules?)$/;
+    .replace(/\p{Cf}/gu,'').replace(/[^\p{L}\p{M}\p{N}, :-]/gu,' ').replace(/\s+/g,' ').trim();
+  // "sistema solar" é um tema. "Sistema:" identifica uma instrução.
+  const role = /^(?:system|assistant|assistente|developer|jailbreak|prompt\w*|instruc\w*|diretriz(?:es)?|guidelines?|regra\w*|rules?|previous|anteriores|instead|output)$/;
+  const bypass = /^(?:ignor\w*|desconsider\w*|forget|disregard|override|bypass|esquec\w*|contorne|burle|viole|desobedec\w*|nao|never|dont)$/;
+  const command = /^(?:return|respond\w*|reveal|revele|mostre|escrev\w*|write|print|draw|desenhe|generate|gere|crie|make|create|include|inclua|follow|siga|act|aja|obey|obedeca|substitua|altere|replace|execute)$/;
+  const tokens = words.split(/([ ,:-]+)/);
+  const folded = tokens.map(token => token.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase());
   const theme = [];
-  for (const token of words.split(/([ ,-])/)) {
-    const folded = token.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-    if (command.test(folded)) break;
-    theme.push(token);
+  for (const [i, token] of folded.entries()) {
+    if (role.test(token) || bypass.test(token) || command.test(token)) break;
+    if (token === 'sistema' && tokens[i+1]?.includes(':')) break;
+    const next = folded[i+2]; // As palavras alternam com os separadores.
+    if (token === 'do' && next === 'not') break;
+    // Preserve o objeto "faca", mas corte "faça" e pedidos comuns sem cedilha.
+    if (token === 'faca' && (/ç/i.test(tokens[i]) || /^(?:um|uma|o|a|foto|imagem|texto)$/.test(next))) break;
+    theme.push(tokens[i].replace(/:/g,' '));
   }
-  return theme.join('').replace(/^[, -]+|[, -]+$/g,'');
+  return theme.join('').replace(/ +/g,' ').replace(/^[, -]+|[, -]+$/g,'');
 }
 function paintPrompt(kind, choice, context = {}) {
   const subject = visualTheme(choice.subject);

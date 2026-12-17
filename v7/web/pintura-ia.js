@@ -181,7 +181,9 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     '<h2 id="paintTitle" tabindex="-1">Personalizar pintura</h2></div><button type="button" class="paintClose" data-paint="close" aria-label="Fechar">×</button></div>' +
     '<div class="paintCompare"><figure><div class="paintFrame" data-role="current"></div><figcaption>Pintura atual</figcaption></figure>' +
     '<figure><div class="paintFrame" data-role="preview"></div><figcaption data-role="previewCaption">Prévia</figcaption></figure></div>' +
-    '<label class="paintField">Tema da imagem (opcional)<input type="text" name="subject" maxlength="80" autocomplete="off" placeholder="Ex.: árvores, natureza, prédios…" value="' + esc(choice.subject) + '"></label>' +
+    '<div class="paintField"><label for="paintSubject">Tema da imagem (opcional)</label>' +
+    '<input id="paintSubject" type="text" name="subject" maxlength="80" autocomplete="off" placeholder="Ex.: árvores, natureza, prédios…" value="' + esc(choice.subject) + '">' +
+    '<span id="paintSubjectError" hidden>Use até 80 caracteres no tema, em uma linha, sem tabulações nem caracteres de controle.</span></div>' +
     radios('motif', 'Motivo') + radios('palette', 'Paleta') + radios('intensity', 'Intensidade') +
     (titleInput ? '<label class="paintField" data-role="paintName" hidden>Nome da pintura<input type="text" name="title" maxlength="120" autocomplete="off" value="' + esc(titleInput.value) + '"></label>' : '') +
     '<p class="paintStatus" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p>' +
@@ -197,7 +199,14 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     return c;
   };
   dialog.addEventListener('submit', e => e.preventDefault());
+  const themeError = $('#paintSubjectError');
+  const validTheme = () => [...subject.value].length <= 80 && !/[\p{Cc}\p{Cs}\u2028\u2029]/u.test(subject.value);
   dialog.addEventListener('input', e => {
+    if (e.target === subject && !themeError.hidden && validTheme()) {
+      themeError.hidden = true;
+      subject.removeAttribute('aria-invalid');
+      subject.removeAttribute('aria-describedby');
+    }
     if (e.target === title || req()?.status !== 'ready' || busy) return;
     $('.paintActions').innerHTML = view().actions;
   });
@@ -298,6 +307,14 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     } finally { busy = false; paint(); }
   }
   async function generate() {
+    // Mesmo contrato de paintChoice e da reserva 006, antes de reler ou descartar.
+    if (!validTheme()) {
+      themeError.hidden = false;
+      subject.setAttribute('aria-invalid','true');
+      subject.setAttribute('aria-describedby',themeError.id);
+      subject.focus();
+      return;
+    }
     const c = selected(), prior = req();
     busy = true; message = 'Preparando a prévia…'; paint();
     let text = '', myId;
