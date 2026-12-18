@@ -6,7 +6,7 @@ module.exports=async function({admin,gateway,uidA,uidB,step,signed,dbc,migrate,c
   const call=(action,args)=>signed(gateway,uidB,action,args);
   const readA=()=>signed(gateway,uidA,'eq_read');
   const original=await readA();
-  const definitions=()=>dbc(admin,`select oid,case when proname<>'v7_payload' then prosrc end as body,proowner,proacl from pg_proc
+  const definitions=()=>dbc(admin,`select oid,pg_get_functiondef(oid) as body,proowner,proacl from pg_proc
     where proname in ('eq_pilot_request','v7_payload','v7_dispatch') order by oid`);
   for(const name of ['004','005','006'])await migrate(admin,'db/'+name+'_up.sql');
   const before=await definitions();
@@ -82,11 +82,15 @@ module.exports=async function({admin,gateway,uidA,uidB,step,signed,dbc,migrate,c
   assert.deepEqual(await reset(clear),result);
   assert.equal((await call('eq_head')).version,3);
   step('Resposta atrasada descartada, cotas preservadas, versão crescente e sem reuso por aba antiga.');
-  await reset({operation_id:id(),expected_version:3,expected_art_version:4});
+  const lastReset={operation_id:id(),expected_version:3,expected_art_version:4};
+  const lastReceipt=await reset(lastReset);
   await call('eq_v7_import',{operation_id:id(),expected_art_version:5,backup});
   assert.deepEqual((await call('eq_v7_export')).payload.paintings,backup.payload.paintings);
   step('Cópia assinada segue importável em coleção vazia.');
+  const receipts=()=>dbc(admin,'select * from eq_private.v7_receipts order by owner,id');
+  const stored=await receipts();
   for(let n=0;n<2;n++)await migrate(admin,'db/007_down.sql');
+  assert.deepEqual(await receipts(),stored);
   await catalog(admin);assert.deepEqual(await definitions(),before);
   assert.deepEqual(await readA(),original);assert.deepEqual(await requests(),history);
   assert.deepEqual((await call('eq_v7_export')).payload.receipts,backup.payload.receipts);
@@ -95,7 +99,51 @@ module.exports=async function({admin,gateway,uidA,uidB,step,signed,dbc,migrate,c
   step('007 DOWN restaura portão e despacho da 006, preservando registros e exportação compatível.');
   await migrate(admin,'db/007_up.sql');
   await catalog(admin);
-  assert.equal((await reset({operation_id:id(),expected_version:0,expected_art_version:6})).art_version,7);
-  assert.equal((await start({operation_id:id()})).version,4);
-  step('007 DOWN/UP conserva o piso de versões mesmo sem caderno salvo.');
+  assert.deepEqual(await dbc(admin,`select 1 from pg_policy where polname='v7_hide_007_receipts'`),[]);
+  assert.deepEqual(await reset(lastReset),lastReceipt);
+  // A cópia tem dois créditos hoje. Avançar dias no relógio isolado, sem
+  // alterar o diário importado nem reutilizar os IDs das fontes aposentadas.
+  const fresh=structuredClone(initial);
+  fresh.items=[...Array.from({length:7},()=>({...initial.items[0],id:id()})),
+    {...initial.items[1],id:id(),target:7}];
+  const resume={operation_id:id(),new_snapshot:fresh,painting:{title:'Outra',palette:'ardosia'}};
+  await assert.rejects(start({...resume,painting:{title:' ',palette:'argila'}}),{code:'22023'});
+  const resumed=await start(resume);
+  assert.deepEqual(await start(resume),resumed);
+  assert.equal(resumed.version,4);assert.equal(resumed.art_version,7);
+  assert.equal(resumed.painting_id,first.painting_id);
+  const collection=async()=>(await call('eq_v7_export')).payload;
+  assert.deepEqual((await collection()).paintings,backup.payload.paintings);
+  assert.deepEqual((await collection()).events,backup.payload.events);
+  step('007 DOWN/UP conserva o piso e a obra importada em andamento, inclusive título, paleta e diário.');
+  let saved=resumed;
+  for(let day=1;day<=7;day++){
+    await admin.query(`create or replace function eq_private.v7_now() returns timestamptz
+      language sql volatile set search_path='' as $$ select now()+interval '${day} days' $$`);
+    const task=fresh.items[day-1],goal=fresh.items.at(-1);
+    task.done=true;goal.current=day;
+    saved=await call('eq_v7_commit',{operation_id:id(),expected_version:saved.version,new_snapshot:fresh,
+      commands:[{kind:'task',id:task.id},{kind:'goal',id:goal.id}]});
+    assert.deepEqual(saved.credited.map(e=>[e.kind,e.painting_id]),[['task',first.painting_id],['goal',first.painting_id]]);
+    assert.equal((await collection()).paintings[0].points,2+day*2);
+  }
+  step('Tarefa e meta iniciais creditam a obra retomada até completar as 16 pinceladas.');
+  const finished=await call('eq_v7_export');
+  assert.ok(finished.payload.paintings[0].completed_at);
+  const empty=await reset({operation_id:id(),expected_version:saved.version,expected_art_version:saved.art_version});
+  const imported=await call('eq_v7_import',{operation_id:id(),expected_art_version:empty.art_version,backup:finished});
+  assert.equal((await call('eq_head')).version,0);
+  const create={operation_id:id(),painting:resume.painting};
+  const created=await start(create);
+  assert.deepEqual(await start(create),created);
+  assert.equal(created.version,saved.version+1);
+  assert.equal(created.art_version,imported.art_version+1);
+  const gallery=await collection();
+  assert.deepEqual(gallery.paintings.slice(1),finished.payload.paintings);
+  assert.deepEqual(gallery.events,finished.payload.events);
+  assert.notEqual(created.painting_id,first.painting_id);
+  const top=gallery.paintings[0];
+  assert.ok(top.started_at);
+  assert.deepEqual(top,{...create.painting,id:created.painting_id,points:0,completed_at:null,started_at:top.started_at});
+  step('Galeria importada concluída recebe uma única obra nova, preservando a anterior e seus 16 eventos.');
 };

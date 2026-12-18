@@ -1,7 +1,6 @@
 -- Rollback preservativo, após retirar os clientes 007. Não recupera dados apagados.
--- Fecha as duas ações e restaura o despacho da 006. Conserva o piso de versões
--- para uma reaplicação e o filtro de v7_payload: clientes 006 não entendem
--- recibos de criação/reinício e recusariam a cópia inteira se fossem incluídos.
+-- Restaura as três funções da 006. Conserva o piso e os recibos para
+-- reaplicação, sem expor ações desconhecidas à exportação da 006.
 begin;
 set local search_path = pg_catalog;
 select pg_advisory_xact_lock(174349,2);
@@ -21,7 +20,7 @@ declare target regprocedure:='public.eq_pilot_request(text,text,uuid,uuid,bigint
  d text; needle text:=$a$'eq_v7_import','eq_v7_onboard','eq_v7_reset','eq_v7_paint_state'$a$; replacement text:=$b$'eq_v7_import','eq_v7_paint_state'$b$;
 begin
  if (select md5(prosrc) from pg_proc where oid='eq_private.v7_dispatch(text,jsonb)'::regprocedure)
-    not in ('d7305c52e739b4307781392b3ef363bd','509683e053662dec75b989cdb28ea0ac') or
+    not in ('d7305c52e739b4307781392b3ef363bd','509683e053662dec75b989cdb28ea0ac','583c5a711c53342f6ee89b8947be4658') or
     (select md5(prosrc) from pg_proc where oid='eq_private.v7_payload(uuid)'::regprocedure)
     not in ('5e2c6000bf49e3c91c6e7fc25c4fd935','32c5bffb5ef5923ebb0aa5d0da09be4d') then
   raise exception 'Unexpected v7 definitions.';
@@ -33,6 +32,22 @@ begin
  execute replace(d,needle,replacement);
 end $patch$;
 
+-- A 006 desconhece estes recibos. A política restritiva se soma ao
+-- isolamento por dono e não concede acesso. O UP volta a usar o filtro
+-- dentro de v7_payload e permite consultar os recibos para repetição.
+drop policy if exists v7_hide_007_receipts on eq_private.v7_receipts;
+create policy v7_hide_007_receipts on eq_private.v7_receipts as restrictive
+ for select to eq_pilot_rpc using (action not in ('eq_v7_onboard','eq_v7_reset'));
+
+create or replace function eq_private.v7_payload(u uuid) returns jsonb language sql stable set search_path='' as $$
+ select jsonb_build_object('owner',u,'art_version',coalesce(a.version,0),'paintings',coalesce(a.paintings,'[]'),
+ 'events',coalesce((select jsonb_agg(eq_private.v7_event(e) order by e.at desc,e.id desc) from eq_private.v7_ledger e where e.owner=u),'[]'),
+ 'marks',coalesce((select jsonb_agg(to_jsonb(m)-'owner' order by m.kind collate "C",m.src collate "C",m.sub collate "C")
+  from eq_private.v7_marks m where m.owner=u),'[]'),
+ 'receipts',coalesce((select jsonb_agg(to_jsonb(r)-'owner' order by id) from eq_private.v7_receipts r
+  where r.owner=u and r.action<>'eq_v7_import'),'[]'))
+ from (select 1) seed left join eq_private.v7_accounts a on a.owner=u
+$$;
 create or replace function eq_private.v7_dispatch(action text,args jsonb) returns jsonb
 language plpgsql volatile security definer set search_path='' set timezone='UTC' as $$
 declare

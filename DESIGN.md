@@ -114,12 +114,13 @@ Primeiro acesso (`.paPage`, conta com versão 0): marcação em `v7/web/primeiro
 `v7/web/primeiro-acesso.css`. A lógica, os estados, as validações e as RPCs são as do Codex; o polimento mudou só estrutura
 visual, classes e textos de apoio. A página segue o tema do sistema (tokens de `:root`), como `/` e `/entrar`.
 - **Cabeçalho da jornada**: "Passo N de 4" (texto exato), trilha editorial de 4 barras (`ol` com `aria-current="step"`,
-  "✓" nos passos feitos, rótulos só visuais escondidos abaixo de 560px), título serifa 500 e texto de apoio. O foco
+  "✓" nos passos feitos, rótulos ocultos visualmente até 560px), título serifa 500 e texto de apoio. O foco
   programático no `h1` não mostra anel. Navegação inferior com filete: "Voltar" em contorno, ação principal musgo à direita
   (ícones só decorativos). Alerta e status somem vazios e viram placa discreta (filete vermelho ou musgo) quando há texto.
 - **Passo 1 · Quadros**: cinco placas com selo (`--tint` + borda #cfc8b0) e uma linha de apoio. A placa inteira é o rótulo;
   o checkbox mantém nome acessível igual ao nome do quadro. Marcado: borda musgo dupla e selo "✓" (não depende de cor);
-  desmarcado: selo em cinza e borda `--pa-line` ≥ 3:1. 5 → 3 → 2 colunas; abaixo de 560px vira linha (selo à esquerda).
+  desmarcado: selo em cinza e borda `--pa-line` ≥ 3:1. 5 colunas a partir de 1080px, 3 de 720 a 1079px e 2 de 561 a 719px.
+  Até 560px cada placa vira uma linha (selo à esquerda).
 - **Passo 2 · Outros quadros**: pílulas de sugestão (≥ 44px; "+" vira "✓" com fundo `--wash` quando já adicionada), placa
   "Criar um quadro" e prateleira "Seus quadros" (`#pa-list`) com etiqueta "Padrão" (contorno) ou "Novo" (musgo), descrição
   escapada e "Remover" em contorno. Duas colunas a partir de 900px.

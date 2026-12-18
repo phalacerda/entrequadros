@@ -2,7 +2,7 @@
    Tokens locais: --pa-line deixa bordas de controle ≥ 3:1 sobre papel, superfície e --wash (mesmo valor de
    --hp-control-line da página inicial); --pa-frame repete a moldura do Ateliê; --pa-shadow é a sombra de placa. */
 .paPage,#pa-warning{--pa-line:#827a63;--pa-frame:#6d5a3c;--pa-shadow:0 14px 30px -24px #3b2d15a0}
-@media(prefers-color-scheme:dark){.paPage,#pa-warning{--pa-line:var(--line-dark);--pa-frame:#a08a64;--pa-shadow:none}}
+@media(prefers-color-scheme:dark){.paPage,#pa-warning{--pa-line:var(--line-dark);--pa-frame:#a08a64;--pa-shadow:0 0 transparent}}
 
 /* Alvos de 44 px no cabeçalho e no rodapé desta tela */
 #app:has(.paPage) .brand,#app:has(.paPage) .siteFooter a,#app:has(.paPage) .headerNav .btn{display:inline-flex;align-items:center;min-height:44px;min-width:44px}

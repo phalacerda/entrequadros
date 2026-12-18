@@ -18,7 +18,7 @@ declare target regprocedure:='public.eq_pilot_request(text,text,uuid,uuid,bigint
  d text; needle text:=$a$'eq_v7_import','eq_v7_paint_state'$a$; replacement text:=$b$'eq_v7_import','eq_v7_onboard','eq_v7_reset','eq_v7_paint_state'$b$;
 begin
  if (select md5(prosrc) from pg_proc where oid='eq_private.v7_dispatch(text,jsonb)'::regprocedure)
-    not in ('d7305c52e739b4307781392b3ef363bd','509683e053662dec75b989cdb28ea0ac') or
+    not in ('d7305c52e739b4307781392b3ef363bd','509683e053662dec75b989cdb28ea0ac','583c5a711c53342f6ee89b8947be4658') or
     (select md5(prosrc) from pg_proc where oid='eq_private.v7_payload(uuid)'::regprocedure)
     not in ('5e2c6000bf49e3c91c6e7fc25c4fd935','32c5bffb5ef5923ebb0aa5d0da09be4d') then
   raise exception 'Unexpected v7 definitions.';
@@ -29,6 +29,7 @@ begin
  if array_length(string_to_array(d,needle),1)<>2 then raise exception 'Unexpected gateway actions.';end if;
  execute replace(d,needle,replacement);
 end $patch$;
+drop policy if exists v7_hide_007_receipts on eq_private.v7_receipts;
 alter table eq_private.v7_accounts add column if not exists snapshot_floor bigint not null default 0 check(snapshot_floor>=0);
 grant update(snapshot_floor) on eq_private.v7_accounts to eq_pilot_rpc;
 grant delete on eq_private.snapshots,eq_private.v7_marks,eq_private.v7_ledger,
@@ -84,7 +85,7 @@ begin
  end if;
  select version,snapshot into actual,snap from eq_private.snapshots where owner_id=u;actual:=coalesce(actual,0);
  if action='eq_v7_onboard' then
-  if actual<>0 or pics<>'[]' then raise serialization_failure using message='Account already started.';end if;
+  if actual<>0 then raise serialization_failure using message='Account already started.';end if;
   incoming:=args->'new_snapshot';
   perform eq_private.validate_snapshot(incoming);
   perform eq_private.require(jsonb_array_length(incoming->'boards')>=1,'Missing board.');
@@ -95,9 +96,15 @@ begin
   insert into eq_private.snapshots(owner_id,version,snapshot)
    select u,greatest(1,a.snapshot_floor+1),incoming from eq_private.v7_accounts a where a.owner=u
    returning version into actual;
-  id:=gen_random_uuid();
-  p:=jsonb_build_object('id',id,'title',title,'palette',p->>'palette','points',0,'started_at',instant,'completed_at',null);
-  update eq_private.v7_accounts set paintings=jsonb_build_array(p),version=version+1 where owner=u returning version into v;
+  -- A restauração de pinturas é independente da cópia do caderno.
+  if pics='[]' or (pics->0->>'points')::int=16 then
+   id:=gen_random_uuid();
+   p:=jsonb_build_object('id',id,'title',title,'palette',p->>'palette','points',0,'started_at',instant,'completed_at',null);
+   pics:=jsonb_build_array(p)||pics;
+  else
+   id:=(pics->0->>'id')::uuid;
+  end if;
+  update eq_private.v7_accounts set paintings=pics,version=version+1 where owner=u returning version into v;
   perform eq_private.v7_observe(u,null,incoming);
   result:=jsonb_build_object('version',actual,'art_version',v,'painting_id',id,'operation_id',op);
  elsif action='eq_v7_reset' then

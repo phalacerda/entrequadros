@@ -348,12 +348,14 @@ class Handler(BaseHTTPRequestHandler):
                         or not all(isinstance(snap.get(k), list) for k in ('boards', 'items', 'routines', 'routineChecks'))
                         or not 1 <= len(snap['boards']) <= 128 or len(snap['items']) > 5000):
                     return self.err(400, 'invalid')
-                if acct['version'] or acct['paintings']:
+                if acct['version']:
                     return self.err(409, '40001')
-                res['painting_id'] = str(uuid.uuid4())
-                painting = dict(pic, id=res['painting_id'], title=pic['title'].strip(), points=0,
-                                started_at=datetime.now(timezone.utc).isoformat(), completed_at=None)
-                acct.update(snapshot=snap, version=acct['snapshot_floor'] + 1, paintings=[painting])
+                pics = acct['paintings']
+                if not pics or pics[0]['points'] == 16:
+                    pics.insert(0, dict(pic, id=str(uuid.uuid4()), title=pic['title'].strip(), points=0,
+                                        started_at=datetime.now(timezone.utc).isoformat(), completed_at=None))
+                res['painting_id'] = pics[0]['id']
+                acct.update(snapshot=snap, version=acct['snapshot_floor'] + 1)
             acct['art_version'] += 1
             res.update(version=acct['version'], art_version=acct['art_version'])
             st.receipts[receipt] = (action, a, res)
@@ -393,7 +395,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.obj(200, {'format': 'entrequadros-pinturas', 'version': 1, 'payload': payload,
                                   'signature': hashlib.sha256(json.dumps(payload).encode()).hexdigest()})
         if action == 'eq_v7_import':
-            return self.obj(200, {'art_version': acct['art_version']})
+            # Somente cópias sintéticas deste laboratório. A assinatura real é testada no PostgreSQL.
+            backup = a.get('backup')
+            payload = backup.get('payload') if isinstance(backup, dict) else None
+            if (not isinstance(payload, dict) or payload.get('owner') != st.users[key]['id']
+                    or backup.get('signature') != hashlib.sha256(json.dumps(payload).encode()).hexdigest()
+                    or not isinstance(payload.get('paintings'), list) or not isinstance(payload.get('events'), list)
+                    or type(payload.get('art_version')) is not int or not isinstance(op, str)):
+                return self.err(400, 'invalid')
+            if a.get('expected_art_version') != acct['art_version'] or acct['paintings'] or acct['events']:
+                return self.err(409, '40001')
+            acct.update(paintings=copy.deepcopy(payload['paintings']), events=copy.deepcopy(payload['events']),
+                        art_version=max(acct['art_version'] + 1, payload['art_version']))
+            res = {'art_version': acct['art_version']}
+            st.receipts[receipt] = (action, a, res)
+            return self.obj(200, res)
         return self.err(400, 'invalid')
 
 
