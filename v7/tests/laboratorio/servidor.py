@@ -68,6 +68,8 @@ class State:
             'a': {'version': 7, 'snapshot': dados.caderno(), 'art_version': 3, 'paintings': [painting], 'events': events},
             'vazia': {'version': 0, 'snapshot': None, 'art_version': 0, 'paintings': [], 'events': []},
         }
+        for acct in self.data.values():
+            acct['snapshot_floor'] = 0
         self.receipts = {}
         if hasattr(self, 'paint'):
             self.paint.reset()
@@ -304,10 +306,61 @@ class Handler(BaseHTTPRequestHandler):
             return self.obj(200, base | {'today_count': min(2, sum(e['day'] == today() for e in acct['events'])),
                                          'next_before': page[-1]['id'] if len(evs) > 32 else None,
                                          'paintings': acct['paintings'], 'events': page})
+        op = a.get('operation_id')
+        receipt = (key, op)
+        if op is not None and not isinstance(op, str):
+            return self.err(400, 'invalid')
+        if op and receipt in st.receipts:
+            old_action, old_args, result = st.receipts[receipt]
+            if action != old_action or a != old_args:
+                return self.err(409, '40001')
+            return self.obj(200, result)
+        if action in ('eq_v7_reset', 'eq_v7_onboard'):
+            try:
+                uuid.UUID(str(op))
+            except ValueError:
+                return self.err(400, 'invalid')
+            res = {'operation_id': op}
+            if action == 'eq_v7_reset':
+                if set(a) != {'operation_id', 'expected_version', 'expected_art_version'} or any(
+                        type(a[k]) is not int or a[k] < 0 for k in ('expected_version', 'expected_art_version')):
+                    return self.err(400, 'invalid')
+                if a['expected_version'] != acct['version'] or a['expected_art_version'] != acct['art_version']:
+                    return self.err(409, '40001')
+                acct.update(snapshot_floor=max(acct['version'], acct['snapshot_floor']), version=0,
+                            snapshot=None, paintings=[], events=[])
+                st.receipts = {k: v for k, v in st.receipts.items() if k[0] != key}
+                paint = st.paint.accounts.get(key)
+                if paint:
+                    paint.update(version=paint['version'] + 1, receipts={}, applied={})
+                    for r in paint['requests'].values():
+                        if r['status'] == 'generating':
+                            r['status'] = 'abandoned'
+                        elif r['status'] in ('ready', 'refused', 'failed'):
+                            r['status'] = 'discarded'
+                        r.update(image=None, finished=r['finished'] or datetime.now(timezone.utc))
+            else:
+                snap, pic = a.get('new_snapshot'), a.get('painting')
+                if (set(a) != {'operation_id', 'new_snapshot', 'painting'} or not isinstance(pic, dict)
+                        or set(pic) != {'title', 'palette'} or pic['palette'] not in ('musgo', 'argila', 'ardosia')
+                        or not isinstance(pic['title'], str) or not 1 <= len(pic['title'].strip()) <= 120
+                        or not isinstance(snap, dict) or snap.get('format') != 'entrequadros' or snap.get('version') != 4
+                        or not all(isinstance(snap.get(k), list) for k in ('boards', 'items', 'routines', 'routineChecks'))
+                        or not 1 <= len(snap['boards']) <= 128 or len(snap['items']) > 5000):
+                    return self.err(400, 'invalid')
+                if acct['version'] or acct['paintings']:
+                    return self.err(409, '40001')
+                res['painting_id'] = str(uuid.uuid4())
+                painting = dict(pic, id=res['painting_id'], title=pic['title'].strip(), points=0,
+                                started_at=datetime.now(timezone.utc).isoformat(), completed_at=None)
+                acct.update(snapshot=snap, version=acct['snapshot_floor'] + 1, paintings=[painting])
+            acct['art_version'] += 1
+            res.update(version=acct['version'], art_version=acct['art_version'])
+            st.receipts[receipt] = (action, a, res)
+            return self.obj(200, res)
         if action in ('eq_v7_commit', 'eq_v7_restore', 'eq_write'):
-            prior = st.receipts.get((key, a.get('operation_id')))
-            if prior:
-                return self.obj(200, prior)
+            if not acct['version'] and acct['snapshot_floor']:
+                return self.err(409, '40001')
             if a.get('expected_version') != acct['version']:
                 return self.err(409, '40001')
             acct['snapshot'] = copy.deepcopy(a['new_snapshot'])
@@ -319,7 +372,7 @@ class Handler(BaseHTTPRequestHandler):
                 acct['art_version'] += 1
             res = {'version': acct['version'], 'art_version': acct['art_version'],
                    'operation_id': a['operation_id'], 'credited': credited}
-            st.receipts[(key, a['operation_id'])] = res
+            st.receipts[receipt] = (action, a, res)
             return self.obj(200, res)
         if action == 'eq_v7_art':
             if a.get('expected_art_version') != acct['art_version']:

@@ -1,0 +1,42 @@
+.paPage{padding-block:clamp(24px,5vw,64px);overflow-wrap:anywhere;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.paPage h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.02em}
+.paPage h2{font-size:28px}
+.paPage p{color:var(--muted)}
+.paPage .paStep{font-weight:650;color:var(--moss)}
+.paPage .btn,.q7App #reset-dialog .btn{min-height:44px;border-radius:99px;max-width:100%}
+.paPage .btn.subtle{border-color:var(--muted)}
+.paPage .btn[aria-selected=true]{color:var(--onmoss);background:var(--moss)}
+.paBoards,.paForms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.paBoards label,.paCard,#pa-list:not(:empty){border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:16px}
+.paBoards label{cursor:pointer;font:22px var(--serif);padding:8px}
+.paBoards label:has(:checked){border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss)}
+.paBoards img{width:100%;display:block;background:var(--tint);aspect-ratio:1.65}
+.paBoards span,.paPage fieldset label,#reset-dialog label{min-height:44px;display:flex;align-items:center;gap:6px}
+.paForms{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.paCard{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.paPage fieldset{border:0;margin:0;padding:0;min-width:0}
+.paPage legend,.paPage form label{font-weight:600}
+.paPage form>label{display:grid;gap:5px;min-width:0}
+.paPage input,.paPage textarea{width:100%;min-width:0;min-height:44px;border:1px solid var(--muted);border-radius:4px;background:var(--paper);color:var(--ink);padding:8px;font:400 16px var(--sans)}
+.paPage textarea{resize:vertical}
+.paPage input:is([type=checkbox],[type=radio]),#reset-confirm-check{flex:none;width:20px;height:20px;min-height:0;accent-color:var(--moss)}
+.paPage :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.paPage [role=alert],#pa-warning{color:var(--danger)}
+.paPage p:empty{display:none}
+.paRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-block:6px}
+.paRow+.paRow{border-top:1px solid var(--line)}
+#pa-panel,#pa-list{min-width:0}
+#pa-panel .paForms{margin-top:16px}
+.q7App #reset-dialog{width:min(540px,calc(100% - 28px));border-radius:4px;overflow-wrap:anywhere}
+#reset-dialog label{margin-top:16px;font-weight:600;gap:12px}
+#reset-dialog [role=alert]{color:var(--ink);font-weight:600}
+@media(max-width:850px){.paBoards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:660px){
+  .paForms{grid-template-columns:minmax(0,1fr)}
+  .paBoards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .paBoards label{font-size:19px}
+  .paPage .actions{gap:8px}
+}
+.paPage input::placeholder{color:var(--muted);opacity:1}
+.q7App .accountSection .btn[data-action=reset],body:has(.paPage) .headerNav .btn{min-height:44px}
+#reset-dialog input[type=checkbox]{accent-color:var(--green)}

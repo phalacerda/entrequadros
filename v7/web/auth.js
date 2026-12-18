@@ -8,7 +8,7 @@ let binding = null;
 let notificationSent = false;
 let timer = null;
 let pilotPasswordRequired = false;
-const dataActions = new Set(['eq_read','eq_head','eq_write','eq_v7_commit','eq_v7_restore','eq_v7_state','eq_v7_art','eq_v7_export','eq_v7_import',
+const dataActions = new Set(['eq_read','eq_head','eq_write','eq_v7_commit','eq_v7_restore','eq_v7_state','eq_v7_art','eq_v7_export','eq_v7_import','eq_v7_onboard','eq_v7_reset',
   'eq_v7_paint_state','eq_v7_paint_generate','eq_v7_paint_image','eq_v7_paint_apply','eq_v7_paint_restore','eq_v7_paint_discard']);
 
 function failure(code, message, extra = {}) {

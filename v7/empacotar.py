@@ -26,6 +26,7 @@ ALLOWED = {
     'assets/bed.svg','assets/leaf.svg','assets/house.svg','assets/lamp.svg','assets/cups.svg',
     'assets/emblema.svg','assets/google-g.svg','arte.js','icones.js','quadrinho.js','quadrinho.css','conta-pinturas.js','destino.js','caderno-shell.js',
     'pintura-ia.js','pintura-ia.css',
+    'primeiro-acesso.js','primeiro-acesso.css',
     'pagina-inicial.js','pagina-inicial.css',
 }
 MIME = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',

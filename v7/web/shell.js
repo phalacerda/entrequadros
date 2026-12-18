@@ -3,7 +3,8 @@ import {mountCadernoShell} from "./caderno-shell.js";
 import {mountQuadrinho} from "./quadrinho.js";
 import { safeDestination, privatePath, editorPath, rememberDestination, takeDestination, forgetDestination } from './destino.js';
 import { connectPaintingBackup } from './conta-pinturas.js';
-import { auth } from './auth.js';
+import {mountOnboarding} from './primeiro-acesso.js';
+import { auth, bindSelectionSession } from './auth.js';
 import { homeMarkup, homeNav, mountHome } from './pagina-inicial.js';
 import { validateBackup } from './validation.js';
 
@@ -113,6 +114,7 @@ function counts(snapshot) {
   const n=(x,one,many)=>x+' '+(x===1?one:many);
   return [n(snapshot.boards.length,'quadro','quadros'),n(snapshot.items.length,'item','itens'),n(snapshot.routines.length,'rotina','rotinas'),n(snapshot.routineChecks.length,'realização','realizações')].join(' · ');
 }
+const logoutDialog='<dialog id="logout-dialog" aria-labelledby="logout-title"><h2 id="logout-title">Sair da conta?</h2><p>Os quadros salvos ficam na conta. Sair limpa as escolhas de hoje deste navegador e descarta os rascunhos de notas e reflexões desta conta nesta aba.</p><p id="logout-error" role="alert" class="notice error"></p><div class="actions">'+button('Cancelar','cancel-logout','quiet')+button('Sair da conta','confirm-logout','strong')+'</div></dialog>';
 function account(snapshot) {
   const meta=user.user_metadata||{};
   const name=String(meta.full_name||meta.name||user.email||'Conta Google');
@@ -125,10 +127,19 @@ function account(snapshot) {
     '<section class="accountSection"><h2>Cópia do caderno</h2><p id="saved-summary">'+(snapshot?text(counts(snapshot)):'Sua conta ainda não tem uma cópia salva. Abra os quadros para começar ou importe um arquivo JSON.')+'</p><div class="backupButtons">'+button('Exportar JSON','export','subtle',exportState)+'<input class="fileInput" type="file" id="backup-file" accept=".json,application/json"><label class="btn subtle fileChoose" for="backup-file">Escolher arquivo para restaurar</label></div><p class="fine">A exportação baixa um arquivo no seu dispositivo. Para trazer uma prévia anterior, selecione o JSON que você exportou dela.</p><p id="account-status" class="notice" role="status" aria-live="polite"></p></section>'+
     '<section class="accountSection"><h2>Pintura e diário</h2><p>O Quadrinho é particular. A cópia de pinturas guarda obras e contribuições da sua conta em um arquivo separado do caderno. A restauração confere a assinatura e preserva o histórico existente.</p><div class="actions">'+link('Abrir meu Quadrinho','/quadrinho','subtle')+link('Nome da pintura','/quadrinho?renomear=1','quiet')+'</div><div class="backupButtons">'+button('Exportar pinturas e diário','export-art','subtle')+'<input type="file" class="fileInput" id="art-file" accept=".json,application/json"><label class="btn subtle fileChoose" for="art-file">Restaurar cópia de pinturas</label></div><p id="art-status" class="notice" role="status"></p></section>'+
     '<dialog id="art-restore-dialog" aria-labelledby="art-restore-title"><h2 id="art-restore-title">Restaurar pinturas e diário?</h2><p id="art-restore-summary"></p><p>Uma galeria vazia pode receber a cópia desta conta. Se existir uma história diferente, a operação será interrompida. Os quadros ficam preservados.</p><p class="error" role="alert"></p><div class="actions">'+button('Cancelar','cancel-art-restore','quiet')+button('Confirmar restauração','confirm-art-restore','strong')+'</div></dialog>'+
+    '<section class="accountSection"><h2>Reiniciar dados da conta</h2><p>Apague o conteúdo atual e monte um novo caderno nesta conta.</p><div class="actions">'+button('Reiniciar caderno e recomeçar','reset','subtle')+'</div></section>'+
+    '<dialog id="reset-dialog" aria-labelledby="reset-title">'+
+    '<h2 id="reset-title">Reiniciar dados da conta?</h2><p id="reset-summary" role="status"></p>'+
+    '<p>Você vai apagar permanentemente os quadros, tarefas, metas, rotinas, notas, pinturas do Quadrinho, Diário da pintura, prévias e capas aplicadas com IA.</p>'+
+    '<p>Os limites diários de geração e as tentativas já usadas serão preservados.</p>'+
+    '<p>Para guardar cópias em JSON, cancele e use “Exportar JSON” e “Exportar pinturas e diário” antes de continuar. As cópias não incluem as imagens geradas. A cópia de pinturas não substitui uma nova coleção.</p>'+
+    '<label><input type="checkbox" id="reset-confirm-check" required disabled> Entendo que os dados atuais desta conta serão apagados permanentemente.</label>'+
+    '<p role="alert" class="notice error"></p><div class="actions">'+button('Cancelar','reset-cancel','quiet')+button('Apagar tudo e recomeçar','reset-confirm','danger','disabled')+'</div></dialog>'+
     '<section class="accountSection"><h2>Dados e sessão</h2><p>Os quadros ficam na nuvem, vinculados à sua conta. Enquanto uma nota aguarda confirmação de salvamento, esta aba pode guardar um rascunho temporário para a mesma conta.</p><p>As tarefas que você escolhe para hoje ficam neste navegador. Em outro dispositivo, você pode fazer uma seleção diferente. As escolhas do dia ficam fora das cópias do caderno e da pintura.</p><div class="actions">'+button('Sair da conta','logout','subtle')+'</div></section></section>'+
     '<dialog id="restore-dialog" aria-labelledby="restore-title"><h2 id="restore-title">Substituir os quadros da conta?</h2><p>O arquivo <strong id="restore-name"></strong> substituirá os quadros, itens e rotinas desta conta. As pinturas e o diário serão preservados.</p><dl class="compare"><div><dt>Na conta</dt><dd id="restore-current"></dd></div><div><dt>No arquivo</dt><dd id="restore-next"></dd></div></dl><p id="restore-error" class="notice error" role="alert"></p><div class="actions">'+button('Cancelar','cancel-restore','quiet')+button('Substituir e restaurar','confirm-restore','danger')+'</div></dialog>'+
-    '<dialog id="logout-dialog" aria-labelledby="logout-title"><h2 id="logout-title">Sair da conta?</h2><p>Os quadros salvos ficam na conta. Sair limpa as escolhas de hoje deste navegador e descarta os rascunhos de notas e reflexões desta conta nesta aba.</p><p id="logout-error" role="alert" class="notice error"></p><div class="actions">'+button('Cancelar','cancel-logout','quiet')+button('Sair da conta','confirm-logout','strong')+'</div></dialog>';
+    logoutDialog;
   const identity=user.id;
+  connectReset(identity);
   connectPaintingBackup({identity,rpc:(name,args)=>auth.rpc(name,args,{expectedUserId:identity}),ensure:ensureCurrent,onAuthError:localError});
 }
 function accountStatus(message,code='') {
@@ -224,6 +235,87 @@ async function confirmRestore() {
     accountStatus(msg,problem(e));
   } finally {pendingWrite=false;if(dlg.isConnected&&dlg.open){cancel.disabled=false;confirm.disabled=needPreview;if(needPreview)cancel.focus();}}
 }
+function clearDrafts(identity){
+  try{
+    sessionStorage.removeItem('eq:note-draft:v1:'+identity);
+    sessionStorage.removeItem('eq:link-check:v1:'+identity);
+    sessionStorage.removeItem('eq:pin-check:v1:'+identity);
+    const prefix='eq:review-reflection:v1:'+identity+':';
+    for(const key of Object.keys(sessionStorage))if(key.startsWith(prefix))sessionStorage.removeItem(key);
+    return true;
+  }catch{return false;}
+}
+
+function connectReset(identity){
+  const dialog=document.querySelector('#reset-dialog');
+  const check=dialog.querySelector('#reset-confirm-check');
+  const confirm=dialog.querySelector('[data-action=reset-confirm]');
+  const cancel=dialog.querySelector('[data-action=reset-cancel]');
+  const summary=dialog.querySelector('#reset-summary');
+  const alert=dialog.querySelector('[role=alert]');
+  let args,attempt=0,sent=false;
+  const read=(name,params)=>secureRpc(identity,name,params);
+  document.querySelector('[data-action=reset]').addEventListener('click',async()=>{
+    const ticket=++attempt;
+    args=null;sent=false;
+    check.checked=false;check.disabled=confirm.disabled=true;
+    alert.textContent='';
+    summary.textContent='Conferindo seu caderno e suas pinturas…';
+    dialog.showModal();cancel.focus();
+    try{
+      const [book,art]=await Promise.all([readSnapshot(identity),read('eq_v7_state',{})]);
+      if(!dialog.open||ticket!==attempt)return;
+      summary.textContent=counts(book.snapshot)+' · Pinturas ('+art.paintings.length+') · Pinceladas hoje ('+art.today_count+')';
+      args={operation_id:crypto.randomUUID(),expected_version:book.version,expected_art_version:art.art_version};
+      check.disabled=false;
+    }catch{
+      if(ticket!==attempt)return;
+      summary.textContent='';
+      alert.textContent='Não foi possível conferir os dados. Cancele e tente de novo.';
+    }
+  });
+  check.addEventListener('change',()=>{confirm.disabled=!check.checked||!args;});
+  cancel.addEventListener('click',()=>{if(!pendingWrite)dialog.close();});
+  dialog.addEventListener('cancel',e=>{if(pendingWrite)e.preventDefault();});
+  confirm.addEventListener('click',async()=>{
+    if(!args||!check.checked||pendingWrite)return;
+    pendingWrite=cancel.disabled=check.disabled=confirm.disabled=true;
+    alert.textContent='';
+    try{
+      // Nunca substituir as versões que a pessoa confirmou. Após resposta perdida,
+      // repetir o pedido original permite ao banco devolver o recibo.
+      if(!sent){
+        const [book,art]=await Promise.all([read('eq_head',{}),read('eq_v7_state',{clock:true})]);
+        if(book.version!==args.expected_version||art.art_version!==args.expected_art_version)
+          throw Object.assign(new Error(),{code:'conflict'});
+      }
+      sent=true;
+      const result=await read('eq_v7_reset',args);
+      if(result.version!==0||result.operation_id!==args.operation_id)throw new Error();
+      dialog.close();
+      proposal=null;selection++;requestEpoch++;
+      beginOnboarding();
+      const cleared=clearDrafts(identity);
+      const warning=document.querySelector('#pa-warning');
+      try{
+        const {epoch}=bindSelectionSession(identity);
+        const {clearTodayChoices}=await import('./escolhas-hoje.js');
+        await clearTodayChoices(identity,epoch);
+        if(!cleared)throw new Error();
+      }catch{warning.textContent='Dados reiniciados. Não foi possível confirmar a limpeza de todos os rascunhos e escolhas locais.';}
+    }catch(err){
+      if(!dialog.isConnected)return;
+      if(err.code==='conflict'){
+        args=null;check.checked=false;
+        alert.textContent='Os dados mudaram. Cancele e abra o resumo de novo antes de decidir.';
+      }else alert.textContent='Não foi possível confirmar o reinício. Confira a conexão e tente novamente.';
+    }finally{
+      pendingWrite=false;cancel.disabled=false;
+      check.disabled=!args;confirm.disabled=!args||!check.checked;
+    }
+  });
+}
+
 async function confirmLogout(control) {
   const identity=user?.id;if(!identity)return;
   const dlg=control.closest('dialog');
@@ -231,14 +323,7 @@ async function confirmLogout(control) {
   control.disabled=true;cancel.disabled=true;
   function finish(cleanup,remoteUnconfirmed=false){
     forgetDestination();
-    let draftsCleared=true;
-    try{
-      sessionStorage.removeItem('eq:note-draft:v1:'+identity);
-      sessionStorage.removeItem('eq:link-check:v1:'+identity);
-      sessionStorage.removeItem('eq:pin-check:v1:'+identity);
-      const prefix='eq:review-reflection:v1:'+identity+':';
-      for(const key of Object.keys(sessionStorage))if(key.startsWith(prefix))sessionStorage.removeItem(key);
-    }catch{draftsCleared=false}
+    const draftsCleared=clearDrafts(identity);
     requestEpoch++;user=null;proposal=null;
     const warnings=[];
     if(!draftsCleared)warnings.push('Não foi possível confirmar a limpeza dos rascunhos desta aba.');
@@ -486,6 +571,33 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void check
 window.addEventListener('pageshow',event=>{if(event.persisted&&onProtectedPage){user=null;chrome?.destroy();chrome=null;app.replaceChildren();location.reload();}});
 
 
+function openWorkspace(href){
+  document.body.classList.add('atelierMode');
+  chrome=mountCadernoShell(app);
+  historyIndex=Number.isSafeInteger(history.state?.eqIndex)?history.state.eqIndex:0;
+  history.replaceState({...history.state,eqIndex:historyIndex},'',href);
+  return navigate(href,{initial:true});
+}
+
+function beginOnboarding(){
+  const identity=user.id;
+  screen('Primeiro acesso','<p role="status" id="pa-warning"></p><main id="principal" class="frame paPage" tabindex="-1"></main>'+logoutDialog,button('Sair','logout','quiet'));
+  mountOnboarding(app.querySelector('#principal'),{
+    save:async args=>{
+      const exit=app.querySelector('[data-action=logout]');
+      exit.disabled=true;
+      try{
+        const receipt=await secureRpc(identity,'eq_v7_onboard',args);
+        if(receipt?.operation_id!==args.operation_id||!(receipt.version>0))throw new Error();
+      }finally{exit.disabled=false;}
+    },
+    complete:()=>{
+      const href=safeDestination(location.pathname+location.search);
+      void openWorkspace(routePath(href)==='/conta'?'/quadros':href);
+    }
+  });
+}
+
 async function start() {
   if(path==='/'){
     home();
@@ -507,15 +619,11 @@ async function start() {
     if(token!==requestEpoch)return;
     if(!session?.user?.id){rememberDestination(null);location.replace('/entrar');return;}
     const identity=session.user.id;
-    await auth.rpc('eq_head',{}, {expectedUserId:identity});
+    const head=await auth.rpc('eq_head',{}, {expectedUserId:identity});
     if(token!==requestEpoch)return;
     user=session.user;
-    document.body.classList.add('atelierMode');
-    chrome=mountCadernoShell(app);
-    const href=safeDestination(location.pathname+location.search);
-    historyIndex=Number.isSafeInteger(history.state?.eqIndex)?history.state.eqIndex:0;
-    history.replaceState({...history.state,eqIndex:historyIndex},'',href);
-    await navigate(href,{initial:true});
+    if(head.version===0){beginOnboarding();return;}
+    await openWorkspace(safeDestination(location.pathname+location.search));
   }catch(e){if(token===requestEpoch)errorPage(problem(e));}
 }
 void start();
