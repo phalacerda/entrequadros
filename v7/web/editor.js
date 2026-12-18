@@ -1075,6 +1075,29 @@ function taskSection(tasks){
     (tasks.length?taskOrganizer(p.prefs,p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total)+'<div id="dayBoardProblem" class="dayChoiceState">'+boardChoiceProblem()+'</div><div id="dayBoardNotice"><p id="dayChoiceStatus" role="status" aria-atomic="true"></p></div><div class="taskChangeFeedback"><span role="status" aria-atomic="true" id="taskChangeStatus"></span><button type="button" class="ghost" data-a="locateTaskChange" hidden>Localizar tarefa</button></div><div class="taskResults">'+taskResults({...p,row})+'</div>':
      '<p class="taskFirstEmpty">Adicione a primeira tarefa deste quadro.</p>')+'</section>';
 }
+// Uma gravação pode terminar quando o teclado já estiver em outra ficha. Identifique
+// o controle relativo à ficha (o summary não tem data-a); nunca procure no quadro inteiro.
+function captureTaskInteraction(results,active){
+  const openRows=[...results.querySelectorAll('.boardTask .taskActionsMenu[open]')]
+    .map(menu=>menu.closest('.boardTask').dataset.boardItem);
+  if(!results.contains(active))return {openRows};
+  const card=active.closest('.boardTask'),selection=active.closest('.taskActionsMenu');
+  return {openRows,rowId:card?.dataset.boardItem,lane:active.closest('.taskLane')?.dataset.status,
+    inMenu:!!selection,summary:active.matches('summary'),laneTitle:active.matches('.taskLaneHead h3'),
+    tag:active.tagName,action:active.dataset.a,actionId:active.dataset.id};
+}
+function restoreTaskInteraction(results,state){
+  const rowById=id=>id&&results.querySelector('.boardTask[data-board-item="'+CSS.escape(id)+'"]');
+  for(const id of state.openRows){
+    const menu=rowById(id)?.querySelector('.taskActionsMenu');if(menu)menu.open=true;
+  }
+  const row=rowById(state.rowId),scope=state.inMenu?row?.querySelector('.taskActionsMenu'):row;
+  if(state.laneTitle&&state.lane)return results.querySelector('.taskLane[data-status="'+CSS.escape(state.lane)+'"] h3');
+  if(!scope)return null;
+  if(state.summary)return scope.querySelector('summary');
+  return [...scope.querySelectorAll('[data-a]')].find(node=>node.tagName===state.tag&&node.dataset.a===state.action&&node.dataset.id===state.actionId)||
+    (state.inMenu?scope.querySelector('summary'):row.querySelector('[data-a="toggleTask"]'));
+}
 // Atualiza somente as linhas. Controles nativos, posição do teclado e formulários vizinhos permanecem montados.
 function refreshTaskProjection(){
   if(view.type!=='board')return;
@@ -3453,7 +3476,7 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
  if(a==='toggleTask'){
    const i=item(id),origin=view;
    if(!i||i.type!=='task'||view.type!=='board')return;
-   const lane=el.closest('.taskLane')?.dataset.status;
+   const lane=el.closest('.taskLane')?.dataset.status,filters=optionsFor(i.boardId);
    const controls=[...(el.closest('.taskLane')||el.closest('.taskOutsideFilter')||page).querySelectorAll('[data-a="toggleTask"]')],position=controls.indexOf(el);
    const neighborIds=[...controls.slice(position+1),...controls.slice(0,position).reverse()].map(node=>node.dataset.id);
    const checked=el.checked;
@@ -3464,20 +3487,28 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
        if(view.revealTask===id)delete view.revealTask;
        const scroller=$('#scroll'),offset=scroller.scrollTop;
        // Não roubar o foco se a pessoa já saiu da lista enquanto a gravação estava pendente.
-       const active=document.activeElement,wasHere=active===el||active===document.body;
-       const activeId=active?.dataset.id,activeAct=active?.dataset.a;
-       lastTaskChange={origin,id,lane};
+       const results=page.querySelector('.taskResults'),active=document.activeElement;
+       if(!results)return;
+       const editorFocused=document.hasFocus()&&parent.document.activeElement===frameElement;
+       const wasHere=editorFocused&&(active===el||active===document.body);
+       const interaction=captureTaskInteraction(results,active);
+       const now=optionsFor(i.boardId);
+       const sameScope=filters.status===now.status&&filters.due===now.due;
+       lastTaskChange={origin,id,lane:sameScope?lane:null};
        refreshTaskProjection();
        const receipt=page.querySelector('.taskChangeFeedback');
        if(receipt){
          receipt.querySelector('span').textContent=(checked?'Concluída: ':'Reaberta: ')+nameOf(i)+'. ';
          receipt.querySelector('button').hidden=false;
        }
+       const retained=restoreTaskInteraction(results,interaction);
        if(!wasHere){
-         if(!active.isConnected&&activeAct)matchFocus(activeAct,activeId)?.focus({preventScroll:true});
+         if(editorFocused&&!active.isConnected&&retained){
+           retained.focus({preventScroll:true});retained.scrollIntoView({block:'nearest',inline:'nearest'});
+         }
          return;
        }
-       const group=lane&&page.querySelector('.taskLane[data-status="'+lane+'"]');
+       const group=lane&&results.querySelector('.taskLane[data-status="'+lane+'"]');
        const neighbors=new Map([...(group?.querySelectorAll('[data-a="toggleTask"]')||[])].map(node=>[node.dataset.id,node]));
        const next=neighbors.get(neighborIds.find(key=>neighbors.has(key)))||group?.querySelector('h3')||$('#taskPanelHeading');
        scroller.scrollTop=offset;

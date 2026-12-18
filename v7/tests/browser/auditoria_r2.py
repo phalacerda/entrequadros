@@ -11,7 +11,13 @@ arg=argparse.ArgumentParser(description=__doc__)
 arg.add_argument('width',type=int,choices=[320,390,1280]);arg.add_argument('--engine',choices=['webkit','chromium'],default='webkit');arg.add_argument('--out',type=Path)
 args=arg.parse_args(); w=args.width; height=900 if w>820 else 844; D=args.out
 if D:D.mkdir(parents=True,exist_ok=True)
-server=servidor.ThreadingHTTPServer(('127.0.0.1',0),servidor.Handler)
+class Handler(servidor.Handler):
+    def action(self,acct,key,action,args):
+        if action=='eq_v7_commit' and getattr(self.st,'slow_task',False):
+            self.st.slow_task=False
+            time.sleep(.8) # torna observável a navegação feita antes da confirmação da linha.
+        return super().action(acct,key,action,args)
+server=servidor.ThreadingHTTPServer(('127.0.0.1',0),Handler)
 base='http://127.0.0.1:'+str(server.server_port);server.state=servidor.State(base)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 book=lambda:server.state.data['a']['snapshot']
@@ -104,6 +110,34 @@ def toggle_twice():
  ev("q("+json.dumps(sel('open'))+").focus()");b.key('space')
  until(lambda:ev("return q('#taskChangeStatus').textContent.includes('Concluída')"),'Colunas/Abertas')
  ok('R2-01 colunas, filtro e foco local',pick(sel('open')) and ev("return q('.taskLanes').dataset.layout==='columns'"))
+def moving_focus():
+ status_filter('all')
+ # A e B são tarefas diferentes e a ficha focada continua identificável mesmo após a ordenação.
+ for mode in ('summary','command','outside','shell'):
+  ids=ev("return qa("+json.dumps(sel('open'))+").slice(0,2).map(e=>e.dataset.id)")
+  a='input[data-a=toggleTask][data-id="'+ids[0]+'"]';row='.boardTask[data-board-item="'+ids[1]+'"]'
+  summary=row+' .taskActionsMenu summary';action=row+' .boardLinkAction'
+  btarget=summary if mode=='summary' else action if mode=='command' else '.boardJump summary' if mode=='outside' else '[data-act=tema]'
+  rev=next(x['rev'] for x in book()['items'] if x['id']==ids[0]);server.state.slow_task=True
+  ev('q('+json.dumps(a)+').focus()');b.key('space')
+  until(lambda:ev('return q('+json.dumps(a)+')?.disabled'),'gravação de A em curso')
+  if mode=='command':ev('q('+json.dumps(summary)+').focus()');b.key('Return');wait(action)
+  if mode=='summary':ev('q('+json.dumps(summary)+').parentElement.open=false')
+  ev('q('+json.dumps(btarget)+').focus()',mode!='shell')
+  until(lambda:ev('return q('+json.dumps(a)+')?.closest(".taskLane")?.dataset.status==="done"'),'linha A confirmada')
+  if mode=='shell':kept=ev('return d.activeElement.matches('+json.dumps(btarget)+')',False)
+  else:kept=pick(btarget)
+  ok('R2-01 latência 800 ms, preserva '+mode,kept)
+  if mode in ('summary','command'):
+   ok('R2-01 mantém abertura original '+mode,ev('return q('+json.dumps(summary)+').parentElement.open')==(mode=='command'))
+  ok('R2-01 sem duplicar gravação '+mode,len([x for x in book()['items'] if x['id']==ids[0] and x['done'] and x['rev']==rev+1])==1)
+ # A resposta não deve apagar um novo filtro sem resultados nem deslocar seu controle.
+ a=sel('open');server.state.slow_task=True
+ ev('q('+json.dumps(a)+').focus()');b.key('space')
+ until(lambda:ev('return q('+json.dumps(a)+')?.disabled'),'gravação antes do novo filtro')
+ ev("q('.taskOptions').open=true;let f=q('#taskDue');f.focus();f.value='today';f.dispatchEvent(new Event('change',{bubbles:true}))")
+ until(lambda:ev("return !!q('#taskChangeStatus').textContent"),'confirmação sob o novo filtro')
+ ok('R2-01 respeita filtro alterado durante a gravação',pick('#taskDue') and ev("return !!q('.taskFilterEmpty')&&q('#taskDue').value==='today'"))
 def section_tests(empty=False):
  for key,next_action in [('task','newItem'),('goal','newItem'),('routine','routineNew'),('note','newNote')]:
   ev("q('.boardMast h1').focus();sc.scrollTop=0");b.key('Tab')
@@ -188,7 +222,7 @@ with tempfile.TemporaryDirectory() as profile:
   from webkit_driver import Browser,fun,P,S
   b=Browser(profile,width=w,height=height)
  try:
-  enter();openboard();toggle_twice();section_tests();note_tests();focus_tests();last_empty()
+  enter();openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty()
   ok('laboratório sem geração',not server.state.paint.provider_calls)
   if args.engine=='chromium':ok('Chromium sem erros de página',not b.send('errors'))
  finally:
