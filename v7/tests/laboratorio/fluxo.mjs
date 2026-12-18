@@ -54,9 +54,13 @@ for(const [label,viewport] of [['1440',{width:1440,height:900}],['390',{width:39
     const f=frame(page);const row=f.locator('.boardRecord:has-text("Pagar a conta de luz e água")');
     const link=row.locator('.boardLinkAction');
     await page.mouse.move(5,5);await f.locator('.boardMast h1').focus();await page.waitForTimeout(250);
-    const before=await link.evaluate(e=>getComputedStyle(e).opacity+' '+matchMedia('(hover:hover) and (pointer:fine) and (min-width:761px)').matches+' '+innerWidth);assert.equal(before.split(' ')[0],'0',before);
-    await link.focus();await page.waitForTimeout(200);
-    assert.equal(await link.evaluate(e=>getComputedStyle(e).opacity),'1');
+    const menu=row.locator('.taskActionsMenu'),toggle=menu.locator('summary');
+    assert.equal(await link.isVisible(),false);
+    await toggle.focus();await page.keyboard.press('Enter');
+    assert.equal(await link.isVisible(),true);
+    await link.focus();assert.equal(await link.evaluate(e=>getComputedStyle(e).opacity),'1');
+    await page.keyboard.press('Escape');assert.equal(await link.isVisible(),false);
+    assert.equal(await toggle.evaluate(e=>e===document.activeElement),true);
   });
   await step(label+' voltar retorna à Visão geral com a contagem atualizada',async()=>{
     await page.goBack();await settle(page);

@@ -274,7 +274,9 @@ await step('Quadrinho: retomar, trocar tema, gerar de novo e nomear sem antecipa
   assert.equal(await primary(),'Aplicar à obra');
   const theme=h.locator('.paintDialog input[name=subject]');
   await theme.fill('prédios');
-  assert.equal(await primary(),'Gerar nova prévia');
+  assert.equal(await primary(),'Aplicar à obra');
+  assert.equal(await h.locator('[data-paint=generate]').innerText(),'Gerar nova prévia');
+  assert.match(await status(h),/nova.*prévia|novas escolhas/);
   await theme.fill('natureza');
   assert.equal(await primary(),'Aplicar à obra');
   await theme.fill('árvores');
