@@ -275,7 +275,7 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
       const changed = enabled && [...Object.keys(choices),'subject'].some(k => (c[k] || '') !== (r.choice[k] || ''));
       const apply = button('apply', applyLabel, true);
       const generate = enabled ? button('generate', changed ? 'Gerar nova prévia' : 'Gerar outra prévia', false) : '';
-      if (enabled && !message) text += ' Gerar outra usa uma geração do limite diário e descarta esta prévia.';
+      if (enabled && !message) text += (changed?' Aplicar mantém a imagem já exibida. Para usar as novas escolhas, gere outra prévia.':'')+' Gerar outra usa uma geração do limite diário e descarta esta prévia.';
       actions = (apply + generate) + button('discard', 'Descartar prévia');
     } else {
       if (r && (status === 'refused' || status === 'failed')) text = text || failures[r.error_code] || failures.unavailable;

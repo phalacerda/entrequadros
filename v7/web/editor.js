@@ -1273,7 +1273,7 @@ modal.addEventListener('close',refreshReviewDay);
 
 function boardPage(){
  const b=board(view.boardId),list=itemsOf(b.id);
- const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal" data-paint-cover="'+esc(b.id)+'">'+boardCover(b)+'</div><div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+ '<details class="boardAdmin eqDisclosure"><summary>Opções do quadro</summary><div class="boardAdminBody">'+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+paintSlot('board',b.id)+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></details></div></div>';
+ const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal" data-paint-cover="'+esc(b.id)+'">'+boardCover(b)+'</div><div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+ '<details class="boardAdmin eqDisclosure"><summary>Opções do quadro</summary><div class="boardAdminBody">'+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></details>'+paintSlot('board',b.id)+'</div></div>';
  const group={goal:'Metas',note:'Notas'};
  const side=Object.keys(group).map(t=>{
   const items=list.filter(i=>i.type===t).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)),rows=items.map(row).join('');
@@ -3722,8 +3722,11 @@ function refreshPinStrip(){
   if(view.type!=='board')return;
   const former=page.querySelector('.fixedSection'),markup=fixedSection(view.boardId);
   const focused=former?.contains(document.activeElement)?document.activeElement.dataset.id:null;
+  const expanded=former?.open,wasSummary=former?.querySelector('summary')===document.activeElement;
   if(former)former.outerHTML=markup;
   else if(markup)page.querySelector('.boardMast')?.insertAdjacentHTML('afterend',markup);
+  const next=page.querySelector('.fixedSection');if(next&&expanded)next.open=true;
+  if(wasSummary)(next?.querySelector('summary')||page.querySelector('.boardMast h1'))?.focus({preventScroll:true});
   if(focused){
     const chip=page.querySelector('.fixedSection [data-id="'+CSS.escape(focused)+'"]');
     (chip||page.querySelector('.pinButton[data-id="'+CSS.escape(focused)+'"]'))?.focus({preventScroll:true});

@@ -115,7 +115,7 @@ export function mountOnboarding(root,{identity,rpc,save,complete}){
       <section role="tabpanel" id="pa-panel" class="paPanel" aria-labelledby="pa-tab-${active}">
         <div class="paPanelHead"><p class="paKicker">No quadro</p><h2 class="paPanelTitle">${esc(boards()[active].name)}</h2></div>
         <div id="pa-list"></div>
-        <div class="paSkip"><span>Tarefas e metas são opcionais neste passo.</span>${button('Ir à pintura','next','subtle')}</div>
+        <div class="paSkip"><span>Tarefas e metas são opcionais neste passo.</span>${button('Ir à pintura','skip','subtle')}</div>
         <div class="paForms">
           <form class="paCard" id="pa-task">
             <h3 class="paFormTitle">${icon('list-todo',20)}Tarefa</h3>${quick('Adicionar “'+idea()[0]+'”','task')}
@@ -140,8 +140,7 @@ export function mountOnboarding(root,{identity,rpc,save,complete}){
   }
   // Só consultar na passagem 3 → 4. O transporte limita a leitura a 15 s.
   // Sem confirmação, preservar os rascunhos e permitir repetir a transição.
-  async function openStudio(){
-    const next=get('[data-step-action=next]');
+  async function openStudio(next){
     saving=true;
     next.disabled=true;
     get('.paBody-3').inert=true;
@@ -159,7 +158,7 @@ export function mountOnboarding(root,{identity,rpc,save,complete}){
         get('[role=status]').textContent='';
         get('.paBody-3').inert=false;
         next.disabled=false;
-        error('Não foi possível conferir suas pinturas. Selecione “Continuar” para tentar de novo.',next);
+        error('Não foi possível conferir suas pinturas. Tente avançar novamente.',next);
       }
       return;
     }finally{saving=false;}
@@ -382,10 +381,10 @@ export function mountOnboarding(root,{identity,rpc,save,complete}){
     const [action,...parts]=ctl.dataset.stepAction.split('-');
     const key=parts.join('-');
     const i=Number(key);
-    if(action==='next'||action==='back'){
+    if(action==='next'||action==='skip'||action==='back'){
       if(draft())return;
       if(action==='next'&&!boards().length&&step===2)return error('Adicione pelo menos um quadro.',get('[name=name]'));
-      if(action==='next'&&step===3)return openStudio();
+      if((action==='next'||action==='skip')&&step===3)return openStudio(ctl);
       step+=action==='next'?1:-1;
       active=Math.min(active,Math.max(0,boards().length-1));
       render();

@@ -118,10 +118,10 @@ function cadernoSection() {
     return '<button type="button" role="tab" class="hpTab" id="hp-aba-'+key+'" data-quadro="'+key+'" aria-controls="hp-painel-quadro" aria-selected="'+(i===0)+'" tabindex="'+(i===0?0:-1)+'"><span class="hpDot plate-'+key+'" aria-hidden="true"></span>'+b.name+'</button>';}).join('');
   return '<section class="hpSection" id="caderno" aria-labelledby="quadros-titulo"><div class="frame">'+
     sectionLead('01','Quadros','quadros-titulo','Um quadro para cada parte da vida, com tudo no mesmo lugar.',
-      'Você começa com cinco quadros prontos para editar e cria outros quando quiser, do zero ou a partir de um modelo. Escolha um abaixo e veja tarefas, metas, rotinas e notas convivendo na mesma página.')+
+      'Há cinco sugestões de quadros. Escolha quais usar ou crie os seus, do zero ou a partir de um modelo. Escolha um abaixo e veja tarefas, metas, rotinas e notas convivendo na mesma página.')+
     '<div class="hpTabs" role="tablist" aria-label="Quadros de exemplo">'+tabs+'</div>'+
     '<div class="hpPlate hpAnatomy" id="hp-painel-quadro" role="tabpanel" tabindex="0" aria-labelledby="hp-aba-house">'+boardPanel(quadros[0])+'</div>'+
-    '<p class="hpFootnote">Exemplos sintéticos. Seus quadros começam com estes nomes e ilustrações, e você muda o que quiser.</p>'+
+    '<p class="hpFootnote">Os dados desta demonstração são fictícios. Você decide quais quadros levar para o seu caderno.</p>'+
   '</div></section>';
 }
 
