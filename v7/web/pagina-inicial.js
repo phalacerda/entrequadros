@@ -188,10 +188,10 @@ function privacidadeSection() {
   const medal = q=>'<li>'+seal(q.key,'hpMedal')+'<span>'+q.name+'</span></li>';
   return '<section class="hpSection" id="privacidade" aria-labelledby="contaedados-titulo"><div class="frame">'+
     sectionLead('04','Conta e dados','contaedados-titulo','Entra pouco, sai quando você quiser.',
-      'O Entrequadros pede só o que precisa para abrir seu caderno, e tudo o que você guarda pode ir com você.')+
+      'O Entrequadros pede só o que precisa para abrir seu caderno. Você pode levar uma cópia do caderno e do histórico das pinturas.')+
     '<div class="hpQuad">'+
       card('circle-user-round','Entrada com Google, só o necessário','Seu nome e seu e-mail abrem a conta. Nada de acesso ao Gmail ou ao Drive.')+
-      card('download','Cópias em JSON','Exporte o caderno e, separadamente, a cópia assinada das pinturas e do Diário. As imagens geradas com IA ficam fora das duas cópias.')+
+      card('download','Cópias em JSON','Exporte o caderno e, separadamente, uma cópia assinada do histórico das pinturas e do Diário. As imagens geradas com IA ficam fora das duas cópias.')+
       card('info','O que é pessoal fica com você','Tarefas, metas, rotinas, notas e o Diário da pintura nunca são enviados a modelos de IA.')+
       card('moon','Qualquer tela, claro ou escuro','Computador ou celular, com barra inferior no app. Teclado do começo ao fim, tema claro ou escuro, contraste confortável e respeito a quem prefere menos movimento.')+
     '</div>'+
