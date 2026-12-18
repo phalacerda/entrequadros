@@ -115,6 +115,7 @@ export function mountOnboarding(root,{identity,rpc,save,complete}){
       <section role="tabpanel" id="pa-panel" class="paPanel" aria-labelledby="pa-tab-${active}">
         <div class="paPanelHead"><p class="paKicker">No quadro</p><h2 class="paPanelTitle">${esc(boards()[active].name)}</h2></div>
         <div id="pa-list"></div>
+        <div class="paSkip"><span>Tarefas e metas são opcionais neste passo.</span>${button('Ir à pintura','next','subtle')}</div>
         <div class="paForms">
           <form class="paCard" id="pa-task">
             <h3 class="paFormTitle">${icon('list-todo',20)}Tarefa</h3>${quick('Adicionar “'+idea()[0]+'”','task')}
@@ -168,7 +169,7 @@ export function mountOnboarding(root,{identity,rpc,save,complete}){
     if(!rpc||paintings.length)return '';
     return `<section class="paCard paRestore">
       <h2 class="paCardTitle">Já tem uma cópia de pinturas?</h2>
-      <p>Restaure as pinturas e o diário desta conta antes de criar o caderno.</p>
+      <p>Escolha o JSON assinado das pinturas e do diário desta conta, não o JSON do caderno. As imagens de IA não fazem parte da cópia.</p>
       <input type="file" id="pa-art-file" accept=".json,application/json" hidden>
       ${button('Restaurar cópia de pinturas','art-pick')}
       <dialog id="pa-art-dialog" aria-labelledby="pa-art-dialog-title" aria-describedby="pa-art-summary">
@@ -312,7 +313,7 @@ export function mountOnboarding(root,{identity,rpc,save,complete}){
       <h1 tabindex="-1">${heading}</h1><p class="paLead">${resumed?'Confira sua pintura e os quadros do novo caderno.':leads[step-1]}</p></div>
       <div class="paBody paBody-${step}">${[first,extra,tasks,last][step-1]()}</div>
       <p role="alert" tabindex="-1"></p><p role="status"></p>
-      <div class="actions paNav">${step>1?button('Voltar','back','quiet paBack',icon('chevron-left',18)):''}
+      <div class="actions paNav${step===4?' paFinish':''}">${step>1?button('Voltar','back','quiet paBack',icon('chevron-left',18)):''}
         ${step===4?`<button class="btn strong" form="pa-paint">Criar meu caderno${icon('check',18)}</button>`:button('Continuar','next','strong',
           '',icon('arrow-right',18))}</div>`;
     if(step===2||step===3)list();

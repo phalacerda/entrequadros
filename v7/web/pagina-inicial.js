@@ -191,12 +191,12 @@ function privacidadeSection() {
       'O Entrequadros pede só o que precisa para abrir seu caderno, e tudo o que você guarda pode ir com você.')+
     '<div class="hpQuad">'+
       card('circle-user-round','Entrada com Google, só o necessário','Seu nome e seu e-mail abrem a conta. Nada de acesso ao Gmail ou ao Drive.')+
-      card('download','Cópias em JSON','Em Minha conta, exporte e restaure o caderno inteiro em JSON, e guarde uma cópia particular e assinada das pinturas e do Diário.')+
+      card('download','Cópias em JSON','Exporte o caderno e, separadamente, a cópia assinada das pinturas e do Diário. As imagens geradas com IA ficam fora das duas cópias.')+
       card('info','O que é pessoal fica com você','Tarefas, metas, rotinas, notas e o Diário da pintura nunca são enviados a modelos de IA.')+
       card('moon','Qualquer tela, claro ou escuro','Computador ou celular, com barra inferior no app. Teclado do começo ao fim, tema claro ou escuro, contraste confortável e respeito a quem prefere menos movimento.')+
     '</div>'+
-    '<div class="hpPlate hpInvite"><ul class="hpMedals" aria-label="Os cinco quadros iniciais">'+['bed','house','cups','leaf','lamp'].map(k=>medal(quadros.find(q=>q.key===k))).join('')+'</ul>'+
-      '<h2>Comece pelos cinco quadros. O resto vem com o uso.</h2>'+
+    '<div class="hpPlate hpInvite"><ul class="hpMedals" aria-label="Cinco sugestões de quadros">'+['bed','house','cups','leaf','lamp'].map(k=>medal(quadros.find(q=>q.key===k))).join('')+'</ul>'+
+      '<h2>Escolha os quadros que fazem sentido para você.</h2>'+
       '<div class="actions"><a class="btn strong" href="/quadros">Abrir meus quadros '+arrow+'</a><a class="btn subtle" href="/entrar">Entrar com Google</a></div></div>'+
   '</div></section>';
 }
@@ -208,6 +208,7 @@ export function homeMarkup() {
       '<h1 id="hp-titulo">Cada parte da vida num quadro. Cada passo, <em>uma pincelada</em>.</h1>'+
       '<p class="hpLede">Organize tarefas, metas, rotinas e notas em quadros para a casa, o trabalho e o que mais importar. O que você conclui dá forma, aos poucos, a uma pintura particular no Ateliê, sem sequências para manter e sem perder nada quando você se afasta.</p>'+
       '<div class="actions"><a class="btn strong" href="/quadros">Abrir meu caderno '+arrow+'</a><a class="btn subtle" href="#caderno">Explorar funcionalidades</a></div>'+
+      '<nav class="hpShortcuts" aria-label="Conheça o site"><a href="#atelie">Demonstração do Ateliê</a><a href="#privacidade">Privacidade e dados</a></nav>'+
       '<div class="hpDiptych">'+
         '<div class="hpLeaf"><p class="hpLabel">Caderno · Quadro Casa</p>'+heroBoard()+'</div>'+
         '<div class="hpLeaf"><p class="hpLabel">Ateliê · Meu Quadrinho</p>'+heroAtelier()+'</div>'+

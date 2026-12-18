@@ -203,3 +203,5 @@
   .hpChoice span{padding:8px 14px}
 }
 @media(prefers-reduced-motion:reduce){.hpTab,.hpChoice span{transition:none}}
+
+.hpShortcuts{display:none}@media(max-width:820px){.hpShortcuts{display:flex;gap:.25rem 1rem;flex-wrap:wrap;align-items:center}.hpShortcuts a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:.2em;color:inherit}}
