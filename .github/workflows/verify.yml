@@ -40,3 +40,6 @@ jobs:
           curl -fsS http://127.0.0.1:8420/entrar >/dev/null
           node v7/tests/laboratorio/fluxo.mjs
           node v7/tests/laboratorio/pinturas.mjs
+          for width in 320 390 1280; do
+            python3 v7/tests/browser/auditoria_r2.py "$width" --engine chromium
+          done

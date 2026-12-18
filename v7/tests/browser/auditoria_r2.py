@@ -1,0 +1,196 @@
+"""Aceite R2: uma jornada, dois motores. Só dados fictícios e servidores em loopback.
+python3 v7/tests/browser/auditoria_r2.py 390 [--engine webkit|chromium] [--out DIR]
+"""
+import argparse, json, sys, subprocess, tempfile, threading, time, uuid
+from datetime import date,timedelta
+from pathlib import Path
+HERE=Path(__file__).resolve().parent
+sys.path[:0]=[str(HERE.parent/'laboratorio'),str(HERE/'base')]
+import servidor
+arg=argparse.ArgumentParser(description=__doc__)
+arg.add_argument('width',type=int,choices=[320,390,1280]);arg.add_argument('--engine',choices=['webkit','chromium'],default='webkit');arg.add_argument('--out',type=Path)
+args=arg.parse_args(); w=args.width; height=900 if w>820 else 844; D=args.out
+if D:D.mkdir(parents=True,exist_ok=True)
+server=servidor.ThreadingHTTPServer(('127.0.0.1',0),servidor.Handler)
+base='http://127.0.0.1:'+str(server.server_port);server.state=servidor.State(base)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+book=lambda:server.state.data['a']['snapshot']
+bid=next(x['id'] for x in book()['boards'] if x['name']=='Casa')
+board='/quadros?quadro='+bid
+title='Caderno de campo: observações sobre a visita ao acervo e encaminhamentos para a próxima reunião de trabalho'
+noteID=str(uuid.uuid5(uuid.NAMESPACE_URL,'ensaio-r2-nota'))
+def populate():
+ s=book();s['items']=[i for i in s['items'] if i['boardId']!=bid]
+ common=dict(boardId=bid,rev=1,createdAt='2026-12-09T09:00:00.000Z',pinned=False,date='',links=[],subtasks=[])
+ for i in range(24):
+  s['items'].append(dict(common,id=str(uuid.uuid5(uuid.NAMESPACE_URL,'ensaio-r2-tarefa'+str(i))),type='task',title='Item %02d: conferir a ficha do acervo'%i,updatedAt='2026-12-10T09:%02d:00.000Z'%(59-i),done=i>=20))
+ s['items'].append(dict(common,id=noteID,type='note',title=title,updatedAt='2026-12-11T10:00:00.000Z',body='# Visita ao acervo\n\n'+'\n\n'.join('Parágrafo: observação sintética do acervo e dos próximos passos.' for _ in range(90))))
+def available_tasks():return [i for i in book()['items'] if i['type']=='task' and not i['done']]
+def mark_all():
+ with server.state.lock:
+  for i in available_tasks():i['done']=True
+populate()
+class Chromium:
+ def __init__(self):
+  self.p=subprocess.Popen(['node',str(HERE/'chromium-driver.cjs'),base,str(w),str(height)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+  self.version=json.loads(self.p.stdout.readline())['version']
+ def send(self,cmd,arg=None):
+  self.p.stdin.write(json.dumps([cmd,arg])+'\n');self.p.stdin.flush()
+  r=json.loads(self.p.stdout.readline())
+  if 'error' in r:raise AssertionError(r['error'])
+  return r.get('val')
+ def js(self,expr):return self.send('js',expr)
+ def pump(self,s):time.sleep(s)
+ def key(self,k):self.send('key',k)
+ def png(self,p):self.send('png',str(p))
+ def close(self):
+  if self.p.poll() is None:
+   self.send('end');self.p.stdin.close();self.p.wait(20)
+def go(path):
+ if args.engine=='chromium':b.send('go',path)
+ else:fun(b.web,'webkit_web_view_load_uri',None,P,S)(b.view,(base+path).encode())
+ b.pump(.38)
+def ev(js,frame=True):
+ doc="document.querySelector('iframe')?.contentDocument" if frame else 'document'
+ return b.js("(()=>{const d="+doc+";if(!d)return null;const q=s=>d.querySelector(s),qa=s=>[...d.querySelectorAll(s)],sc=q('#scroll');"+js+"})()")
+def click(sel,frame=True):
+ if not ev('let el=q('+json.dumps(sel)+');if(!el||!el.getClientRects().length)return false;el.click();return true',frame):
+  raise AssertionError('controle ausente: '+sel)
+def tap(sel):
+ if args.engine=='chromium' and w<700:b.send('tap',sel)
+ else:click(sel)
+def until(condition,desc):
+ for _ in range(75):
+  try:
+   if condition():return
+  except AssertionError as error:
+   if 'Execution context was destroyed' not in str(error):raise
+  b.pump(.10)
+ raise AssertionError('tempo excedido: '+desc)
+def wait(sel):until(lambda:ev('return !!q('+json.dumps(sel)+')?.getClientRects().length'),sel)
+def pick(f):
+ return ev('return d.activeElement.matches('+json.dumps(f)+')')
+checks={};measure={}
+def ok(k,v):
+ print(k,v,flush=True);checks[k]=bool(v);assert v,k
+def shot(name):
+ if D:b.png(D/(str(w)+'-'+name+'.png'))
+def enter():
+ go('/entrar')
+ if args.engine=='chromium':
+  b.send('outerButton','Continuar com Google');b.send('outerButton','Caderno sintético A');wait('.tile');return
+ def by_text(s):
+  return ev("let e=qa('button,a').find(e=>e.innerText.trim()==="+json.dumps(s)+");if(!e)return false;e.click();return true",False)
+ until(lambda:by_text('Continuar com Google'),'entrar');until(lambda:by_text('Caderno sintético A'),'acessar perfil sintético');wait('.tile')
+def openboard():
+ go(board);wait('input[data-a="toggleTask"]')
+def status_filter(status):
+ ev("const f=q('#taskStatus');f.value="+json.dumps(status)+";f.dispatchEvent(new Event('change',{bubbles:true}))")
+def sel(status):return '.taskLane[data-status="'+status+'"] input[data-a="toggleTask"]'
+def toggle_twice():
+ ids=ev("return qa("+json.dumps(sel('open'))+").slice(0,3).map(e=>e.dataset.id)")
+ ev("q("+json.dumps(sel('open'))+").focus();sc.scrollTop=0")
+ for n in range(2):
+  old=ev('return sc.scrollTop')
+  b.key('space');expected=ids[n+1]
+  until(lambda:ev('return d.activeElement.dataset.id')==expected,'foco na linha vizinha '+str(n))
+  delta=abs(ev('return sc.scrollTop')-old);measure['deslocamento-'+str(n+1)]=delta
+  ok('R2-01 conclusão consecutiva '+str(n+1),delta<135 and ev("return d.activeElement.closest('.taskLane').dataset.status==='open'"))
+ ok('R2-01 mensagem e localização',ev("return q('#taskChangeStatus').textContent.includes('Concluída')&&!q('[data-a=locateTaskChange]').hidden"))
+ click('[data-a=locateTaskChange]');ok('R2-01 localização é intencional',ev('return d.activeElement.dataset.id')==ids[1])
+ b.key('space');until(lambda:pick('.taskLane[data-status=done] input') and ev('return d.activeElement.dataset.id')!=ids[1],'reabertura na origem')
+ ok('R2-01 reabre sem seguir ao outro grupo',ev("return q('#taskChangeStatus').textContent.includes('Reaberta')"))
+ click('[data-a=taskView][data-id=columns]');status_filter('open')
+ ev("q("+json.dumps(sel('open'))+").focus()");b.key('space')
+ until(lambda:ev("return q('#taskChangeStatus').textContent.includes('Concluída')"),'Colunas/Abertas')
+ ok('R2-01 colunas, filtro e foco local',pick(sel('open')) and ev("return q('.taskLanes').dataset.layout==='columns'"))
+def section_tests(empty=False):
+ for key,next_action in [('task','newItem'),('goal','newItem'),('routine','routineNew'),('note','newNote')]:
+  ev("q('.boardMast h1').focus();sc.scrollTop=0");b.key('Tab')
+  ok('R2-02 atalho antes dos itens '+key+str(empty),pick('.boardJump summary'))
+  b.key('Return');wait('.boardJump[open] nav')
+  if key=='task':b.key('Tab');b.key('Return')
+  else:tap('[data-a=boardSection][data-id="'+key+'"]')
+  until(lambda:pick('[data-type="'+key+'"] .sectionHead h2'),key)
+  ok('R2-02 foco e rolagem '+key+str(empty),ev("let r=d.activeElement.getBoundingClientRect(),s=sc.getBoundingClientRect();return r.top>=s.top-2&&r.bottom<=s.bottom"))
+  b.key('Tab');ok('R2-02 próximo controle '+key+str(empty),pick('[data-type="'+key+'"] [data-a="'+next_action+'"]'))
+ if not empty:shot('atalho-notas')
+def note_tests():
+ click('[data-a=openNote][data-id="'+noteID+'"]');wait('#nb')
+ for label,st in [('longo',title),('palavra','X'*120),('curto','Acervo'),('vazio','')]:
+  ev("let t=q('#nt');t.value="+json.dumps(st)+";t.dispatchEvent(new Event('input',{bubbles:true}));q('#nb').focus();q('#nb').setSelectionRange(50,91);q('#nb').scrollTop=185;")
+  before=ev("let a=q('#nb');return [a.selectionStart,a.selectionEnd,a.scrollTop]")
+  click('#mdPreviewTab');wait('#noteReadingTitle')
+  data=ev("let h=q('#noteReadingTitle');return {text:h.textContent,h:h.offsetHeight,w:h.clientWidth,sw:h.scrollWidth,lh:parseFloat(d.defaultView.getComputedStyle(h).lineHeight),wide:sc.scrollWidth-sc.clientWidth,field:q('#nt').hidden}")
+  measure['titulo-'+label]=data
+  ok('R2-03 leitura '+label,data['text']==(st or 'Nota sem título') and data['sw']<=data['w']+1 and data['wide']<=1 and data['field'] and (label not in ['longo','palavra'] or data['h']>2*data['lh']))
+  if label=='longo':
+   ok('R2-03 título principal único e seção de leitura subordinada',ev("return qa('.editor h1:not([hidden])').length===1&&q('#noteReadingTitle').tagName==='H1'&&q('#mdPreview h2')?.textContent==='Visita ao acervo'"))
+   shot('leitura-clara')
+  click('#mdWriteTab')
+  ok('R2-03 preserva seleção/rolagem '+label,ev("let a=q('#nb');return [a.selectionStart,a.selectionEnd,a.scrollTop]")==before)
+ # Tema escuro e persistência da nota sem título (o texto continua salvo).
+ until(lambda:ev("return q('#status').textContent==='Salvo na conta'"),'salvamento de nota')
+ click('[data-act=tema]',False);b.pump(.2);go(board);wait('[data-a=openNote]');click('[data-a=openNote][data-id="'+noteID+'"]');wait('#nb');click('#mdPreviewTab')
+ ok('R2-03 releitura escura sem perda',ev("return !q('#noteReadingTitle').hidden&&q('#noteReadingTitle').textContent==='Nota sem título'&&q('#mdPreview').textContent.includes('observação sintética')") and ev("return q('.q7App').dataset.theme==='dark'",False))
+ shot('leitura-escura')
+def capture_name(label):
+ ev("q('dialog input[name=title]').value="+json.dumps(label)+";q('dialog select[name=boardId]').value="+json.dumps(bid))
+def focus_tests():
+ mark_all();go('/foco');start='[data-a=focusCaptureTask]';wait(start);tap(start);wait('dialog form');capture_name('Não gravar')
+ click('dialog [data-a=close]');ok('R2-04 cancelar não cria',not available_tasks())
+ tap(start);wait('dialog form');capture_name('Passo criado no Foco');click('dialog [type=submit]');wait('.dayChoiceRemove')
+ ok('R2-04 escolha sem reencontrar e sem prazo',len(available_tasks())==1 and not available_tasks()[0]['date'] and ev("return q('.dayChoiceRow').textContent.includes('Passo criado no Foco')"))
+ shot('foco-hoje');tap('.dayChoiceRemove');until(lambda:not ev("return !!q('.dayChoiceRemove')"),'retirar');ok('R2-04 retirar não conclui',len(available_tasks())==1)
+ mark_all();go('/foco');wait(start);tap(start);wait('dialog form');capture_name('Etapa parcial')
+ # Simula uma falha pontual ao escrever a escolha local, depois da gravação da tarefa.
+ ev("""const win=d.defaultView,p=win.IDBObjectStore.prototype,orig=p.put;
+ p.put=function(v,...rest){if(this.name==='contas'&&v?.ids?.length&&this.transaction.db.name==='entrequadros.escolhas-hoje.v1'){p.put=orig;throw Error('indisponibilidade sintética');}return orig.call(this,v,...rest)}""")
+ click('dialog [type=submit]');wait('#notice button')
+ pid=available_tasks()[0]['id'];rev=available_tasks()[0]['rev']
+ ok('R2-04 falha parcial é explícita',len(available_tasks())==1 and ev("return q('#notice').textContent.includes('Tarefa guardada')&&q('#notice').textContent.includes('não foi confirmada')"))
+ tap('#notice button');wait('.dayChoiceRemove');ok('R2-04 repetir só a seleção',len(available_tasks())==1 and available_tasks()[0]['id']==pid and available_tasks()[0]['rev']==rev and ev('return q(".dayChoiceRemove").dataset.id')==pid)
+ tap('.dayChoiceRemove');until(lambda:not ev("return !!q('.dayChoiceRemove')"),'retirar')
+ go('/quadros');wait('[data-a=captureTask]');click('[data-a=captureTask]');wait('dialog form');capture_name('Captura de visão geral');click('dialog [type=submit]');wait('[data-a=capturedTask]')
+ go('/foco');wait('[data-a=focusChooseTask]');ok('R2-04 captura genérica não escolhe para hoje',len(available_tasks())==2 and not ev("return !!q('.dayChoiceRemove')"))
+ # Se a data confirmada muda após abrir a folha, não escolher silenciosamente o novo dia.
+ mark_all();go('/foco');wait(start);tap(start);wait('dialog form');capture_name('Virada de dia')
+ old_date=servidor.today(); next_day=(date.fromisoformat(old_date)+timedelta(days=1)).isoformat()
+ events=len(server.state.data['a']['events'])
+ click('dialog [data-a=addDate]');ev("q('dialog input[name=date]').value="+json.dumps(next_day))
+ with server.state.lock:servidor.today=lambda:next_day
+ click('dialog [type=submit]');wait('#notice button')
+ ok('R2-04 virada do dia pede novo gesto',ev("return q('#notice').textContent.includes('O dia mudou')&&!q('.dayChoiceRow')"))
+ tap('#notice button');wait('.dayChoiceRemove');one=available_tasks()
+ ok('R2-04 novo dia sem duplicar nem alterar prazo/pinceladas',len(one)==1 and one[0]['date']==next_day and len(server.state.data['a']['events'])==events)
+def last_empty():
+ mark_all();s=book()
+ # Quadro vazio, título longo, e depois uma única tarefa no grupo de origem.
+ with server.state.lock:
+  s['boards']=list(s['boards'])
+  next(b for b in s['boards'] if b['id']==bid)['name']='Acervo '+('regional '*8)
+  only=next(i for i in s['items'] if i['boardId']==bid and i['type']=='task');single=only['id']
+  s['items']=[i for i in s['items'] if i['boardId']!=bid]
+ go(board);wait('.boardMast h1');section_tests(True)
+ ok('R2-02 vazio / nome longo sem overflow',ev("return sc.scrollWidth<=sc.clientWidth+1"))
+ with server.state.lock:
+  only['done']=False;s['items'].append(only)
+ openboard();ev("q('input[data-a=toggleTask]').focus()");b.key('space')
+ until(lambda:pick('.taskLane[data-status=open] h3'),'título do último grupo')
+ ok('R2-01 última tarefa, grupo vazio',ev("return !!q('.taskLane[data-status=open] .taskLaneEmpty')"))
+ click('[data-a=locateTaskChange]');ok('R2-01 reencontra último item',ev('return d.activeElement.dataset.id')==single)
+ status_filter('done');ev("q('input[data-a=toggleTask]').focus()");b.key('space')
+ until(lambda:pick('.taskLane[data-status=done] h3'),'última concluída no filtro')
+ ok('R2-01 última concluída em Concluídas',ev("return !q('.taskLane[data-status=done] input')"))
+with tempfile.TemporaryDirectory() as profile:
+ if args.engine=='chromium':b=Chromium()
+ else:
+  from webkit_driver import Browser,fun,P,S
+  b=Browser(profile,width=w,height=height)
+ try:
+  enter();openboard();toggle_twice();section_tests();note_tests();focus_tests();last_empty()
+  ok('laboratório sem geração',not server.state.paint.provider_calls)
+  if args.engine=='chromium':ok('Chromium sem erros de página',not b.send('errors'))
+ finally:
+  if D:(D/('resultados-'+str(w)+'.json')).write_text(json.dumps(dict(engine=b.version,checks=checks,medidas=measure),indent=2,ensure_ascii=False))
+  b.close();server.shutdown()

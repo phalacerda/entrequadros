@@ -580,3 +580,12 @@ details.fixedSection.eqDisclosure{display:block}.fixedSection.eqDisclosure>summa
 .boardTask .boardCheck{min-width:44px;min-height:44px}.boardTask .boardCheck input{margin:0}
 .boardTask .taskActionsMenu{margin-left:8px}.boardMain .taskOrganizer{margin-block:4px}.boardTask .itemMeta:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.eqDisclosure *,.overview .tile,.boardMast .heroActions *{scroll-behavior:auto;transition:none}}
+
+/* Atalhos locais sem acrescentar uma barra fixa ao caderno. */
+.boardJump nav{display:flex;flex-wrap:wrap;gap:.2rem;max-width:22rem;margin:0 0 .35rem}
+.boardJump summary{white-space:nowrap}
+.boardJump[open]{flex-basis:100%}
+.boardPanel .sectionHead h2,.taskLaneHead h3{scroll-margin-block-start:.75rem}
+.taskChangeFeedback{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.taskChangeFeedback button{color:var(--green);text-decoration:underline;text-underline-offset:.2em}
+.editor #noteReadingTitle{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px 1px}
