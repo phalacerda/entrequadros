@@ -707,12 +707,12 @@ dialog:has(.reflectionForm) {
   .boardMast .boardSeal .engraving{width:150px}
   .boardMast .heroActions{margin-left:0;flex-wrap:wrap}
 }
-/* Ações de manutenção por item aparecem ao passar o mouse ou com o foco do teclado; toque mantém tudo visível */
+/* Tarefas usam a abertura nativa de <details>: suas ações ficam opacas ao abrir.
+   Metas e notas mantêm a transição ao passar o mouse, mas o foco do teclado não espera. */
 @media (hover:hover) and (pointer:fine) and (min-width:761px){
-  .boardRecord .boardItemActions :is(.moveTaskAction,.boardLinkAction,.itemTools .ib:not([aria-pressed=true])),
-  .boardGoal .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:0;transition:opacity .12s}
-  .boardRecord:is(:hover,:focus-within) .boardItemActions :is(.moveTaskAction,.boardLinkAction,.itemTools .ib:not([aria-pressed=true])),
-  .boardGoal:is(:hover,:focus-within) .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:1}
+  :is(.boardNote,.boardGoal) .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:0;transition:opacity .12s}
+  :is(.boardNote,.boardGoal):hover .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:1}
+  :is(.boardNote,.boardGoal):focus-within .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:1;transition:none}
 }
 @media (prefers-reduced-motion:reduce){.boardItemActions *{transition:none!important}.overview .tile{transition:none}}
 .boardColumns .boardPanel .sectionHead button.primary{background:var(--green);color:var(--greenText);border:1px solid var(--green);min-height:40px}
@@ -809,7 +809,6 @@ dialog .actions button:not(.primary):not(.destructive):hover{border-color:var(--
  .boardMast~details.fixedSection{display:block;margin:0;padding:0}.boardMast~details.fixedSection>summary{min-height:44px}
 }
 
-.boardRecord .taskActionsMenu[open] .boardItemActions :is(.moveTaskAction,.boardLinkAction,.itemTools .ib){opacity:1}
 @media(max-width:650px){.overview .homeArtwork.homeArtwork[data-state]{grid-template-columns:minmax(65px,25%) minmax(0,1fr);gap:10px}.overview .homeArtwork.homeArtwork .homeArtThumb{margin:0}.overview .homeArtwork .homeArtTitle{overflow-wrap:anywhere}}
 /* Com 200% de zoom em tela estreita, as ferramentas e metadados quebram de linha em vez de sair do quadro. */
 @media(max-width:260px){

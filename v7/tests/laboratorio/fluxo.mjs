@@ -58,9 +58,21 @@ for(const [label,viewport] of [['1440',{width:1440,height:900}],['390',{width:39
     assert.equal(await link.isVisible(),false);
     await toggle.focus();await page.keyboard.press('Enter');
     assert.equal(await link.isVisible(),true);
-    await link.focus();assert.equal(await link.evaluate(e=>getComputedStyle(e).opacity),'1');
+    const tools=menu.locator('.boardItemActions button');
+    assert.deepEqual(await tools.evaluateAll(list=>list.map(e=>getComputedStyle(e).opacity)),['1','1','1','1'],
+      'todos os comandos estão opacos assim que o menu abre, sem esperar animação');
+    await page.keyboard.press('Tab');
+    assert.equal(await tools.first().evaluate(e=>e===document.activeElement),true);
+    await page.keyboard.press('Tab');
+    assert.equal(await link.evaluate(e=>e===document.activeElement&&getComputedStyle(e).opacity==='1'),true);
     await page.keyboard.press('Escape');assert.equal(await link.isVisible(),false);
     assert.equal(await toggle.evaluate(e=>e===document.activeElement),true);
+    for(const type of ['.boardGoal','.boardNote']){
+      const card=f.locator(type).first(),action=card.locator('.boardLinkAction');
+      await card.locator('a.grow').focus();
+      assert.deepEqual(await action.evaluate(e=>[getComputedStyle(e).opacity,getComputedStyle(e).transitionDuration]),
+        ['1','0s'],'a revelação por foco é instantânea em '+type);
+    }
   });
   await step(label+' voltar retorna à Visão geral com a contagem atualizada',async()=>{
     await page.goBack();await settle(page);
