@@ -1216,7 +1216,7 @@ function boardReviewPage(){
     '<p class="reviewBoardName">'+esc(b.name)+'</p><h1 id="reviewHeading" tabindex="-1">Revisão do quadro</h1>'+
     '<p class="reviewWindow">'+period+'</p></div></div></header>'+reviewTasks(p)+reviewRoutines(p)+reviewGoals(p)+
     '<section id="reviewReflection" class="reviewSection reviewReflection" data-review-section="reflection" aria-labelledby="reviewReflectionTitle">'+
-    '<div class="reviewSectionHead"><h2 id="reviewReflectionTitle" tabindex="-1">Reflexão</h2></div><p>Guarde uma observação desta revisão como nota em '+esc(b.name)+'.</p>'+
+    '<div class="reviewSectionHead"><h2 id="reviewReflectionTitle" tabindex="-1">Reflexão</h2></div><p>'+(!itemsOf(b.id).length&&!routinesIn(b.id).length?'Seu quadro ainda está vazio. Você pode começar registrando o que quer cuidar nele. ':'')+'O que você escrever ficará em Notas do quadro '+esc(b.name)+', e não no Diário da pintura.</p>'+
     btn('writeReflection','Escrever reflexão','secondary',b.id,'write')+reviewNotes(b.id)+'</section></section>';
 }
 function captureReviewBlocks(){
@@ -4084,7 +4084,7 @@ function calendarLayout(){
   for(let n=1;n<=calendarMonthLength(year,month);n++){
     const day=calKey(year,month,n),entries=byDay.get(day)||[],isChosen=day===chosen;
     const marks=['task','goal'].filter(type=>entries.some(e=>e.type===type)).map(icon).join('');
-    const label=calWeek[RoutineTime.weekday(day)]+', '+RoutineTime.label('daily',day)+(entries.length?', '+entries.length+(entries.length===1?' item':' itens'):'');
+    const label=calWeek[RoutineTime.weekday(day)]+', '+RoutineTime.label('daily',day)+', '+entries.length+(entries.length===1?' item':' itens');
     cells.push('<td role="gridcell" aria-selected="'+isChosen+'"><button class="cal-day" type="button" data-a="calDay" data-id="'+day+'" aria-label="'+esc(label)+'" tabindex="'+(day===(chosen||start)?'0':'-1')+'"'+(day===today?' aria-current="date"':'')+'>'+n+'<span class="cal-marks" aria-hidden="true">'+marks+'</span></button></td>');
   }
   while(cells.length%7)cells.push('<td></td>');
@@ -4100,7 +4100,7 @@ function calendarLayout(){
     return navAnchor(workspaceHref(e.boardId,e.id),'detailOpen',e.id,'result',icon(e.type)+'<span><strong>'+esc(nameOf(e))+'</strong><small>'+esc(labels[e.type]+state+' · '+(board(e.boardId)?.name||''))+'</small></span>');
   }).join('');
   const heading=chosen?calCap(calWeek[RoutineTime.weekday(chosen)])+', '+RoutineTime.label('daily',chosen).split(' de ').slice(0,2).join(' de '):'Agenda do dia';
-  return '<div class="cal-layout" data-clock="'+(today||'')+'"><section class="cal-paper" aria-labelledby="calMonth"><div class="cal-bar"><h2 id="calMonth" aria-live="polite">'+esc(monthLabel)+'</h2><div class="cal-controls">'+controls+'</div></div>'+warning+'<table class="cal-grid" role="grid" aria-labelledby="calMonth"><thead><tr>'+calWeek.map((d,i)=>'<th scope="col" abbr="'+d+'">'+calAbbr[i]+'</th>').join('')+'</tr></thead><tbody>'+gridRows+'</tbody></table></section><section class="cal-agenda" aria-labelledby="calAgenda"><h2 id="calAgenda">'+esc(heading)+'</h2>'+(agenda||'<p class="cal-empty">'+(chosen?'Nenhum item com data neste dia.':'Selecione uma data para consultar os prazos.')+'</p>')+'</section></div>';
+  return '<div class="cal-layout" data-clock="'+(today||'')+'"><section class="cal-paper" aria-labelledby="calMonth"><div class="cal-bar"><h2 id="calMonth" aria-live="polite">'+esc(monthLabel)+'</h2><div class="cal-controls">'+controls+'</div></div>'+warning+'<table class="cal-grid" role="grid" aria-labelledby="calMonth"><thead><tr>'+calWeek.map((d,i)=>'<th scope="col" abbr="'+d+'">'+calAbbr[i]+'</th>').join('')+'</tr></thead><tbody>'+gridRows+'</tbody></table>'+(chosen?btn('calAgendaJump','Ver agenda do dia ('+list.length+')','ghost'):'')+'</section><section class="cal-agenda" aria-labelledby="calAgenda"><h2 id="calAgenda" tabindex="-1">'+esc(heading)+'</h2><p class="calDayCount">'+(chosen?(list.length===1?'1 item':list.length+' itens'):'')+'</p>'+(agenda||'<p class="cal-empty">'+(chosen?'Nenhum item com data neste dia.':'Selecione uma data para consultar os prazos.')+'</p>')+(chosen?btn('calGridJump','Voltar à data selecionada','ghost'):'')+'</section></div>';
 }
 function calendarPage(){return headline('Calendário')+calendarLayout()}
 function refreshCalendarClock(force=false){
@@ -4161,6 +4161,8 @@ async function ancillaryAction(action,id,element){
     }
     return true;
   }
+  if(action==='calAgendaJump'){$('#calAgenda')?.focus();return true}
+  if(action==='calGridJump'){page.querySelector('.cal-day[tabindex="0"]')?.focus();return true}
   if(action==='calDay'){if(RoutineTime.isDay(id))calSelect(id);return true}
   if(action==='calPrev'||action==='calNext'){
     const next=calShiftMonth(view.calDay||routineAccountDay()||view.calReference,action==='calNext'?1:-1);

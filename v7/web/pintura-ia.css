@@ -136,3 +136,6 @@
 .paintArt>svg{display:block;width:100%;height:auto;max-width:100%}
 .paintSlot:empty{display:none}
 .q7App .paintSlot{margin-top:10px}
+
+@media(max-width:560px){.paintDialog .paintCompare{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}.paintCompare figure{overflow-wrap:anywhere}.paintCompare .paintFrame{min-height:64px}.paintDialog :is(input,button,summary){scroll-margin-block:12px var(--pd-foot)}}
+@media(max-width:379.98px){.paintDialog .paintActions{position:static}.paintDialog,.q7App .paintDialog{--pd-foot:8px}}

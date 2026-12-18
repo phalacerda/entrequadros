@@ -7,6 +7,7 @@ const atelier=['/quadrinho','Meu Quadrinho','Quadrinho','palette'];
 const diary=['/diario','Diário da pintura','Diário','book-open'];
 const gallery=['/galeria','Galeria','Galeria','images'];
 const account=['/conta','Minha conta','Conta','circle-user-round'];
+const search=['/quadros?visao=busca','Buscar no caderno','Buscar','search'];
 const destinations=[home,focus,calendar,atelier,diary,gallery,account];
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hrefBoard=id=>'/quadros?'+new URLSearchParams({quadro:id});
@@ -22,7 +23,7 @@ export function mountCadernoShell(host){
     '<a class="mobileDest" href="'+href+'"'+(short==='Início'?' aria-label="Início · Visão geral"':'')+'>'+icon(symbol)+short+'</a>').join('');
   root.innerHTML='<div id="layout"><aside id="rail" aria-label="Barra lateral"><a class="brand railBrand" href="/quadros" aria-label="Entrequadros, Visão geral">'+brand+
     '</a><nav class="homeNavGroup" aria-label="Início">'+navLink(home)+'</nav>'+
-    group('Caderno',[focus,calendar],'<div class="boardsNav"></div>')+'<div class="navBreak"></div>'+group('Ateliê',[atelier,diary,gallery])+
+    group('Caderno',[focus,calendar,search],'<div class="boardsNav"></div>')+'<div class="navBreak"></div>'+group('Ateliê',[atelier,diary,gallery])+
     '<div class="railBottom">'+railArt()+'<div class="railProfile">'+navLink(account)+'</div></div></aside>'+
     '<div id="shell"><header id="toolbar"><a class="brand mobileBrand" href="/quadros" aria-label="Entrequadros, Visão geral">'+mark()+
     '</a><nav class="toolbarLeft" aria-label="Caminho atual"></nav><div class="toolActions"><span class="date"></span><a class="iconbtn" id="rename-painting" href="/quadrinho?renomear=1" aria-label="Renomear pintura" title="Renomear pintura" hidden>'+icon('pen-line',16)+
@@ -31,7 +32,7 @@ export function mountCadernoShell(host){
     '<nav id="mobileNav" aria-label="Destinos">'+mobileLinks+
     '<button class="mobileDest" type="button" id="moreDest" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobileMenu">'+icon('menu')+'Mais</button>'+
     '<dialog id="mobileMenu" aria-labelledby="mobileMenuTitle"><div class="moreHeader"><h2 id="mobileMenuTitle">Mais destinos</h2><button type="button" class="iconbtn" id="closeMobileMenu" aria-label="Fechar menu">'+icon('x')+'</button></div>'+
-    '<div class="moreLinks">'+[diary,gallery,account].map(navLink).join('')+'</div>'+
+    '<div class="moreLinks">'+[search,diary,gallery,account].map(navLink).join('')+'</div>'+
     '<section class="moreBoards" hidden><h3>Meus quadros</h3><div class="mobileBoards"></div></section></dialog></nav>';
   host.replaceChildren(root);
   const el=s=>root.querySelector(s);
@@ -79,9 +80,14 @@ export function mountCadernoShell(host){
     let inMore=false;
     for(const a of root.querySelectorAll('#rail .navLink,#mobileNav a')){
       const dest=a.getAttribute('href'),isBoardLink=Boolean(a.closest('.boardsNav,.mobileBoards'));
-      const active=isBoardLink?Boolean(board&&dest===hrefBoard(id)):!id&&dest===section[0]&&view!=='busca';
+      const parentHome=!!board&&a.classList.contains('mobileDest')&&dest===home[0];
+      if(a.classList.contains('mobileDest')&&dest===home[0]){
+        a.lastChild.textContent=parentHome?'Quadros':'Início';
+        a.setAttribute('aria-label',parentHome?'Quadros · '+board.name:'Início · Visão geral');
+      }
+      const active=parentHome|| (isBoardLink?Boolean(board&&dest===hrefBoard(id)):dest===search[0]?view==='busca'&&!board:!id&&dest===section[0]&&view!=='busca');
       const parentBoard=active&&isBoardLink&&(view||url.searchParams.has('item'));
-      if(active){a.setAttribute('aria-current',parentBoard?'location':'page');if(menu.contains(a))inMore=true;}
+      if(active){a.setAttribute('aria-current',parentBoard||parentHome?'location':'page');if(menu.contains(a)&&!board)inMore=true;}
       else a.removeAttribute('aria-current');
     }
     more.toggleAttribute('data-current-group',inMore);

@@ -169,7 +169,9 @@ function diary(events,book,more) {
 function gallery(state) {
   const paintings=state.paintings.filter(o=>o.points===16);
   const intro=heading('Galeria','As pinturas que você terminou ficam guardadas aqui.');
-  if(!paintings.length)return intro+'<section class="panel slim">'+icon('images',28)+'<h2>Sua primeira obra vem aí</h2><p class="empty">Ao receber 16 pinceladas, uma pintura ganha seu lugar nesta galeria.</p>'+link('Voltar ao Quadrinho','/quadrinho','arrow-right','plain')+'</section>';
+  const active=state.paintings.find(o=>o.points<16);
+  const progress=active?'<section class="galleryProgress panel" aria-labelledby="galleryActive"><div aria-hidden="true">'+art(phaseOf(active.points),active.palette,active.id)+'</div><div>'+label(active.points?'Em andamento':'Tela em branco')+'<h2 id="galleryActive">'+esc(active.title)+'</h2><p>Fase '+(phaseOf(active.points)+1)+' de 5 · '+active.points+' de 16 pinceladas</p>'+link('Acompanhar no Quadrinho','/quadrinho','arrow-right','plain')+'</div></section>':'';
+  if(!paintings.length)return intro+progress+'<section class="panel slim">'+icon('images',28)+'<h2>Sua primeira obra vem aí</h2><p class="empty">Ao receber 16 pinceladas, uma pintura ganha seu lugar nesta galeria.</p>'+(!active?link('Começar meu Quadrinho','/quadrinho','arrow-right','plain'):'')+'</section>';
   const groups=new Map();
   const cards=paintings.map(painting=>{
     const date=dateFormat(painting.completed_at,true);
@@ -185,7 +187,7 @@ function gallery(state) {
     if(ids.length<2)continue;
     ids.sort().forEach((id,i)=>tieLabels.set(id,'Obra '+(i+1)+' de '+ids.length));
   }
-  return intro+'<div class="tileGrid">'+cards.map(({painting,date})=>{
+  return intro+progress+'<h2>Obras concluídas</h2><div class="tileGrid">'+cards.map(({painting,date})=>{
     const tie=tieLabels.get(painting.id);
     const details=[date,tie].filter(Boolean);
     const expandLabel=['Ampliar '+painting.title,...details].join(' · ');

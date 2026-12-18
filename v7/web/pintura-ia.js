@@ -273,10 +273,10 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
       text = text || 'A prévia está pronta. Compare com a pintura atual antes de aplicar.';
       const c = selected(), enabled = store.state?.generation_enabled;
       const changed = enabled && [...Object.keys(choices),'subject'].some(k => (c[k] || '') !== (r.choice[k] || ''));
-      const apply = button('apply', applyLabel, !changed);
-      const generate = enabled ? button('generate', changed ? 'Gerar nova prévia' : 'Gerar outra prévia', changed) : '';
-      if (enabled && !message) text += ' Gerar outra descarta esta prévia.';
-      actions = (changed ? generate + apply : apply + generate) + button('discard', 'Descartar prévia');
+      const apply = button('apply', applyLabel, true);
+      const generate = enabled ? button('generate', changed ? 'Gerar nova prévia' : 'Gerar outra prévia', false) : '';
+      if (enabled && !message) text += ' Gerar outra usa uma geração do limite diário e descarta esta prévia.';
+      actions = (apply + generate) + button('discard', 'Descartar prévia');
     } else {
       if (r && (status === 'refused' || status === 'failed')) text = text || failures[r.error_code] || failures.unavailable;
       actions = store.state?.generation_enabled ? button('generate', 'Gerar prévia', true) : '';
