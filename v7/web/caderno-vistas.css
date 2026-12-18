@@ -707,12 +707,12 @@ dialog:has(.reflectionForm) {
   .boardMast .boardSeal .engraving{width:150px}
   .boardMast .heroActions{margin-left:0;flex-wrap:wrap}
 }
-/* Ações de manutenção por item aparecem ao passar o mouse ou com o foco do teclado; toque mantém tudo visível */
+/* Tarefas usam a abertura nativa de <details>: suas ações ficam opacas ao abrir.
+   Metas e notas mantêm a transição ao passar o mouse, mas o foco do teclado não espera. */
 @media (hover:hover) and (pointer:fine) and (min-width:761px){
-  .boardRecord .boardItemActions :is(.moveTaskAction,.boardLinkAction,.itemTools .ib:not([aria-pressed=true])),
-  .boardGoal .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:0;transition:opacity .12s}
-  .boardRecord:is(:hover,:focus-within) .boardItemActions :is(.moveTaskAction,.boardLinkAction,.itemTools .ib:not([aria-pressed=true])),
-  .boardGoal:is(:hover,:focus-within) .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:1}
+  :is(.boardNote,.boardGoal) .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:0;transition:opacity .12s}
+  :is(.boardNote,.boardGoal):hover .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:1}
+  :is(.boardNote,.boardGoal):focus-within .boardItemActions :is(.boardLinkAction,.itemTools .ib:not([aria-pressed=true])){opacity:1;transition:none}
 }
 @media (prefers-reduced-motion:reduce){.boardItemActions *{transition:none!important}.overview .tile{transition:none}}
 .boardColumns .boardPanel .sectionHead button.primary{background:var(--green);color:var(--greenText);border:1px solid var(--green);min-height:40px}
@@ -793,4 +793,29 @@ dialog .actions button:not(.primary):not(.destructive):hover{border-color:var(--
 @media(max-width:559.98px){
   .boardMast .boardSeal{margin:16px 16px 0;min-height:96px}
   .boardMast .heroActions{margin-left:0}
+}
+/* Controles de uso diário vêm antes da administração: a arte vira um selo, não desaparece. */
+.eqDisclosure>summary{display:flex;align-items:center;gap:.42rem;list-style:none;text-decoration:none;color:var(--ink);border-radius:5px}
+.eqDisclosure>summary::-webkit-details-marker{display:none}
+.eqDisclosure>summary::before{content:"";width:.48em;height:.48em;flex:none;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(-45deg);margin:0 .35em .06em .15em}
+.eqDisclosure[open]>summary::before{transform:rotate(45deg)}.eqDisclosure>summary:hover{background:var(--sel)}
+@media(max-width:760px){
+ .boardHero.boardMast{padding:12px 14px 8px;gap:4px;margin-bottom:5px}
+ .boardMast .boardIdentity{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}
+ .boardMast .boardSeal{margin:0;width:76px;height:66px;min-height:0;padding:6px}
+ .boardMast .boardSeal .engraving{width:100%;max-height:56px}
+ .boardMast .boardHeadCopy{padding:0}.boardMast .boardHeadCopy h1{font-size:1.75rem}.boardMast .boardHeadCopy p{margin:4px 0;font-size:.875rem}
+ .boardMast .heroActions{padding:0;margin:0;align-items:start;gap:6px}.boardMast .heroActions :is(summary,.reviewEntry){min-height:44px}
+ .boardMast~details.fixedSection{display:block;margin:0;padding:0}.boardMast~details.fixedSection>summary{min-height:44px}
+}
+
+@media(max-width:650px){.overview .homeArtwork.homeArtwork[data-state]{grid-template-columns:minmax(65px,25%) minmax(0,1fr);gap:10px}.overview .homeArtwork.homeArtwork .homeArtThumb{margin:0}.overview .homeArtwork .homeArtTitle{overflow-wrap:anywhere}}
+/* Com 200% de zoom em tela estreita, as ferramentas e metadados quebram de linha em vez de sair do quadro. */
+@media(max-width:260px){
+ .toolbar{flex-wrap:wrap;height:auto;min-height:0;row-gap:2px}.toolbar .group,.toolbar .pilotConnection{flex-wrap:wrap;max-width:100%;min-width:0}
+ .boardPanel .sectionHead,.boardItemActions,.boardRecord .boardItemActions{flex-wrap:wrap}
+ .boardPanel .sectionHead :is(button,a),.boardItemActions button,.heroActions button,.heroActions a{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+ .boardPanel .sectionHead{flex-direction:column;align-items:flex-start}.boardRecord .itemTools{flex-wrap:wrap;min-width:0}
+ .boardMast .boardIdentity{display:flex;flex-direction:column;align-items:start}.boardMast .boardHeadCopy{max-width:100%}
+ .boardTask .boardTaskMeta,.boardTask .boardRecordRelations{padding-left:0}
 }

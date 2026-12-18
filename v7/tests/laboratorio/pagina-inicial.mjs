@@ -167,6 +167,27 @@ async function navigation(page,base) {
 export async function testHome(browser,base) {
   const origin = new URL(base).origin;
   assert.ok((await fetch(base+'/__lab/reset')).ok,'reiniciar o laboratório');
+  const boundary = await browser.newPage({viewport:{width:820,height:844}});
+  try {
+    await boundary.goto(base+'/');
+    for (const width of [820,821,879,880]) {
+      await boundary.setViewportSize({width,height:844});
+      for (const hash of ['#privacidade','#atelie']) {
+        const desktop=boundary.locator('.headerNav a[href="'+hash+'"]');
+        const compact=boundary.locator('.hpShortcuts a[href="'+hash+'"]');
+        assert.equal(await desktop.isVisible(),width>=880,'atalho no cabeçalho em '+width);
+        assert.equal(await compact.isVisible(),width<880,'atalho junto aos CTAs em '+width);
+        const target=await (width<880?compact:desktop).boundingBox();
+        assert.ok(target.height>=44 && target.x>=0 && target.x+target.width<=width,'âncora visível e com alvo de 44px em '+width);
+        assert.equal(await boundary.locator(hash).count(),1);
+      }
+    }
+    const privacy=await boundary.locator('#privacidade').innerText();
+    assert.match(privacy,/cópia do caderno e do histórico das pinturas/);
+    assert.match(privacy,/As imagens geradas com IA ficam fora das duas cópias/);
+    assert.doesNotMatch(privacy,/tudo o que você guarda pode ir com você/);
+    console.log('ok      Página inicial · atalhos em 820/821/879/880 e escopo das cópias');
+  } finally { await boundary.close(); }
   for (const [width,height] of [[320,640],[390,844],[1280,800],[1440,900]]) {
     for (const colorScheme of ['light','dark']) {
       const label = 'Página inicial '+width+'×'+height+' '+colorScheme;

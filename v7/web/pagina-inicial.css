@@ -5,13 +5,19 @@
 @media(prefers-color-scheme:dark){.hpPage{--frame:#a08a64;--gold:#e6be76;--hp-control-line:var(--line-dark);--plate-shadow:none}}
 .hpSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* Cabeçalho: âncoras só a partir de 880 px; abaixo disso, marca + Entrar */
-.hpNavLink{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;border-radius:999px;color:var(--ink);font:600 14px/1.2 var(--sans);text-decoration:none}
+/* A partir de 880 px, âncoras no cabeçalho. Abaixo disso, atalhos junto aos CTAs. */
+.hpNavLink{display:none;align-items:center;min-height:44px;padding:0 10px;border-radius:999px;color:var(--ink);font:600 14px/1.2 var(--sans);text-decoration:none}
 .hpNavLink:hover{text-decoration:underline}
-.headerNav:has(.hpNavLink){gap:4px}.headerNav:has(.hpNavLink) .btn{margin-left:10px}
+.headerNav:has(.hpNavLink){gap:4px}
 /* Só nesta página: marca e link do rodapé com alvo de 44 px */
 .headerRow:has(.hpNavLink) .brand,#app:has(.hpPage) .siteFooter a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
-@media(max-width:879.98px){.hpNavLink{display:none}.headerNav:has(.hpNavLink) .btn{margin-left:0}}
+.hpShortcuts{display:flex;gap:.25rem 1rem;flex-wrap:wrap;align-items:center}
+.hpShortcuts a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:.2em;color:inherit}
+@media(min-width:880px){
+  .hpNavLink{display:inline-flex}
+  .headerNav:has(.hpNavLink) .btn{margin-left:10px}
+  .hpShortcuts{display:none}
+}
 
 /* Base das placas */
 .hpPlate{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-plate);box-shadow:var(--plate-shadow);min-width:0}

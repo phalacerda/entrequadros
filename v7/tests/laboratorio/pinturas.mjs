@@ -273,10 +273,50 @@ await step('Quadrinho: retomar, trocar tema, gerar de novo e nomear sem antecipa
   const primary=()=>h.locator('.paintActions .paintPrimary').innerText();
   assert.equal(await primary(),'Aplicar à obra');
   const theme=h.locator('.paintDialog input[name=subject]');
+  const ready=await rpc(page,'eq_v7_paint_state');
+  const baseline=await status(h);
+  const dirtyText=/Aplicar mantém a imagem já exibida.*novas escolhas/;
+  await h.locator('.paintDialog').evaluate(dialog=>{
+    const region=dialog.querySelector('.paintStatus');
+    const actions=dialog.querySelector('.paintActions');
+    const probe=dialog.__probe={announcements:0,rewrites:0};
+    new MutationObserver(()=>probe.announcements++).observe(region,{childList:true,subtree:true,characterData:true});
+    new MutationObserver(()=>probe.rewrites++).observe(actions,{childList:true,subtree:true,characterData:true});
+  });
+  async function modified(){
+    assert.equal(await primary(),'Aplicar à obra');
+    assert.equal(await h.locator('[data-paint=generate]').innerText(),'Gerar nova prévia');
+    assert.match(await status(h),dirtyText);
+  }
+  async function reverted(){
+    assert.equal(await primary(),'Aplicar à obra');
+    assert.equal(await h.locator('[data-paint=generate]').innerText(),'Gerar outra prévia');
+    assert.equal(await status(h),baseline);
+  }
   await theme.fill('prédios');
-  assert.equal(await primary(),'Gerar nova prévia');
+  await modified();
+  const probe=()=>h.locator('.paintDialog').evaluate(d=>d.__probe);
+  const afterFirstEdit=await probe();
+  assert.deepEqual(afterFirstEdit,{announcements:1,rewrites:1});
+  await theme.fill('prédios c');
+  await theme.fill('prédios cla');
+  await modified();
+  assert.deepEqual(await probe(),afterFirstEdit,'não reescreve ações nem repete anúncio ao continuar a digitar');
   await theme.fill('natureza');
-  assert.equal(await primary(),'Aplicar à obra');
+  await reverted();
+  for(const name of ['palette','intensity']){
+    const original=await h.locator('input[name='+name+']:checked').inputValue();
+    const target=h.locator('input[name='+name+']:not(:checked)').first();
+    await target.check();
+    await modified();
+    await h.locator('input[name='+name+'][value='+original+']').check();
+    await reverted();
+  }
+  const unchanged=await rpc(page,'eq_v7_paint_state');
+  assert.equal((await lab('')).chamadas,1);
+  assert.equal(unchanged.limits.used_today,ready.limits.used_today);
+  assert.deepEqual(unchanged.requests,ready.requests);
+  assert.deepEqual(unchanged.applied,ready.applied);
   await theme.fill('árvores');
   await generate(h,{palette:'argila'});
   await waitStatus(h,/prévia está pronta/);
@@ -286,11 +326,18 @@ await step('Quadrinho: retomar, trocar tema, gerar de novo e nomear sem antecipa
   assert.equal(log.chamadas,2);
   assert.equal(log.registro[1].choice.subject,'árvores');
   assert.ok(log.registro.every(c=>!('board_name' in c)));
-  assert.equal((await rpc(page,'eq_v7_paint_state')).requests.length,1);
+  const secondPreview=await rpc(page,'eq_v7_paint_state');
+  assert.equal(secondPreview.requests.length,1);
   const title=h.locator('.paintDialog input[name=title]');
   assert.equal(await title.inputValue(),before.paintings[0].title);
   await title.fill('Janela de teste');
+  await theme.fill('Jardim');
+  await modified();
   await h.locator('[data-paint=apply]').click();await waitStatus(h,/nome salvo/);
+  const applied=await rpc(page,'eq_v7_paint_state');
+  assert.equal(applied.applied[0].request_id,secondPreview.requests[0].id,'Aplicar usa a imagem exibida, não o rascunho de escolhas');
+  assert.equal(applied.limits.used_today,secondPreview.limits.used_today);
+  assert.equal((await lab('')).chamadas,2);
   await h.locator('.paintClose').click();
   assert.equal(await page.locator('.painting h2').innerText(),'Janela de teste');
   await page.locator('.painting [data-act=renomear]').click();

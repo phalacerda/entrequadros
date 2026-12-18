@@ -158,10 +158,12 @@ export function focusContents(options){
   const stateMessage=choiceProblem(status);
   const chooseBody=stateMessage?'<div class="dayChoiceState"><p>'+stateMessage+'</p>'+choiceRetry()+'</div>':
     !active?'<p class="dayChoiceState">Abrindo as escolhas…</p>':links?'<div class="dayChoiceList">'+links+'</div>':
-    '<p class="dayChoiceEmpty">Abra uma tarefa em um quadro e use “Escolher para hoje”.</p>';
+    '<p class="dayChoiceEmpty">Nenhuma tarefa escolhida por enquanto.</p>';
+  const available=data.items.some(t=>t.type==='task'&&!t.done&&!chosenIds.has(t.id)&&data.boards.some(b=>b.id===t.boardId));
+  const chooser=active&&clockOK?(available?'<button class="secondary" type="button" data-a="focusChooseTask">Escolher tarefa existente</button>':!links?'<button class="secondary" type="button" data-a="captureTask">Criar uma tarefa</button>':''):'';
   const picked='<section class="dayChoiceSection" aria-labelledby="dayChoiceHeading"><h2 tabindex="-1" id="dayChoiceHeading">Escolhidas para hoje</h2>'+
     '<p class="dayChoiceHint">Neste navegador, você escolhe o que quer fazer hoje. A seleção recomeça a cada dia.</p>'+
-    chooseBody+'<p id="dayChoiceStatus" role="status" aria-atomic="true">'+esc(message)+'</p></section>';
+    chooseBody+chooser+'<p id="dayChoiceStatus" role="status" aria-atomic="true">'+esc(message)+'</p></section>';
   if(!clockOK)return (upcoming?'':picked)+'<section class="dayDueSection"><h2>'+(upcoming?'Próximos prazos':'Vencem hoje')+'</h2>'+
     '<p class="indexEmpty">Os prazos deste período aparecem quando o dia da conta for confirmado.</p>'+(upcoming?choiceRetry():'')+'</section>';
   if(upcoming)return all.upcoming.length?dayGroups(all.upcoming,options):'<p class="indexEmpty">'+icon('calendar')+'Nenhuma tarefa ou meta com prazo nos próximos sete dias.</p>';
