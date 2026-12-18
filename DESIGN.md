@@ -109,6 +109,46 @@ tem sessão continua indo direto para `/quadros`. Todos os exemplos são sintét
 - As regras antigas da página inicial em `site.css` (`.hero`, `.desk`, `.volume`, `.collection`, `.boardShelf`) ficaram sem
   uso e podem sair numa limpeza à parte.
 
+### Primeiro acesso e Reinício de conta · EQ-2026-12-18-01
+Primeiro acesso (`.paPage`, conta com versão 0): marcação em `v7/web/primeiro-acesso.js` (importa `icones.js`), estilo em
+`v7/web/primeiro-acesso.css`. A lógica, os estados, as validações e as RPCs são as do Codex; o polimento mudou só estrutura
+visual, classes e textos de apoio. A página segue o tema do sistema (tokens de `:root`), como `/` e `/entrar`.
+- **Cabeçalho da jornada**: "Passo N de 4" (texto exato), trilha editorial de 4 barras (`ol` com `aria-current="step"`,
+  "✓" nos passos feitos, rótulos ocultos visualmente até 560px), título serifa 500 e texto de apoio. O foco
+  programático no `h1` não mostra anel. Navegação inferior com filete: "Voltar" em contorno, ação principal musgo à direita
+  (ícones só decorativos). Alerta e status somem vazios e viram placa discreta (filete vermelho ou musgo) quando há texto.
+- **Passo 1 · Quadros**: cinco placas com selo (`--tint` + borda #cfc8b0) e uma linha de apoio. A placa inteira é o rótulo;
+  o checkbox mantém nome acessível igual ao nome do quadro. Marcado: borda musgo dupla e selo "✓" (não depende de cor);
+  desmarcado: selo em cinza e borda `--pa-line` ≥ 3:1. 5 colunas a partir de 1080px, 3 de 720 a 1079px e 2 de 561 a 719px.
+  Até 560px cada placa vira uma linha (selo à esquerda).
+- **Passo 2 · Outros quadros**: pílulas de sugestão (≥ 44px; "+" vira "✓" com fundo `--wash` quando já adicionada), placa
+  "Criar um quadro" e prateleira "Seus quadros" (`#pa-list`) com etiqueta "Padrão" (contorno) ou "Novo" (musgo), descrição
+  escapada e "Remover" em contorno. Duas colunas a partir de 900px.
+- **Passo 3 · Tarefas e metas**: abas em pílula que quebram linha (nome longo inteiro, sem rolagem lateral em 320px); o
+  texto da aba é só o nome do quadro. Painel com "No quadro" + nome em serifa, lista com marcador de tipo (círculo para
+  Tarefa, quadrado para Meta, mais etiqueta escrita) e estado vazio. Placas Tarefa e Meta lado a lado ≥ 720px; em cada uma a
+  "Sugestão em 1 clique" fica numa caixa tracejada, separada dos campos por "ou escreva a sua".
+- **Passo 4 · Quadrinho**: arte em passe-partout (moldura `--pa-frame`, respiro `--wash`) com legenda "Prévia · Fase N de
+  5 · nome da fase"; fases e paletas como rádios nativos em pílula (≥ 44px, borda ≥ 3:1, `:focus-visible`, amostra de cor na
+  paleta). Uma nota fixa separa a prévia do começo real: "sua pintura começa na Fase 1, com 0 de 16 pinceladas". Ao lado:
+  "Sua pintura" (paleta, nome e sugestões) e "Seu caderno" (quadros escolhidos e contagem de quadros, tarefas e metas).
+- **Restauração no Passo 4**. A jornada consulta a coleção ao entrar no último passo. Se a leitura falhar,
+  o Passo 3 mantém os dados e permite tentar novamente. Quando a coleção está vazia, uma placa abaixo da prévia
+  permite escolher a cópia de pinturas e diário desta conta antes de criar o caderno. O diálogo mostra o arquivo
+  e as contagens para confirmação. Em até 440px, os botões ficam empilhados. O servidor verifica a assinatura.
+  A restauração grava a coleção na conta mesmo antes de concluir o caderno. Se houver uma obra em andamento,
+  a janela mostra a paleta e a fase reais (limiares de 0, 1, 4, 9 e 16 pinceladas). O título e o progresso substituem
+  os controles de prévia e criação. Se a última obra estiver concluída, uma placa indica quantas obras permanecem
+  na Galeria e os controles permitem configurar a próxima pintura.
+- **Reinício em `/conta`** (dentro de `.q7App`, claro e escuro): seção e diálogo como placas (raio 4px, linha 1px, título
+  serifa). Botão de abrir em contorno vermelho; `#reset-summary` vira placa de papel (some vazia); o primeiro aviso tem
+  filete vermelho e peso 600, os dois seguintes ficam em texto suave e orientam a restauração no Passo 4. A confirmação é um bloco tátil ≥ 44px (borda ≥ 3:1,
+  vermelha quando marcada, anel de foco). "Apagar tudo e recomeçar" usa `--pa-danger` (#8c2f22 no claro, #ffb3a6 com texto
+  escuro no escuro); desabilitado fica tracejado com texto suave, sem depender de opacidade. Alvos de 44px.
+- **Medidas** (320/390/1280/1440, claro e escuro): texto ≥ 4,5:1, controles, bordas e selos ≥ 3:1, alvos ≥ 44px (marca,
+  link do rodapé e "Sair" via `:has(.paPage)`), sem rolagem lateral. `prefers-reduced-motion` remove as transições. Sem
+  sequências, Arquivo, planos ou números de cota.
+
 ### Fora do redesenho
 Arquivo de quadros e notas, cobrança e cotas continuam fora do piloto e não foram ligados. A geração de pinturas por IA
 existe no código (seção abaixo), mas nasce desligada e não foi ativada no piloto.

@@ -117,10 +117,11 @@ async function run(){
   assert.deepEqual(await signed(gateway,uidB,'eq_read'),{version:0,snapshot:null});
   step('Após 003, o caderno legado existente continua idêntico em A e isolado de B.');
   const v10=process.argv.includes('--diario-v10'),pinturas=process.argv.includes('--pinturas');
-  const suite=require(v10?'./diario-v10.cjs':pinturas?'./pinturas-ia.cjs':'./casos-v7.cjs');
+  const acesso=process.argv.includes('--primeiro-acesso');
+  const suite=require(acesso?'./primeiro-acesso.cjs':v10?'./diario-v10.cjs':pinturas?'./pinturas-ia.cjs':'./casos-v7.cjs');
   await suite({admin,gateway,uidA,uidB,files,version,step,signed,scalar,dbc,migrate,catalog,connect});
   const result={postgres:await scalar(admin,'show server_version'),migracoes:digest,verificacoes:assertions};
-  if(process.argv.includes('--gravar'))fs.writeFileSync(path.join(__dirname,v10?'diario-v10-resultado.json':pinturas?'pinturas-ia-resultado.json':'banco-resultado.json'),JSON.stringify(result,null,2)+'\n');
+  if(process.argv.includes('--gravar'))fs.writeFileSync(path.join(__dirname,acesso?'primeiro-acesso-resultado.json':v10?'diario-v10-resultado.json':pinturas?'pinturas-ia-resultado.json':'banco-resultado.json'),JSON.stringify(result,null,2)+'\n');
 }
 run().catch(e=>{console.error('Falha ('+(e.code||e.name)+'): '+e.message);process.exitCode=1;})
 .finally(async()=>{

@@ -245,12 +245,24 @@ function database(t,value) {
   return mockUpstream(t,(url,init)=> url.endsWith('/user')?json({id:uid}):json(value(JSON.parse(init.body))));
 }
 
-test('seis operações v7, consulta de relógio e cursor; firma e ACL do mesmo usuário em todas',async t=>{
+const onboard={operation_id:op,new_snapshot:{...snapshot,boards:[{id:'casa',name:'Casa'}]},painting:{title:'Jardim',palette:'musgo'}};
+const reset={operation_id:op,expected_version:4,expected_art_version:2};
+const started={operation_id:op,version:5,art_version:4,painting_id:artId};
+const cleared={operation_id:op,version:0,art_version:3};
+test('primeiro acesso aplica o limite de 8 MiB antes de consultar a sessão',async t=>{
+  const calls=mockUpstream(t);
+  const large={...onboard.new_snapshot,items:[{title:'á'.repeat(4*1024*1024)}]};
+  await checkPublic(await api('eq_v7_onboard',{...onboard,new_snapshot:large}),413,{code:'size'});
+  assert.equal(calls.length,0);
+});
+
+test('oito operações v7, consulta de relógio e cursor; firma e ACL do mesmo usuário em todas',async t=>{
   let result;
   const received=database(t,()=>result);
   for(const [action,args,wanted] of [
     ['eq_v7_state',{},state],['eq_v7_state',{before:eventId},state],['eq_v7_state',{clock:true},{art_version:2,today:civilDay}],
     ['eq_v7_art',artArgs,{art_version:1,painting_id:artId}],['eq_v7_art',{...artArgs,kind:'rename'},{art_version:1,painting_id:artId}],
+    ['eq_v7_onboard',onboard,started],['eq_v7_reset',reset,cleared],
     ['eq_v7_commit',commitArgs,commitResult],
     ['eq_v7_restore',restoreArgs,{...commitResult,credited:[]}],['eq_v7_export',{},backup],['eq_v7_import',importArgs,{art_version:2}]
   ]) {
@@ -270,6 +282,11 @@ test('seis operações v7, consulta de relógio e cursor; firma e ACL do mesmo u
 test('envelopes e comandos estritos; nenhum avanço ou dono fornecido pelo browser entra no RPC', async t=>{
   const recv=mockUpstream(t);
   for(const [action,args] of [
+    ['eq_v7_reset',{...reset,owner:uid}],['eq_v7_reset',{...reset,expected_version:-1}],
+    ['eq_v7_reset',{...reset,expected_art_version:0.5}],['eq_v7_reset',{...reset,operation_id:'x'}],
+    ['eq_v7_onboard',{...onboard,new_snapshot:snapshot}],['eq_v7_onboard',{...onboard,operation_id:null}],
+    ...[{title:' '},{title:'a'.repeat(121)},{palette:'azul'},{points:1}].map(x=>
+      ['eq_v7_onboard',{...onboard,painting:{...onboard.painting,...x}}]),
     ['eq_v7_state',{index:false}],['eq_v7_state',{index:true,clock:true}],['eq_v7_state',{clock:false}],['eq_v7_state',{clock:true,before:eventId}],['eq_v7_state',{before:'tarefa-1'}],
     ['eq_v7_art',{...artArgs,title:'  '}],['eq_v7_art',{...artArgs,expected_art_version:3.5}],
     ['eq_v7_art',{...artArgs,today:civilDay}],['eq_v7_art',{...artArgs,palette:'inventada'}],
@@ -288,6 +305,10 @@ test('envelopes e comandos estritos; nenhum avanço ou dono fornecido pelo brows
 test('somente campos públicos do diário e recibo; exportação assinada não é reescrita', async t=>{
   let v;
   const recv=database(t,()=>v);
+  v={...started,internal:true};
+  await checkPublic(await api('eq_v7_onboard',onboard),200,started);
+  v={...cleared,internal:true};
+  await checkPublic(await api('eq_v7_reset',reset),200,cleared);
   v={...state,internal:'omitido',events:[{...event,internal:'omitido'}],paintings:[{...painting,internal:'omitido'}]};
   await checkPublic(await api('eq_v7_state',{}),200,state);
   const moved={...event,origin_board_id:'quadro-origem'};
@@ -298,6 +319,8 @@ test('somente campos públicos do diário e recibo; exportação assinada não �
   v={...commitResult,internal:'omitido',credited:[{...event,internal:'omitido'}]};
   await checkPublic(await api('eq_v7_commit',commitArgs),200,commitResult);
   for (const [action,args,res] of [
+    ['eq_v7_reset',reset,{...cleared,version:1}],['eq_v7_reset',reset,{...cleared,art_version:2}],
+    ['eq_v7_onboard',onboard,{...started,operation_id:sid}],['eq_v7_onboard',onboard,{...started,painting_id:null}],
     ['eq_v7_restore',restoreArgs,commitResult],
     ['eq_v7_commit',commitArgs,{...commitResult,operation_id:sid}],
     ['eq_v7_commit',commitArgs,{...commitResult,version:4}],

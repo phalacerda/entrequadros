@@ -34,9 +34,9 @@ const publicKey = /^sb_publishable_[A-Za-z0-9_-]{12,256}$/;
 const secretKey = /^[A-Za-z0-9_-]{43}$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const actions = new Set(['eq_head', 'eq_read', 'eq_write', 'eq_v7_state', 'eq_v7_art',
-  'eq_v7_commit', 'eq_v7_restore', 'eq_v7_export', 'eq_v7_import']);
+  'eq_v7_commit', 'eq_v7_restore', 'eq_v7_export', 'eq_v7_import','eq_v7_onboard','eq_v7_reset']);
 const palettes = new Set(['musgo','argila','ardosia']);
-const mutations = new Set(['eq_v7_art','eq_v7_commit','eq_v7_restore','eq_v7_import']);
+const mutations = new Set(['eq_v7_art','eq_v7_commit','eq_v7_restore','eq_v7_import','eq_v7_onboard','eq_v7_reset']);
 const nilUuid = '00000000-0000-0000-0000-000000000000';
 
 function configured(env) {
@@ -127,6 +127,13 @@ function validArgs(action, a) {
     case 'eq_write': return keys(a,['expected_version','new_snapshot']) && expected(a.expected_version) && snapshotShape(a.new_snapshot);
     case 'eq_v7_state':
       return keys(a,[]) || (keys(a,['before']) && okUuid(a.before)) || (keys(a,['clock']) && a.clock === true) || (keys(a,['index']) && a.index === true);
+    case 'eq_v7_onboard':
+      return keys(a,['operation_id','new_snapshot','painting']) && okUuid(a.operation_id) &&
+        snapshotShape(a.new_snapshot) && a.new_snapshot.boards.length>0 &&
+        keys(a.painting,['title','palette']) && title(a.painting.title) && palettes.has(a.painting.palette);
+    case 'eq_v7_reset':
+      return keys(a,['operation_id','expected_version','expected_art_version']) && okUuid(a.operation_id) &&
+        expected(a.expected_version) && expected(a.expected_art_version);
     case 'eq_v7_art':
       return keys(a,['operation_id','expected_art_version','kind','title','palette']) &&
         okUuid(a.operation_id) && expected(a.expected_art_version) && ['start','rename'].includes(a.kind) &&
@@ -271,6 +278,16 @@ function v7Result(action,args,value,identity) {
     return value;
   }
   const art=selectFields(value,{art_version:revision});
+  if (action === 'eq_v7_onboard' || action === 'eq_v7_reset') {
+    if (value.operation_id!==args.operation_id || !revision(value.version) || !art.art_version) throw invalid;
+    const result={...art,version:value.version,operation_id:value.operation_id};
+    if (action === 'eq_v7_reset') {
+      if (value.version!==0 || art.art_version!==args.expected_art_version+1) throw invalid;
+      return result;
+    }
+    if (!value.version) throw invalid;
+    return {...result,...selectFields(value,{painting_id:okUuid})};
+  }
   if (action === 'eq_v7_import') return art;
   if (action === 'eq_v7_art') return {...art,...selectFields(value,{painting_id:okUuid})};
   if (value.version!==args.expected_version+1 || value.operation_id!==args.operation_id ||
@@ -287,6 +304,7 @@ function publicBackupData(payload) {
   }
   return payload.receipts.every(v=>{
     if (!keys(v,['id','action','hash','result']) || !okUuid(v.id) || !mutations.has(v.action) || !hash64(v.hash)) return false;
+    if (['eq_v7_onboard','eq_v7_reset'].includes(v.action)) return false;
     const r=v.result;
     if (v.action==='eq_v7_art') return exact(r,{art_version:revision,painting_id:okUuid});
     if (v.action==='eq_v7_import') return exact(r,{art_version:revision});

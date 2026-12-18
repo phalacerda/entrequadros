@@ -1,4 +1,13 @@
 // A conta usa o mesmo canal admitido que o editor. A assinatura da cópia é verificada no banco.
+export async function readPaintingBackup(file,identity){
+  if(file.size>8*1024*1024)throw Object.assign(Error(),{code:'size'});
+  let backup;try{backup=JSON.parse(await file.text());}catch{throw Object.assign(Error(),{code:'invalid'});}
+  if(backup?.format!=='entrequadros-pinturas'||backup.version!==1||!Array.isArray(backup.payload?.paintings)||
+      !Array.isArray(backup.payload?.events)||backup.payload.owner!==identity||typeof backup.signature!=='string'||!(/^[a-f0-9]{64}$/).test(backup.signature))
+    throw Object.assign(Error(),{code:'invalid'});
+  return backup;
+}
+
 export function connectPaintingBackup({identity, rpc, ensure, onAuthError}) {
   const input = document.querySelector('#art-file');
   const box = document.querySelector('#art-status');
@@ -45,11 +54,7 @@ export function connectPaintingBackup({identity, rpc, ensure, onAuthError}) {
     if(!file||saving)return;
     const my=++ticket;pending=null;
     try {
-      if(file.size>8*1024*1024)throw Object.assign(Error(),{code:'size'});
-      let backup;try{backup=JSON.parse(await file.text());}catch{throw Object.assign(Error(),{code:'invalid'});}
-      if(backup?.format!=='entrequadros-pinturas'||backup.version!==1||!Array.isArray(backup.payload?.paintings)||
-          !Array.isArray(backup.payload?.events)||backup.payload.owner!==identity||!(/^[a-f0-9]{64}$/).test(backup.signature))
-        throw Object.assign(Error(),{code:'invalid'});
+      const backup=await readPaintingBackup(file,identity);
       const state=await rpc('eq_v7_state',{clock:true});ensure(identity);
       if(my!==ticket)return;
       pending={operation_id:crypto.randomUUID(),expected_art_version:state.art_version,backup};
