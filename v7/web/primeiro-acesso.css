@@ -1,42 +1,190 @@
-.paPage{padding-block:clamp(24px,5vw,64px);overflow-wrap:anywhere;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
-.paPage h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.02em}
-.paPage h2{font-size:28px}
-.paPage p{color:var(--muted)}
-.paPage .paStep{font-weight:650;color:var(--moss)}
-.paPage .btn,.q7App #reset-dialog .btn{min-height:44px;border-radius:99px;max-width:100%}
-.paPage .btn.subtle{border-color:var(--muted)}
-.paPage .btn[aria-selected=true]{color:var(--onmoss);background:var(--moss)}
-.paBoards,.paForms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
-.paBoards label,.paCard,#pa-list:not(:empty){border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:16px}
-.paBoards label{cursor:pointer;font:22px var(--serif);padding:8px}
-.paBoards label:has(:checked){border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss)}
-.paBoards img{width:100%;display:block;background:var(--tint);aspect-ratio:1.65}
-.paBoards span,.paPage fieldset label,#reset-dialog label{min-height:44px;display:flex;align-items:center;gap:6px}
-.paForms{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
-.paCard{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.paPage fieldset{border:0;margin:0;padding:0;min-width:0}
-.paPage legend,.paPage form label{font-weight:600}
-.paPage form>label{display:grid;gap:5px;min-width:0}
-.paPage input,.paPage textarea{width:100%;min-width:0;min-height:44px;border:1px solid var(--muted);border-radius:4px;background:var(--paper);color:var(--ink);padding:8px;font:400 16px var(--sans)}
-.paPage textarea{resize:vertical}
-.paPage input:is([type=checkbox],[type=radio]),#reset-confirm-check{flex:none;width:20px;height:20px;min-height:0;accent-color:var(--moss)}
+/* Primeiro acesso (.paPage) e reinício em Minha conta (#reset-dialog) · Direção B · Parede do ateliê.
+   Tokens locais: --pa-line deixa bordas de controle ≥ 3:1 sobre papel, superfície e --wash (mesmo valor de
+   --hp-control-line da página inicial); --pa-frame repete a moldura do Ateliê; --pa-shadow é a sombra de placa. */
+.paPage,#pa-warning{--pa-line:#827a63;--pa-frame:#6d5a3c;--pa-shadow:0 14px 30px -24px #3b2d15a0}
+@media(prefers-color-scheme:dark){.paPage,#pa-warning{--pa-line:var(--line-dark);--pa-frame:#a08a64;--pa-shadow:none}}
+
+/* Alvos de 44 px no cabeçalho e no rodapé desta tela */
+#app:has(.paPage) .brand,#app:has(.paPage) .siteFooter a,#app:has(.paPage) .headerNav .btn{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+
+/* ===== Página ===== */
+.paPage{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(22px,3vw,32px);padding-block:clamp(28px,5vw,60px) clamp(40px,6vw,72px);overflow-wrap:anywhere}
+.paPage h2,.paPage h3{font-weight:500}
 .paPage :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-.paPage [role=alert],#pa-warning{color:var(--danger)}
+.paPage h1:focus-visible,.paPage [role=alert]:focus-visible{outline:none}
 .paPage p:empty{display:none}
-.paRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-block:6px}
-.paRow+.paRow{border-top:1px solid var(--line)}
-#pa-panel,#pa-list{min-width:0}
-#pa-panel .paForms{margin-top:16px}
-.q7App #reset-dialog{width:min(540px,calc(100% - 28px));border-radius:4px;overflow-wrap:anywhere}
-#reset-dialog label{margin-top:16px;font-weight:600;gap:12px}
-#reset-dialog [role=alert]{color:var(--ink);font-weight:600}
-@media(max-width:850px){.paBoards{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:660px){
-  .paForms{grid-template-columns:minmax(0,1fr)}
-  .paBoards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .paBoards label{font-size:19px}
-  .paPage .actions{gap:8px}
-}
+.paKicker{font:650 13px/1.3 var(--sans);letter-spacing:.04em;color:var(--muted)}
+.paCardTitle{font:500 clamp(22px,2.2vw,26px)/1.15 var(--serif);letter-spacing:-.01em}
+.paOpt{justify-self:start;font-weight:400;color:var(--muted)}
+.paPage form label:has(.paOpt){grid-template-columns:auto 1fr}
+.paPage form label:has(.paOpt)>:is(input,textarea){grid-column:1/-1}
+
+/* Cabeçalho da jornada: passo, trilha, título e apoio */
+.paHead{display:grid;gap:10px;max-width:760px}
+.paStep{font:650 14px/1.3 var(--sans);letter-spacing:.02em;color:var(--moss)}
+.paTrail{list-style:none;margin:2px 0 10px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:640px}
+.paTrail li{display:grid;gap:7px;min-width:0;font:500 13px/1.3 var(--sans);color:var(--muted)}
+.paTrail li::before{content:"";height:6px;border-radius:99px;border:1px solid var(--pa-line);box-sizing:border-box}
+.paTrail li.isDone::before,.paTrail li.isNow::before{background:var(--moss);border-color:var(--moss)}
+.paTrail li.isDone span::before{content:"✓ " / "";color:var(--moss);font-weight:700}
+.paTrail li.isNow{color:var(--ink);font-weight:650}
+.paPage h1{font-size:clamp(34px,4.6vw,54px);font-weight:500;line-height:1.06;letter-spacing:-.02em}
+.paLead{color:var(--muted);font-size:clamp(16px,1.4vw,18px);line-height:1.5;max-width:60ch}
+
+/* Placas e campos */
+.paCard{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:4px;box-shadow:var(--pa-shadow);padding:clamp(16px,2vw,24px)}
+.paPage form label:not(.paPill){display:grid;gap:6px;min-width:0;font:600 15px/1.35 var(--sans);color:var(--ink)}
+.paPage input:not([type=checkbox],[type=radio]),.paPage textarea{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid var(--pa-line);border-radius:4px;background:var(--paper);color:var(--ink);padding:9px 12px;font:400 16px/1.4 var(--sans)}
+.paPage textarea{resize:vertical}
 .paPage input::placeholder{color:var(--muted);opacity:1}
-.q7App .accountSection .btn[data-action=reset],body:has(.paPage) .headerNav .btn{min-height:44px}
-#reset-dialog input[type=checkbox]{accent-color:var(--green)}
+.paPage form .btn.subtle{justify-self:start;border-color:var(--moss);color:var(--ink);background:var(--surface)}
+.paPage .btn{min-height:44px;max-width:100%;border-radius:99px}
+.paPage .btn .q-icon{flex:none}
+
+/* Avisos: placa discreta só quando há mensagem */
+.paPage [role=alert]:not(:empty),#pa-warning:not(:empty){padding:12px 16px;border:1px solid var(--danger);border-left-width:4px;border-radius:4px;background:var(--surface);color:var(--ink);font-weight:600;line-height:1.45}
+.paPage [role=status]:not(:empty){padding:11px 16px;border:1px solid var(--line);border-left:4px solid var(--moss);border-radius:4px;background:var(--surface);color:var(--ink);line-height:1.45}
+#pa-warning:not(:empty){margin:18px auto 0;width:min(1192px,100%);box-sizing:border-box;max-width:calc(100% - 2*clamp(20px,5.6vw,78px))}
+#pa-warning:empty{display:none}
+
+/* Navegação da jornada */
+.paNav{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:20px}
+.paNav .btn{padding-inline:20px}
+.paNav .btn.strong{margin-left:auto;min-width:min(100%,176px)}
+.paPage .paBack{border-color:var(--pa-line);color:var(--ink);background:transparent;padding-left:14px}
+
+/* ===== Passo 1 · quadros padrão ===== */
+.paBoards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.paTile{position:relative;display:grid;grid-template-rows:auto auto 1fr;gap:6px;min-width:0;padding:10px 10px 14px;cursor:pointer;background:var(--surface);border:1px solid var(--pa-line);border-radius:4px;box-shadow:var(--pa-shadow);transition:border-color .15s,box-shadow .15s}
+.paTile:hover{border-color:var(--moss)}
+.paSeal{position:relative;display:grid;place-items:center;aspect-ratio:1.65;background:var(--tint,#e4e6d8);border:1px solid #cfc8b0;border-radius:3px;transition:filter .15s}
+.paSeal img{width:88%;height:auto;display:block}
+.paTileName{display:flex;align-items:center;gap:10px;min-height:44px;padding-inline:4px;font:500 21px/1.2 var(--serif);color:var(--ink)}
+.paTile input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--moss)}
+.paTile input:focus-visible{outline:none}
+.paAbout{padding-inline:4px;font-size:14px;line-height:1.4;color:var(--muted)}
+.paTile:has(:checked){border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss),var(--pa-shadow)}
+.paTile:has(:checked) .paSeal::after{content:"✓" / "";position:absolute;top:6px;right:6px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--moss);color:var(--onmoss);font:700 14px/1 var(--sans)}
+.paTile:not(:has(:checked)) .paSeal{filter:grayscale(1)}
+.paTile:has(:focus-visible){outline:3px solid var(--focus);outline-offset:3px}
+
+/* ===== Passo 2 · outros quadros ===== */
+.paSplit{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(20px,3vw,36px);align-items:start}
+.paCompose,.paShelf{display:grid;gap:12px;min-width:0;align-content:start}
+.paChips{display:flex;flex-wrap:wrap;gap:8px}
+.paPage .paChip{gap:6px;padding:8px 16px;border:1px solid var(--pa-line);background:var(--surface);color:var(--ink);font-size:14.5px}
+.paChipMark{display:inline-grid;color:var(--moss)}
+.paChipMark .q-icon:last-child,.paChip.isAdded .paChipMark .q-icon:first-child{display:none}
+.paChip.isAdded .paChipMark .q-icon:last-child{display:block}
+.paPage .paChip.isAdded{background:var(--wash);border-color:var(--moss)}
+.paCompose .paChip{padding-left:12px}
+#pa-list{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:4px;box-shadow:var(--pa-shadow);padding:2px 16px}
+.paRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:56px;padding-block:10px}
+.paRow+.paRow{border-top:1px solid var(--line)}
+.paRowText{flex:1 1 12em;display:grid;gap:3px;min-width:0}
+.paRowText strong{font:500 19px/1.25 var(--serif);color:var(--ink)}
+.paRowDetail{font-size:14px;line-height:1.4;color:var(--muted)}
+.paRowDetail:empty{display:none}
+.paTag{display:inline-flex;align-items:center;padding:1px 9px;border:1px solid var(--pa-line);border-radius:99px;background:var(--paper);color:var(--ink);font:650 12px/1.5 var(--sans);white-space:nowrap}
+.paRow-novo>.paTag{background:var(--moss);border-color:var(--moss);color:var(--onmoss)}
+.paPage .paRemove{min-height:44px;padding:6px 14px;border-color:var(--pa-line);color:var(--ink);background:transparent;font-size:13.5px}
+.paEmpty{padding:16px 0;color:var(--muted)}
+
+/* ===== Passo 3 · tarefas e metas por quadro ===== */
+.paTabs{display:flex;flex-wrap:wrap;gap:8px}
+.paPage .paTab{padding:9px 16px;border:1px solid var(--pa-line);background:var(--surface);color:var(--ink);font-size:14.5px;line-height:1.25;text-align:left;white-space:normal}
+.paPage .paTab[aria-selected=true]{background:var(--moss);border-color:var(--moss);color:var(--onmoss)}
+.paPanel{display:grid;gap:16px;min-width:0;border-top:1px solid var(--line);padding-top:20px}
+.paPanelHead{display:grid;gap:2px}
+.paPanelTitle{font:500 clamp(26px,3vw,34px)/1.12 var(--serif);letter-spacing:-.015em}
+.paRow-task .paRowText strong,.paRow-goal .paRowText strong{font:600 15.5px/1.35 var(--sans)}
+.paKind{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:var(--wash);color:var(--moss)}
+.paRow-goal .paKind{border-radius:4px}
+.paRowDetail .paTag{margin-right:4px}
+.paForms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.paFormTitle{display:flex;align-items:center;gap:9px;font:500 24px/1.15 var(--serif)}
+.paFormTitle .q-icon{color:var(--moss)}
+.paQuick{display:grid;gap:8px;padding:12px;border:1px dashed var(--pa-line);border-radius:4px;background:var(--paper)}
+.paPage .paQuickBtn{justify-content:flex-start;justify-self:stretch;text-align:left;border-color:var(--moss);background:var(--surface);color:var(--ink)}
+.paQuickBtn .q-icon{color:var(--moss)}
+.paOr{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.paOr::before,.paOr::after{content:"";flex:1;height:1px;background:var(--line)}
+.paPair{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:12px}
+
+/* ===== Passo 4 · primeiro Quadrinho e resumo ===== */
+.paStudio{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(16px,2.4vw,28px);align-items:start}
+.paSide{display:grid;gap:16px;min-width:0}
+.paFrame{margin:0;border:1px solid var(--pa-frame);padding:clamp(8px,1.2vw,14px);background:var(--surface);box-shadow:inset 0 0 0 4px var(--wash)}
+.paFrame #pa-art{line-height:0}
+.paFrame svg{display:block;width:100%;height:auto}
+.paArtCap{margin-top:10px;font:600 14px/1.35 var(--sans);color:var(--ink)}
+.paChoices{border:0;margin:0;padding:0;min-width:0}
+.paChoices legend{padding:0;margin-bottom:8px;font:650 15px/1.3 var(--sans);color:var(--ink)}
+.paPills{display:flex;flex-wrap:wrap;gap:8px}
+.paPill{position:relative;display:block;min-width:0}
+.paPill input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.paPill span{display:flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:8px 16px;border:1px solid var(--pa-line);border-radius:99px;background:var(--surface);color:var(--ink);font:600 14.5px/1.25 var(--sans);pointer-events:none;transition:background-color .12s,color .12s}
+.paPill:hover span{background:var(--paper)}
+.paPill input:checked+span{background:var(--moss);border-color:var(--moss);color:var(--onmoss)}
+.paPill input:focus-visible+span{outline:3px solid var(--focus);outline-offset:3px}
+.paSwatch{flex:none;width:16px;height:16px;border-radius:50%;border:1px solid #24302a66}
+.paTruth{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-left:3px solid var(--moss);border-radius:0 4px 4px 0;background:var(--wash);color:var(--ink);font-size:15px;line-height:1.45}
+.paTruth .q-icon{color:var(--moss);margin-top:2px}
+.paBoardList{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.paBoardList li{max-width:100%;padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:var(--paper);font:500 14px/1.35 var(--sans);color:var(--ink)}
+.paStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding-top:12px;border-top:1px solid var(--line)}
+.paStats div{display:flex;flex-direction:column-reverse;gap:4px}
+.paStats dt{font-size:13px;color:var(--muted)}
+.paStats dd{margin:0;font:500 30px/1 var(--serif);color:var(--ink)}
+
+/* ===== Minha conta · reiniciar dados (tema do app: .q7App[data-theme]) ===== */
+.q7App{--pa-line:#827a63;--pa-danger:#8c2f22;--pa-on-danger:#fffdf2}
+.q7App[data-theme=dark]{--pa-line:#7d8a79;--pa-danger:#ffb3a6;--pa-on-danger:#2a1511}
+.q7App .accountSection .btn[data-action=reset]{min-height:44px;padding-inline:18px;border-color:var(--pa-danger);color:var(--pa-danger);background:var(--card)}
+.q7App .accountSection .btn[data-action=reset]:hover:not(:disabled){background:var(--wash);filter:none}
+body .q7App dialog#reset-dialog{width:min(560px,calc(100% - 24px));box-sizing:border-box;padding:clamp(20px,4vw,30px);border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);box-shadow:0 24px 48px -28px #1b140a99;overflow-wrap:anywhere}
+.q7App #reset-dialog h2{font:500 clamp(24px,3vw,30px)/1.15 var(--serif);letter-spacing:-.015em}
+.q7App #reset-dialog p{margin-top:12px;line-height:1.5}
+.q7App #reset-summary:not(:empty){margin-top:14px;padding:11px 14px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.q7App #reset-summary:empty{display:none}
+.q7App #reset-summary+p{padding-left:12px;border-left:3px solid var(--pa-danger);color:var(--ink);font-weight:600}
+.q7App #reset-summary+p+p,.q7App #reset-summary+p+p+p{color:var(--soft);font-size:14.5px}
+.q7App #reset-dialog label:has(#reset-confirm-check){display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;margin-top:18px;padding:12px 14px;border:1px solid var(--pa-line);border-radius:4px;background:var(--paper);color:var(--ink);font-weight:600;line-height:1.45;cursor:pointer}
+.q7App #reset-dialog label:has(#reset-confirm-check:checked){border-color:var(--pa-danger);box-shadow:inset 0 0 0 1px var(--pa-danger)}
+.q7App #reset-dialog label:has(#reset-confirm-check:disabled){cursor:default;color:var(--soft)}
+.q7App #reset-dialog label:has(#reset-confirm-check:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.q7App #reset-confirm-check{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--green)}
+.q7App #reset-confirm-check:focus-visible{outline:none}
+.q7App #reset-dialog [role=alert]:empty{display:none}
+.q7App #reset-dialog [role=alert]:not(:empty){padding:11px 14px;border:1px solid var(--pa-danger);border-left-width:4px;border-radius:4px;background:var(--paper);color:var(--ink);font-weight:600}
+.q7App #reset-dialog .actions{margin-top:22px;gap:10px;justify-content:flex-end}
+.q7App #reset-dialog .btn{min-height:44px;max-width:100%;padding:9px 18px;border-radius:99px;font-size:14px}
+.q7App #reset-dialog .btn.quiet{border:1px solid var(--pa-line);background:transparent;color:var(--ink)}
+.q7App #reset-dialog .btn.danger{border:1px solid var(--pa-danger);background:var(--pa-danger);color:var(--pa-on-danger)}
+.q7App #reset-dialog .btn.danger:disabled{opacity:1;border-style:dashed;border-color:var(--pa-line);background:transparent;color:var(--soft)}
+
+/* ===== Larguras ===== */
+@media(max-width:1079.98px){.paBoards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:899.98px){.paSplit,.paStudio{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:719.98px){
+  .paForms{grid-template-columns:minmax(0,1fr)}
+  .paBoards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media(max-width:560px){
+  .paTrail{margin-bottom:6px}
+  .paTrail li span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .paBoards{grid-template-columns:minmax(0,1fr);gap:10px}
+  .paTile{grid-template-columns:96px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:14px;row-gap:0;padding:8px 12px 8px 8px}
+  .paSeal{grid-row:1 / span 2;align-self:center}
+  .paTileName{min-height:40px;font-size:20px;padding:0}
+  .paAbout{padding:0 0 2px}
+  .paTile:has(:checked) .paSeal::after{top:4px;right:4px;width:22px;height:22px;font-size:12px}
+  #pa-list{padding-inline:12px}
+  .paStats dd{font-size:26px}
+}
+@media(max-width:379.98px){
+  .paPair{grid-template-columns:minmax(0,1fr)}
+  .paNav .btn{flex:1 1 auto}
+  .q7App #reset-dialog .actions .btn{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){.paPage *,.paPage,.q7App #reset-dialog *{transition:none!important;animation:none!important}}
