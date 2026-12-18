@@ -567,3 +567,16 @@ label.field input, label.field textarea, label.field select {font-weight:400}
 .itemTools .pinButton[data-a=detailPinCheck]{width:auto;gap:5px;padding-inline:8px;font-size:12px}
 .pinFeedback{flex-basis:100%;font-size:12px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
 .pinFeedback:empty,.pinButton span:empty{display:none}
+
+.overview>.homeLead,.overview>.homeArtwork{margin-block:1.25rem}
+.eqDisclosure{min-width:0}.eqDisclosure>summary{color:var(--muted);cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:.2em;padding:8px 4px}
+.eqDisclosure>summary:focus-visible,.boardAdminBody :focus-visible,.boardTask :focus-visible{outline:2px solid var(--focus,var(--ink));outline-offset:2px}
+.boardAdminBody{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+details.fixedSection.eqDisclosure{display:block}.fixedSection.eqDisclosure>summary svg{width:16px;vertical-align:middle;margin-inline-end:.3rem}
+.taskActionsMenu{justify-self:start}.boardRecord .taskActionsMenu .boardItemActions{padding:0}.boardTask .itemName,.boardMast .wrap{overflow-wrap:anywhere}
+@media(max-width:760px){.boardHero.boardMast{padding:10px 12px;gap:4px}.boardMast .boardSeal{width:55px;height:46px}.boardMast .boardHeadCopy h1{font-size:1.75rem}
+.boardMast .heroActions{align-items:start;gap:.3rem}.boardMast~details.fixedSection{margin:0 0 .35rem;padding:0}
+.eqDisclosure>summary,.boardMast .heroActions .ghost,.boardTask .itemTools button,.boardTask .dayChoiceButton,.boardTask .boardLinkAction,.boardTask .moveTaskAction{min-height:44px}
+.boardTask .boardCheck{min-width:44px;min-height:44px}.boardTask .boardCheck input{margin:0}
+.boardTask .taskActionsMenu{margin-left:8px}.boardMain .taskOrganizer{margin-block:4px}.boardTask .itemMeta:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.eqDisclosure *,.overview .tile,.boardMast .heroActions *{scroll-behavior:auto;transition:none}}

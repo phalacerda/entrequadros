@@ -622,7 +622,7 @@ function workspaceHref(boardId,itemId,subId){
 function navAnchor(href,action,id,classes,content,attributes=''){
  return '<a href="'+esc(href)+'" target="_top" data-a="'+action+'" data-id="'+esc(id)+'" class="'+classes+'" '+attributes+'>'+content+'</a>';
 }
-const labels={task:'Tarefa',goal:'Meta',note:'Nota',board:'Quadro'};
+const labels={task:'Tarefa',goal:'Meta',routine:'Rotina',note:'Nota',board:'Quadro'};
 const nameOf=i=>i.title||i.body?.trim().split('\n')[0]||'Nova nota';
 let data={boards:[],items:[]},view={type:'home'},draft=null,timer,pending=null,opener,ready=false,dialogSubmit;
 const board=id=>data.boards.find(b=>b.id===id), item=id=>data.items.find(b=>b.id===id);
@@ -809,7 +809,7 @@ function home() {
   const actions = '<div class="overviewActions">'+
     navAnchor(focusHref('hoje'),'focus-view','','secondary',icon('calendar')+'Hoje e próximos')+
     btn('captureTask','Capturar tarefa','primary','','plus')+'</div>';
-  return headline('Visão geral',actions)+'<div class="overview">'+homeArtwork()+'<div class="homeLead">'+feature+routineOverview()+'</div><div class="sectionHead"><h2>Meus quadros</h2><span class="overline">'+data.boards.length+(data.boards.length===1?' quadro':' quadros')+'</span></div><div class="shelf">'+tiles+'<div class="newBoardActions"><button type="button" class="addtile" data-a="newBoard"><span class="addcircle">'+icon('plus')+'</span>Novo quadro</button><button type="button" class="ghost templateEntry" data-a="templatesOpen">Escolher um modelo</button></div></div></div>';
+  return headline('Visão geral',actions)+'<div class="overview"><div class="sectionHead"><h2>Meus quadros</h2><span class="overline">'+data.boards.length+(data.boards.length===1?' quadro':' quadros')+'</span></div><div class="shelf">'+tiles+'<div class="newBoardActions"><button type="button" class="addtile" data-a="newBoard"><span class="addcircle">'+icon('plus')+'</span>Novo quadro</button><button type="button" class="ghost templateEntry" data-a="templatesOpen">Escolher um modelo</button></div></div>'+homeArtwork()+'<div class="homeLead">'+feature+routineOverview()+'</div></div>';
 }
 function dateBadge(i){
  if(!i.date)return '';
@@ -1031,7 +1031,9 @@ function refreshGoalMeasure(id){
   if(current && region)region.outerHTML=goalMeasure(current);
 }
 function boardItemActions(i){
-  return '<div class="boardItemActions">'+(i.type==='task'?btn('moveTask','Mover tarefa','ghost moveTaskAction',i.id,'right'):'')+btn('detailLinks','Vincular item','ghost boardLinkAction',i.id,'link')+itemTools(i)+'</div>';
+  const controls='<div class="boardItemActions">'+(i.type==='task'?btn('moveTask','Mover tarefa','ghost moveTaskAction',i.id,'right'):'')+btn('detailLinks','Vincular item','ghost boardLinkAction',i.id,'link')+itemTools(i)+'</div>';
+  if(i.type!=='task')return controls;
+  return '<details class="taskActionsMenu eqDisclosure"><summary aria-label="'+esc('Mais ações para '+nameOf(i))+'">Mais ações</summary>'+controls+'</details>';
 }
 function row(i){
   const title=esc(nameOf(i)),id=esc(i.id);
@@ -1050,6 +1052,12 @@ function row(i){
   return '<article class="itemCard boardRecord '+(task?'boardTask':'boardNote')+'" data-board-item="'+id+'"><div class="recordHeader itemHead">'+start+openTitle(task?'editItem':'openNote',name+(excerpt?'<small>'+esc(excerpt)+'</small>':''))+'</div>'+
     meta+boardItemActions(i)+(relations?'<div class="boardRecordRelations">'+relations+'</div>':'')+'</article>';
 }
+page.addEventListener('keydown',event=>{
+  if(event.key!=='Escape')return;
+  const disclosure=event.target.closest('details.eqDisclosure[open]');
+  if(!disclosure)return;
+  event.preventDefault();event.stopPropagation();disclosure.open=false;disclosure.querySelector('summary').focus();
+});
 const taskPreferences=new Map();
 const optionsFor=id=>taskPreferences.get(id)||taskDefaults;
 function taskPresentation(tasks){
@@ -1265,7 +1273,7 @@ modal.addEventListener('close',refreshReviewDay);
 
 function boardPage(){
  const b=board(view.boardId),list=itemsOf(b.id);
- const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal" data-paint-cover="'+esc(b.id)+'">'+boardCover(b)+'</div><div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+paintSlot('board',b.id)+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></div>';
+ const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal" data-paint-cover="'+esc(b.id)+'">'+boardCover(b)+'</div><div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+ '<details class="boardAdmin eqDisclosure"><summary>Opções do quadro</summary><div class="boardAdminBody">'+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+paintSlot('board',b.id)+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></details></div></div>';
  const group={goal:'Metas',note:'Notas'};
  const side=Object.keys(group).map(t=>{
   const items=list.filter(i=>i.type===t).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)),rows=items.map(row).join('');
@@ -1805,7 +1813,7 @@ function editPage(){
     return '<button type="button" id="md'+id+'Tab" role="tab" aria-controls="md'+id+'Panel" aria-selected="'+selected+'" tabindex="'+(selected?0:-1)+'" data-md-mode="'+key+'">'+label+'</button>';
   };
   const state=draft.conflict||draft.mdSaveError||draft.awaitingTextSave?'Alterações pendentes':draft.dirty?'Salvando…':draft.rev?'Salvo na conta':'Nota em branco';
-  return '<div class="editor"><div class="meta">'+btn('back','Voltar','ghost','','back')+'<span class="truncate">'+esc(board(draft.boardId).name)+'</span><span class="status" id="status" role="status" aria-atomic="true" data-tone="'+noteTone(state)+'">'+state+'</span></div>'+
+  return '<div class="editor"><h1 class="sr" tabindex="-1">Editor de nota · '+esc(board(draft.boardId).name)+'</h1><div class="meta">'+btn('back','Voltar','ghost','','back')+'<span class="truncate">'+esc(board(draft.boardId).name)+'</span><span class="status" id="status" role="status" aria-atomic="true" data-tone="'+noteTone(state)+'">'+state+'</span></div>'+
     '<div class="alert" id="saveError" role="alert">'+(draft.mdSaveError?mdErrorMarkup(draft.mdSaveError):draft.awaitingTextSave?pinTextChoice(draft.id):'')+'</div>'+
     '<label class="sr" for="nt">Título da nota</label><input id="nt" class="noteTitle" placeholder="Título da nota" '+(reading?'readonly tabindex="-1" ':'')+'value="'+esc(draft.title)+'"><hr>'+
     '<div class="mdStrip"><div class="mdModes" role="tablist" aria-label="Modo da nota">'+tab('write','Escrever')+tab('preview','Visualizar')+'</div>'+
@@ -2108,11 +2116,11 @@ async function editDayChoice(action,id,el){
       (page.querySelector('[data-a=dayChoiceRetry]')||$('#dayChoiceHeading')||$('#taskPanelHeading'))?.focus();
     return;
   }
-  const task=item(id),remove=action==='dayChoiceRemove';
+  const task=item(id),remove=action==='dayChoiceRemove',fromPicker=action==='dayChoiceAdd';
   if(!task||task.type!=='task'||task.done||dayChoices.phase!=='ready' || !selectionInUse())return;
-  if(remove ? view.type!=='focus'||view.period==='proximos' : view.type!=='board'||task.boardId!==view.boardId)return;
+  if(remove||fromPicker){if(view.type!=='focus'||view.period==='proximos')return;}else if(view.type!=='board'||task.boardId!==view.boardId)return;
   const generation=dayChoices.generation,owner=pilotOwner,day=dayChoices.day,token={};
-  const desired=remove?false:el.getAttribute('aria-pressed')!=='true';
+  const desired=remove?false:fromPicker||el.getAttribute('aria-pressed')!=='true';
   const current=()=>!pilotLocked&&pilotOwner===owner&&dayChoices.generation===generation&&dayChoices.verified;
   dayChoices.reading=null;dayChoices.writing=token;dayChoices.feedback=null;refreshChoicesUI();
   try{
@@ -3090,7 +3098,7 @@ function captureTaskForm() {
   syncDateAction(modal.querySelector('[name=date]'));
 }
 
-async function createIn(t,bid){if(!await flush())return;if(!data.boards.length){boardForm(null);return}if(!bid){formSheet('Escolher quadro','<label class="field">Guardar em<select id="first" name="boardId">'+data.boards.map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join('')+'</select></label>','Continuar',async v=>{closeSheet();await createIn(t,v.boardId)});return}if(t==='note')await navigate({type:'note',boardId:bid,id:crypto.randomUUID()});else itemForm(t,bid)}
+async function createIn(t,bid){if(!await flush())return;if(!data.boards.length){boardForm(null);return}if(!bid){formSheet('Escolher quadro','<label class="field">Guardar em<select id="first" name="boardId">'+data.boards.map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join('')+'</select></label>','Continuar',async v=>{closeSheet();await createIn(t,v.boardId)});return}if(t==='note')await navigate({type:'note',boardId:bid,id:crypto.randomUUID()});else if(t==='routine')routineEditor(bid);else itemForm(t,bid)}
 function cleanTrail(){
  for(const id of taskPreferences.keys())if(!board(id))taskPreferences.delete(id);
  for(const [url,{view:v}] of viewPositions)if((v.boardId&&!board(v.boardId))||(v.type==='note'&&!item(v.id)))viewPositions.delete(url);
@@ -3295,6 +3303,15 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
  }
  if(a==='back'){await back();return}
  if(a==='home'||a==='board'||a==='search'){if(a==='search'&&view.type==='search'){$('#query').focus();return}await navigate(a==='home'?{type:'home'}:a==='board'?{type:'board',boardId:id}:{type:'search',q:''});return}
+ if(a==='focusChooseTask'){
+   if(view.type!=='focus'||view.period==='proximos'||dayChoices.phase!=='ready')return;
+   const pool=data.items.filter(t=>t.type==='task'&&!t.done&&!dayChoices.ids.has(t.id)&&board(t.boardId)).sort((a,b)=>board(a.boardId).name.localeCompare(board(b.boardId).name,'pt-BR')||nameOf(a).localeCompare(nameOf(b),'pt-BR'));
+   if(!pool.length){refreshChoicesUI();return}
+   formSheet('Escolher tarefa existente','<label class="field">Quadro e tarefa<select id="first" name="taskId">'+pool.map(t=>'<option value="'+esc(t.id)+'">'+esc(board(t.boardId).name+' · '+nameOf(t))+'</option>').join('')+'</select></label><p>Isso não altera o prazo nem conclui a tarefa.</p>','Escolher para hoje',async values=>{
+     closeSheet();await editDayChoice('dayChoiceAdd',values.taskId,el);
+     if(view.type==='focus')($('#dayChoiceHeading'))?.focus();
+   });return;
+ }
  if(['dayChoicePick','dayChoiceRemove','dayChoiceRetry'].includes(a)){await editDayChoice(a,id,el);return}
  if(a==='templatesOpen'){if(view.type==='home'){el.focus({preventScroll:true});templateDialog()}return}
  if(a==='moveTask'){el.focus({preventScroll:true});moveTaskSheet(item(id));return}
@@ -3363,7 +3380,7 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
  if(a.startsWith('cal')||a.startsWith('backup')){await ancillaryAction(a,id,el);return}
  if(a==='removeBoard'){removeBoardForm(board(id));return}
  if(a==='newBoard'||a==='rename'){drawerClose();boardForm(a==='rename'?board(id):null);return}
- if(a==='new'){simpleSheet('Novo','<div class="results">'+['task','goal','note','board'].map(t=>btn('choose',t==='board'?'Novo quadro':'Nova '+labels[t].toLowerCase(),'result',t,t==='board'?'new':t)).join('')+'</div><div class="actions">'+btn('close','Cancelar','ghost')+'</div>');return}
+ if(a==='new'){simpleSheet('Novo','<div class="results">'+['task','goal','routine','note','board'].map(t=>btn('choose',t==='board'?'Novo quadro':'Nova '+labels[t].toLowerCase(),'result',t,t==='board'?'new':t)).join('')+'</div><div class="actions">'+btn('close','Cancelar','ghost')+'</div>');return}
  if(a==='choose'){closeSheet();if(id==='board')boardForm(null);else await createIn(id,view.boardId);return}
  if(a==='newNote'||a==='newItem'){await createIn(a==='newNote'?'note':id,view.boardId);return}
  if(a==='openNote'){const i=item(id);if(!i)return;await navigate({type:'note',boardId:i.boardId,id});return}
@@ -3463,7 +3480,7 @@ Object.assign(glyph, {
 function fixedSection(boardId) {
   const pinned = data.items.filter(i => i.boardId === boardId && i.pinned);
   if (!pinned.length) return '';
-  return '<section class="fixedSection" aria-label="Itens fixados"><h2>'+icon('pin')+'Fixados</h2><div class="detailChips">'+pinned.map(row=>relatedChip(row,true)).join('')+'</div></section>';
+  return '<details class="fixedSection eqDisclosure"><summary>'+icon('pin')+'Fixados <span>('+pinned.length+')</span></summary><div class="detailChips">'+pinned.map(row=>relatedChip(row,true)).join('')+'</div></details>';
 }
 
 // A data e o ordinal pertencem ao quadro. O corpo de uma nota nunca forma um rótulo de vínculo.
