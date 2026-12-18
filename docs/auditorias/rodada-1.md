@@ -12,7 +12,7 @@
 | A06 · Tarefas | Abrir e concluir permanecem na linha; mover, vincular, fixar e excluir estão em “Mais ações”, com nome acessível da tarefa. | Abrir, localizar as quatro ações e fechar com Esc: o foco volta ao acionador. Não é necessário passar o mouse. |
 | A07 · Navegação | A busca aparece no menu do Caderno e em “Mais” no celular. O destino “Quadros” agora situa quem está dentro de um quadro sem criar uma sexta aba. | Abrir busca na Galeria e na Conta. Em busca restrita ao quadro, entrar no resultado e voltar: termo, escopo e foco no resultado são recuperados sem publicar o termo na URL. |
 | A08 · Foco | “Escolher tarefa existente” lista quadro e título sem sair de Hoje. Se não houver tarefa aberta para escolher, há caminho para criar uma. | Escolher e retirar: a tarefa continua aberta e volta a estar disponível. Usa a seleção diária local já existente; não regrava a tarefa. |
-| A09 · Pintura | Comparação lado a lado no celular; Aplicar prevalece e aplica a prévia exibida. O texto explica o efeito de alterar as escolhas e o consumo de nova geração. Nos aparelhos mais estreitos o rodapé não cobre a imagem. | Abrir em 320 e 390, gerar com provedor falso, descartar, gerar, aplicar e restaurar. Conferir que só os dois comandos de geração acionaram o provedor do laboratório. |
+| A09 · Pintura | Comparação lado a lado no celular; Aplicar prevalece e aplica a prévia exibida. Ao editar ou reverter tema, paleta e intensidade, texto e ações se atualizam juntos sem repetir anúncio a cada letra. A tela explica o consumo de uma nova geração. Nos aparelhos mais estreitos o rodapé não cobre a imagem. | Abrir em 320 e 390, gerar com provedor falso, descartar, gerar, aplicar e restaurar. Conferir que só os dois comandos de geração acionaram o provedor do laboratório. |
 | A10 · Galeria | O quadro em andamento aparece separado da coleção, com miniatura, fase e progresso. Sem obra, há caminho para começar. Obras concluídas continuam na coleção, com o tratamento anterior de títulos repetidos. | A 0 e 7 pontos, não há obra na coleção; a 16, a obra aparece na coleção e não na área de andamento. |
 | A11 · Agenda e revisão | O dia inclui contagem inclusive quando vazia. Há atalhos de foco do calendário à agenda e de volta à data. A reflexão identifica Notas do quadro como destino, não o Diário da pintura. | Selecionar dia, usar os dois atalhos e conferir o foco. Na revisão ler o destino e, se o quadro estiver vazio, a orientação para começar. |
 | A12 · Página pública | As cinco opções são apresentadas como sugestões, não imposições; no celular, demo do Ateliê e privacidade têm atalhos explícitos. | Abrir a página sem login e verificar as âncoras. |
@@ -25,11 +25,13 @@
 
 | Largura | Verificações aprovadas | Início do primeiro quadro (px) | Primeira caixa de tarefa (px) | Preferência de movimento reduzido vista pelo navegador |
 |---:|---:|---:|---:|---|
-| 320 | 48 | 278 | 535–579 | sim |
-| 390 | 48 | 233 | 511–555 | sim |
-| 1280 | 47 | 217 | 512–556 | sim |
+| 320 | 68 | 278 | 535–579 | sim |
+| 390 | 68 | 233 | 511–555 | sim |
+| 1280 | 67 | 217 | 512–556 | sim |
 
 A largura de 320 px também foi verificada com o navegador a 200% (160 CSS px): não houve rolagem horizontal na página do quadro. No celular de 390×844, “Criar meu caderno” ocupou y=792–836, acima do limite inferior. Os títulos longos da fixture foram lidos integralmente do DOM sem alargar a página.
+
+Também confirmei, em um cenário direcionado a 390×844, que aplicar com um tema novo digitado aplica a prévia anterior de fato: identidade do pedido preservada e cota inalterada. Essa checagem adicional faz parte do roteiro abaixo.
 
 ## Reproduzir
 

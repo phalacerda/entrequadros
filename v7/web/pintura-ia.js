@@ -229,6 +229,16 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
   };
   dialog.addEventListener('submit', e => e.preventDefault());
   const themeError = $('#paintSubjectError');
+  const statusEl = $('.paintStatus'), actionsEl = $('.paintActions');
+  let renderedActions;
+  function paintControls({text, actions}) {
+    // A região viva só muda quando a orientação muda; não relê a cada letra.
+    if (statusEl.textContent !== text) statusEl.textContent = text;
+    if (renderedActions === actions) return;
+    if (actionsEl.contains(document.activeElement)) focusWant = document.activeElement.dataset.paint;
+    actionsEl.innerHTML = actions;
+    renderedActions = actions;
+  }
   function subjectError() {
     const raw = subject.value;
     if ([...raw].length > 80 || /[\p{Cc}\p{Cs}\u2028\u2029]/u.test(raw))
@@ -251,8 +261,9 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
   }
   dialog.addEventListener('input', e => {
     if (e.target === subject && !themeError.hidden) validateSubject();
-    if (e.target === title || req()?.status !== 'ready' || busy) return;
-    $('.paintActions').innerHTML = view().actions;
+    if (e.target !== subject && !e.target.matches('.paintChoice input')) return;
+    if (req()?.status !== 'ready' || busy) return;
+    paintControls(view());
   });
   const button = (act, text, primary = false) => '<button type="button" class="' + (primary ? 'paintPrimary' : 'paintSecondary') + '" data-paint="' + act + '"' + (busy ? ' disabled' : '') + '>' + esc(text) + '</button>';
   function view() {
@@ -289,7 +300,6 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
     if (closed) return;
     const {status, text, actions, r} = view();
     const active = document.activeElement;
-    if (active?.closest?.('.paintActions')) focusWant = active.dataset.paint;
     $('[data-role=current]').innerHTML = current(store.imageFor(kind, id));
     const shown = status === 'ready' && r ? store.image(r.id) : null;
     // Quando a prévia chega, a comparação entra na área visível do painel (no celular ela fica acima das escolhas).
@@ -312,11 +322,9 @@ export function openPaintDialog({store, host, kind, id, place, applyLabel, curre
       ? 'São enviados apenas o tema escrito (ou o nome deste quadro se o tema ficar em branco) e as duas escolhas visuais. Tarefas, metas, rotinas, notas e o Diário não saem do caderno.'
       : 'São enviados apenas o tema curto escrito e as duas escolhas visuais. Tarefas, notas e o Diário não saem do caderno.') +
       (limits ? ' Prévias hoje: ' + limits.used_today + ' de ' + limits.account_day + '.' : '');
-    const statusEl = $('.paintStatus');
-    if (statusEl.textContent !== text) statusEl.textContent = text;
-    $('.paintActions').innerHTML = actions;
+    paintControls({text, actions});
     dialog.querySelectorAll('.paintChoice input').forEach(i => { i.disabled = busy || status === 'generating'; });
-    // Os botões são refeitos a cada estado: o foco do teclado nunca cai no <body>.
+    // Se o estado substituir os botões, o foco do teclado volta ao comando correspondente.
     const lostFocus = !dialog.contains(document.activeElement) || document.activeElement === statusEl;
     if (keepFocus && focusWant && lostFocus) {
       if (busy) statusEl.focus({preventScroll:true});

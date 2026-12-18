@@ -39,6 +39,31 @@ def login(label):
 def box(sel):
  return ev("const e=q("+json.dumps(sel)+");if(!e)return null;const r=e.getBoundingClientRect();return {t:r.top,b:r.bottom,h:d.defaultView.innerHeight}")
 observed={};messages=[]
+def edit_paint_preview(frame=True):
+ area='Quadro' if frame else 'Quadrinho'
+ # Instrumenta somente o DOM da prévia sintética, sem gravar dados nem disparar RPCs.
+ region=ev("const st=q('.paintStatus'), act=q('.paintActions'), img=q('[data-role=preview] img, [data-role=preview] svg');if(!img)return null;const p=d.defaultView.eqPaintProbe={status:0,actions:0,img};new MutationObserver(()=>p.status++).observe(st,{childList:true,subtree:true,characterData:true});new MutationObserver(()=>p.actions++).observe(act,{childList:true,subtree:true,characterData:true});return st.textContent;",frame)
+ ok('A09 '+area+' · prévia pronta antes de editar',region and 'novas escolhas' not in region)
+ expected="return q('.paintPrimary').dataset.paint==='apply'&&q('.paintStatus').textContent.includes('Aplicar mantém a imagem já exibida.')&&q('[data-paint=generate]').textContent==='Gerar nova prévia'"
+ reverted="return q('.paintPrimary').dataset.paint==='apply'&&q('[data-paint=generate]').textContent==='Gerar outra prévia'&&q('.paintStatus').textContent==="+json.dumps(region)
+ calls=len(sv.state.paint.provider_calls)
+ get=lambda selector:ev("return q("+json.dumps(selector)+").value",frame)
+ set_subject=lambda value:ev("const f=q('#paintSubject');f.value="+json.dumps(value)+";f.dispatchEvent(new Event('input',{bubbles:true}))",frame)
+ old=get('#paintSubject');set_subject('Prédios');tick()
+ ok('A09 '+area+' · mudar tema atualiza orientação',ev(expected,frame))
+ set_subject('Prédios de ');set_subject('Prédios de Belo Horizonte');tick()
+ ok('A09 '+area+' · digitação não repete região viva nem ações',ev("const p=d.defaultView.eqPaintProbe;return p.status===1&&p.actions===1",frame))
+ set_subject(old);tick()
+ ok('A09 '+area+' · reverter tema restaura orientação',ev(reverted,frame))
+ for field in ['palette','intensity']:
+  group='input[name='+field+']'
+  initial=get(group+':checked')
+  other=get(group+':not(:checked)')
+  ev("q("+json.dumps(group+'[value='+other+']')+").click()",frame);tick()
+  ok('A09 '+area+' · mudar '+field+' atualiza orientação',ev(expected,frame))
+  ev("q("+json.dumps(group+'[value='+initial+']')+").click()",frame);tick()
+  ok('A09 '+area+' · reverter '+field+' restaura orientação',ev(reverted,frame))
+ ok('A09 '+area+' · editar mantém imagem e cota',len(sv.state.paint.provider_calls)==calls and ev("return d.defaultView.eqPaintProbe.img===q('[data-role=preview] img, [data-role=preview] svg')",frame))
 def run():
  go('/');ok('A12 opções e links',ev("return d.body.innerText.includes('Escolha os quadros')&&!!q('.hpShortcuts a[href=\"#privacidade\"]')",False))
  login('Caderno sintético A');go('/quadros')
@@ -71,10 +96,29 @@ def run():
  ok('A09 comparação lado a lado',ev("const r=qq('.paintCompare figure').map(e=>e.getBoundingClientRect());return r.length===2&&Math.abs(r[0].top-r[1].top)<2&&r[1].left>=r[0].right-1"));shot('capas')
  ok('A09 geração só no mock',click('[data-paint=generate]'));until(lambda:ev("return !!q('[data-paint=apply]:enabled')"))
  ok('A09 aplicar tem destaque e custo informado',ev("return q('.paintPrimary')?.dataset.paint==='apply'&&q('.paintStatus').textContent.includes('limite diário')"))
+ until(lambda:ev("return !!q('[data-role=preview] img')"))
+ edit_paint_preview()
  count=lambda:len(sv.state.paint.provider_calls)
  n=count();ok('A09 provedor local chamado uma vez',n==1);click('[data-paint=discard]');tick();ok('A09 descartar não gera',count()==n and not ev("return !!q('[data-paint=apply]')"))
  click('[data-paint=generate]');until(lambda:ev("return !!q('[data-paint=apply]:enabled')"));click('[data-paint=apply]');until(lambda:ev("return !!q('[data-paint=restore]:enabled')&&!!q('.boardSeal img.paintCover')"));ok('A09 capa aplicada',ev("return !!q('.boardSeal img.paintCover')"));click('[data-paint=restore]');until(lambda:not ev("return !!q('.boardSeal img.paintCover')"))
  ok('A09 aplicar e restaurar não geram',count()==2 and not ev("return !!q('.boardSeal img.paintCover')"))
+ # O quadro gastou duas gerações do simulador; recomeça o dia sintético para testar a obra.
+ go('/quadrinho')
+ with sv.state.lock:
+  sv.state.paint.reset()
+  sv.state.paint.control({'modo':['on'],'geracao':['on'],'chave':['on'],'provedor':['ok']})
+ go('/quadrinho');ok('A09 abrir editor do Quadrinho',click('[data-paint-open=quadrinho]',False));tick()
+ ev("const f=q('#paintSubject');f.value='natureza';f.dispatchEvent(new Event('input',{bubbles:true}))",False)
+ ok('A09 Quadrinho gera no mock',click('[data-paint=generate]',False));until(lambda:ev("return !!q('[data-role=preview] svg')&&!!q('[data-paint=apply]:enabled')",False))
+ edit_paint_preview(False)
+ # A pessoa pode aplicar a imagem exibida mesmo depois de rascunhar outras escolhas.
+ with sv.state.lock: prior=sv.state.paint.state_body('a')
+ ev("const f=q('#paintSubject');f.value='Jardim';f.dispatchEvent(new Event('input',{bubbles:true}))",False)
+ ok('A09 aplicar com edição mantém o comando principal',ev("return q('.paintPrimary').dataset.paint==='apply'&&q('.paintStatus').textContent.includes('novas escolhas')",False))
+ click('[data-paint=apply]',False)
+ until(lambda:ev("return q('.paintStatus').textContent.includes('pinceladas e a fase continuam')",False))
+ with sv.state.lock: applied=sv.state.paint.state_body('a')
+ ok('A09 aplicar grava a prévia mostrada sem nova geração',bool(applied['applied']) and applied['applied'][0]['request_id']==prior['requests'][0]['id'] and applied['limits']['used_today']==prior['limits']['used_today']==1 and count()==1)
  go(board);click('[data-a=openNote]');tick();ok('A14 título sem repetir conteúdo pessoal',ev("return q('h1')?.textContent.includes('Editor de nota')"))
  for points in [0,7,16]:
   with sv.state.lock:
