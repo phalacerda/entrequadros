@@ -3426,6 +3426,12 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
    const box=matchFocus('toggleTask',changed.id);
    box?.focus({preventScroll:true});box?.scrollIntoView({block:'nearest',inline:'nearest'});return;
  }
+ if(a==='dismissTaskReveal'){
+   if(view.type!=='board'||!view.revealTask||!el.closest('.taskOutsideFilter'))return;
+   delete view.revealTask;refreshTaskProjection();
+   const target=matchFocus('locateTaskChange',null,page)||$('#taskOptionsSummary');
+   target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',inline:'nearest'});return;
+ }
  if(a==='boardSection'){
    const key=el.dataset.id;
    if(view.type!=='board'||!['task','goal','routine','note'].includes(key))return;

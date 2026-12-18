@@ -31,6 +31,13 @@ def populate():
  for i in range(24):
   s['items'].append(dict(common,id=str(uuid.uuid5(uuid.NAMESPACE_URL,'ensaio-r2-tarefa'+str(i))),type='task',title='Item %02d: conferir a ficha do acervo'%i,updatedAt='2026-12-10T09:%02d:00.000Z'%(59-i),done=i>=20))
  s['items'].append(dict(common,id=noteID,type='note',title=title,updatedAt='2026-12-11T10:00:00.000Z',body='# Visita ao acervo\n\n'+'\n\n'.join('Parágrafo: observação sintética do acervo e dos próximos passos.' for _ in range(90))))
+def task_state(id):
+ with server.state.lock:
+  task=next(i for i in book()['items'] if i['id']==id)
+  return task['rev'],task['done']
+def task_box(id):return 'input[data-a="toggleTask"][data-id="'+id+'"]'
+def task_lane(id,lane):
+ return ev('return q('+json.dumps(task_box(id))+')?.closest(".taskLane")?.dataset.status')==lane
 def available_tasks():return [i for i in book()['items'] if i['type']=='task' and not i['done']]
 def mark_all():
  with server.state.lock:
@@ -103,9 +110,15 @@ def toggle_twice():
   delta=abs(ev('return sc.scrollTop')-old);measure['deslocamento-'+str(n+1)]=delta
   ok('R2-01 conclusão consecutiva '+str(n+1),delta<135 and ev("return d.activeElement.closest('.taskLane').dataset.status==='open'"))
  ok('R2-01 mensagem e localização',ev("return q('#taskChangeStatus').textContent.includes('Concluída')&&!q('[data-a=locateTaskChange]').hidden"))
- click('[data-a=locateTaskChange]');ok('R2-01 localização é intencional',ev('return d.activeElement.dataset.id')==ids[1])
- b.key('space');until(lambda:pick('.taskLane[data-status=done] input') and ev('return d.activeElement.dataset.id')!=ids[1],'reabertura na origem')
- ok('R2-01 reabre sem seguir ao outro grupo',ev("return q('#taskChangeStatus').textContent.includes('Reaberta')"))
+ reopened=ids[1];rev,done=task_state(reopened);assert done
+ click('[data-a=locateTaskChange]');ok('R2-01 localização é intencional',pick(task_box(reopened)))
+ group=ev("return qa("+json.dumps(sel('done'))+").map(e=>e.dataset.id)")
+ pos=group.index(reopened);neighbor=group[pos+1] if pos+1<len(group) else group[pos-1]
+ b.key('space')
+ until(lambda:task_state(reopened)==(rev+1,False) and task_lane(reopened,'open'),
+       'item localizado reaberto na conta sintética e na lista')
+ ok('R2-01 reabre sem seguir ao outro grupo',pick(task_box(neighbor)) and task_lane(neighbor,'done') and
+    ev("return q('#taskChangeStatus').textContent.includes('Reaberta: Item 01')"))
  click('[data-a=taskView][data-id=columns]');status_filter('open')
  ev("q("+json.dumps(sel('open'))+").focus()");b.key('space')
  until(lambda:ev("return q('#taskChangeStatus').textContent.includes('Concluída')"),'Colunas/Abertas')
@@ -132,12 +145,32 @@ def moving_focus():
    ok('R2-01 mantém abertura original '+mode,ev('return q('+json.dumps(summary)+').parentElement.open')==(mode=='command'))
   ok('R2-01 sem duplicar gravação '+mode,len([x for x in book()['items'] if x['id']==ids[0] and x['done'] and x['rev']==rev+1])==1)
  # A resposta não deve apagar um novo filtro sem resultados nem deslocar seu controle.
- a=sel('open');server.state.slow_task=True
+ changed=ev('return q('+json.dumps(sel('open'))+').dataset.id')
+ a=task_box(changed);rev,done=task_state(changed);assert not done
+ server.state.slow_task=True
  ev('q('+json.dumps(a)+').focus()');b.key('space')
  until(lambda:ev('return q('+json.dumps(a)+')?.disabled'),'gravação antes do novo filtro')
  ev("q('.taskOptions').open=true;let f=q('#taskDue');f.focus();f.value='today';f.dispatchEvent(new Event('change',{bubbles:true}))")
- until(lambda:ev("return !!q('#taskChangeStatus').textContent"),'confirmação sob o novo filtro')
- ok('R2-01 respeita filtro alterado durante a gravação',pick('#taskDue') and ev("return !!q('.taskFilterEmpty')&&q('#taskDue').value==='today'"))
+ until(lambda:task_state(changed)==(rev+1,True) and ev("return !!q('#taskChangeStatus').textContent"),
+       'confirmação do item sob o novo filtro')
+ today_empty=lambda:ev("return !!q('.taskFilterEmpty')&&q('#taskDue').value==='today'&&q('#taskStatus').value==='all'")
+ ok('R2-01 respeita filtro alterado durante a gravação',pick('#taskDue') and today_empty())
+ locate='[data-a=locateTaskChange]'
+ ev('q('+json.dumps(locate)+').focus()');b.key('Return')
+ section='.taskOutsideFilter'
+ ok('R2-01 localizar fora do filtro revela e foca a tarefa certa',
+    ev("const t=q("+json.dumps(section+' '+a)+");if(!t)return false;const r=t.getBoundingClientRect(),s=sc.getBoundingClientRect();"
+       "return t.checked&&r.width>0&&r.top>=s.top-2&&r.bottom<=s.bottom+2&&t===d.activeElement"))
+ ok('R2-01 localizar mantém filtro, endereço e item único',today_empty() and ev(
+    'return qa('+json.dumps(a)+').length===1&&!new URL(d.defaultView.parent.location.href).searchParams.has("item")'))
+ shot('tarefa-fora-do-filtro')
+ tap('[data-a=dismissTaskReveal]')
+ ok('R2-01 volta aos resultados sem mexer no filtro ou na tarefa',pick(locate) and today_empty() and
+    not ev('return !!q('+json.dumps(section)+')') and task_state(changed)==(rev+1,True))
+ tap(locate);wait(section+' '+a)
+ ev("let f=q('#taskDue');f.focus();f.value='all';f.dispatchEvent(new Event('change',{bubbles:true}))")
+ ok('R2-01 novo filtro fecha a revelação sem duplicar nem roubar foco',pick('#taskDue') and task_lane(changed,'done') and
+    ev('return qa('+json.dumps(a)+').length===1&&!q('+json.dumps(section)+')&&q('+json.dumps(locate)+').hidden'))
 def section_tests(empty=False):
  for key,next_action in [('task','newItem'),('goal','newItem'),('routine','routineNew'),('note','newNote')]:
   ev("q('.boardMast h1').focus();sc.scrollTop=0");b.key('Tab')

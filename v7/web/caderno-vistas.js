@@ -259,5 +259,7 @@ export function taskResults({projection,prefs,row,waitingForDay=false,keepLane=n
   }
   const result=waitingForDay?'<p class="taskFilterEmpty">Confirme a data da conta para consultar este prazo. Você também pode escolher Todos ou Sem prazo.</p>':(selected.length||keepLane)?'<div class="taskLanes" data-layout="'+prefs.mode+'">'+lane('open')+lane('done')+'</div>':
     '<p class="taskFilterEmpty">Nenhuma tarefa corresponde a estes filtros.</p>';
-  return (outside?'<aside class="taskOutsideFilter" aria-label="Tarefa fora dos filtros"><h3>Tarefa aberta pelo link</h3><p>'+ (waitingForDay?'O prazo deste item ainda não foi avaliado.':'Este item está fora dos filtros atuais.') +'</p>'+row(outside)+'</aside>':'')+result;
+  return (outside?'<section class="taskOutsideFilter" aria-labelledby="taskOutsideTitle"><h3 id="taskOutsideTitle">Tarefa fora dos filtros</h3><p>'+
+    (waitingForDay?'O prazo deste item ainda não foi avaliado.':'Este item está fora dos filtros atuais.') +
+    '</p>'+row(outside)+'<button type="button" class="ghost" data-a="dismissTaskReveal">Voltar aos resultados</button></section>':'')+result;
 }
