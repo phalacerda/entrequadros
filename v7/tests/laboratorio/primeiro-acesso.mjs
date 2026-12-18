@@ -14,7 +14,7 @@ async function guard(page,base,errors,aborted){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',e=>{
     if(e.type()!=='error')return;
-    // Somente nos testes que abortam as respostas de propósito, conferir os dois erros de transporte.
+    // Somente nos testes que abortam as respostas de propósito, conferir os erros de transporte.
     if(aborted&&e.location().url===base+'/api/caderno'&&e.text()==='Failed to load resource: net::ERR_FAILED')
       aborted.push(e.text());
     else errors.push(e.text());
@@ -74,7 +74,7 @@ function measure(reset){
       const tick=getComputedStyle(e.parentElement,'::after');
       if(tick.content!=='none')contrast(e,'border',tick.color,tick.backgroundColor);
     }
-    if(e.matches('.paTab,#reset-dialog')&&e.scrollWidth>e.clientWidth)issues.push('rolagem: '+e.id);
+    if(e.matches('.paTab,#reset-dialog,#pa-art-dialog')&&e.scrollWidth>e.clientWidth)issues.push('rolagem: '+e.id);
     if(e.hasAttribute('data-injetado')||e.getAttributeNames().some(n=>n.startsWith('on')))issues.push(e.tagName);
   }
   if(document.documentElement.scrollWidth>innerWidth)issues.push('rolagem horizontal');
@@ -162,14 +162,21 @@ async function keyboard(browser,base,viewport,colorScheme){
     const result=await (await saving).json();
     assert.deepEqual(result.credited.map(e=>[e.kind,e.source_id,e.painting_id]),[['task',task.id,pic.id]]);
     assert.equal((await rpc('eq_read')).snapshot.items[0].done,true);
-    const backup=await rpc('eq_v7_export');
-    assert.equal(backup.payload.paintings[0].points,1);
+    let file,backup;
 
     for(const theme of [colorScheme,colorScheme==='dark'?'light':'dark']){
       await page.evaluate(t=>localStorage.setItem('eq:v7:appearance',t),theme);
       await page.goto(base+'/conta');
       await page.locator('.q7App[data-theme='+theme+'] [data-action=reset]').waitFor();
+      if(!file){
+        const [download]=await Promise.all([page.waitForEvent('download'),enter('Exportar pinturas e diário')]);
+        file={name:download.suggestedFilename(),mimeType:'application/json',buffer:readFileSync(await download.path())};
+        backup=JSON.parse(file.buffer);
+        assert.equal(backup.payload.paintings[0].points,1);
+        assert.equal(backup.payload.events.length,1);
+      }
       await enter('Reiniciar caderno e recomeçar');
+      assert.match(await page.locator('#reset-dialog').textContent(),/Passo 4/);
       const check=page.locator('#reset-confirm-check:enabled');
       await check.waitFor();
       assert.ok(await button('Apagar tudo e recomeçar').isDisabled());
@@ -186,18 +193,88 @@ async function keyboard(browser,base,viewport,colorScheme){
       await page.keyboard.press('Enter');
     }
     await page.locator('.paBody-1').waitFor();
-    const clock=await rpc('eq_v7_state',{clock:true});
-    await rpc('eq_v7_import',{operation_id:crypto.randomUUID(),expected_art_version:clock.art_version,backup});
-    await page.reload();
-    for(let i=0;i<3;i++)await enter('Continuar');
+    const calls=[];
+    page.on('request',r=>{if(r.url()===base+'/api/caderno')calls.push(r.postDataJSON());});
+    const toStudio=async()=>{
+      await enter('Continuar');await enter('Continuar');
+      await page.locator('[data-step-action=goal]').press('Enter');
+      assert.ok(!calls.some(c=>c.action==='eq_v7_state'));
+      await enter('Continuar');await audit(4);
+      assert.deepEqual(calls.filter(c=>c.action==='eq_v7_state').map(c=>c.args),[{}]);
+    };
+    await toStudio();
+    const choose=async data=>{
+      const [chooser]=await Promise.all([page.waitForEvent('filechooser'),enter('Restaurar cópia de pinturas')]);
+      assert.equal(await chooser.element().getAttribute('id'),'pa-art-file');
+      assert.ok(await page.locator('#pa-art-file').isHidden());
+      await chooser.setFiles(data);
+    };
+    const modal=page.locator('#pa-art-dialog[open]');
+    const wrong={...backup,payload:{...backup.payload,owner:'outra conta'}};
+    await choose({...file,buffer:Buffer.from(JSON.stringify(wrong))});
+    await page.getByText(/Escolha uma cópia de pinturas em JSON desta conta/).waitFor();
+    assert.equal(await modal.count(),0);
+    await choose(file);await modal.waitFor();
+    assert.match(await modal.textContent(),/1 pintura · 1 pincelada/);
+    await audit(4);
+    await enter('Cancelar');
+    assert.ok(await button('Restaurar cópia de pinturas').evaluate(e=>e===document.activeElement));
+    assert.ok(!calls.some(c=>c.action==='eq_v7_import'));
+    await choose(file);await modal.waitFor();
+    await enter('Confirmar restauração');
+    await page.getByRole('status').filter({hasText:'Cópia de pinturas e diário restaurada'}).waitFor();
+    assert.equal(calls.filter(c=>c.action==='eq_v7_import').length,1);
+    assert.ok(await page.locator('.paPage h1').evaluate(e=>e===document.activeElement));
+    const resumed=async()=>{
+      await audit(4);
+      const truth=await page.locator('.paTruth').textContent();
+      assert.match(truth,/1 de 16 pinceladas/);
+      assert.ok(truth.includes(title)&&truth.includes('Ardósia')&&!truth.includes('0 de 16'));
+      assert.match(await page.locator('#pa-art-cap').textContent(),/^Fase 2 de 5/);
+      assert.match(await page.locator('#pa-art desc').textContent(),/Paleta ardósia/);
+      assert.equal(await page.locator('.paPage input:not([type=hidden]),.paRestore,[data-injetado]').count(),0);
+      assert.equal(await page.locator('#pa-paint [name=title]').inputValue(),title);
+    };
+    await resumed();
+    if(viewport.width===320){
+      // A coleção já pertence à conta mesmo se o caderno ainda não foi criado.
+      calls.length=0;
+      await page.reload();await toStudio();await resumed();
+    }
     await enter('Criar meu caderno');
     await frame.locator('.tile').first().waitFor();
+    assert.deepEqual(calls.find(c=>c.action==='eq_v7_onboard').args.painting,{title,palette:'ardosia'});
     const restored=(await rpc('eq_v7_export')).payload;
     assert.deepEqual(restored.paintings,backup.payload.paintings);
     assert.deepEqual(restored.events,backup.payload.events);
+    const visit=async path=>{
+      if(['/galeria','/diario'].includes(path)&&await page.locator('#moreDest').isVisible())await page.locator('#moreDest').press('Enter');
+      await page.locator('a[href="'+path+'"]:visible').first().click();
+      await page.waitForURL(base+path);
+    };
+    await visit('/quadrinho');
+    assert.equal(await page.locator('.captionTitle h2').textContent(),title);
+    assert.match(await page.locator('.progressBox span').textContent(),/^1 de 16/);
+    await visit('/galeria');
+    await page.getByText('Sua primeira obra vem aí').waitFor();
+    await visit('/diario');
+    await page.locator('.dayLabel').waitFor();
+    await visit('/quadros');
+    await frame.locator('.tile').filter({hasText:'Casa'}).press('Enter');
+    await frame.locator('[data-a=progressOpen]').press('Enter');
+    await frame.locator('[data-a=progressAdd]').press('Enter');
+    const progress=page.waitForResponse(r=>r.url()===base+'/api/caderno'&&r.request().postDataJSON().action==='eq_v7_commit');
+    await frame.locator('.goalProgressForm [type=submit]').press('Enter');
+    const {credited}=await (await progress).json();
+    assert.deepEqual(credited.map(e=>[e.kind,e.painting_id]),[['goal',pic.id]]);
+    const after=(await rpc('eq_v7_export')).payload;
+    assert.deepEqual(after.events,[...credited,...backup.payload.events]);
+    assert.deepEqual(after.paintings,[{...pic,points:2}]);
+    await visit('/quadrinho');
+    assert.match(await page.locator('.progressBox span').textContent(),/^2 de 16/);
     assert.deepEqual(errors,[]);
     const min=key=>Math.min(...metrics.map(m=>m[key])).toFixed(2);
-    console.log('ok',label,'teclado, CSP, crédito, reinício nos dois temas e retomada. Mínimos:',min('text'),min('border'),min('target'));
+    console.log('ok',label,'teclado, CSP, exportação, reinício, restauração e novo crédito. Mínimos:',min('text'),min('border'),min('target'));
   }catch(err){throw new Error(label+' '+err.message+' '+JSON.stringify(errors),{cause:err});}
   finally{await page.close();}
 }
@@ -214,10 +291,18 @@ export async function testFirstAccess(browser,base){
     const errors=[],calls=[];
     const aborted=[];
     await guard(page,base,errors,aborted);
-    const lost=new Set(['eq_v7_onboard','eq_v7_reset']);
+    const lost=new Set(['eq_v7_onboard','eq_v7_reset','eq_v7_import']);
+    let studio='normal';
     await page.route(base+'/api/caderno',async route=>{
       const data=route.request().postDataJSON();
       calls.push(data);
+      if(studio!=='normal'&&data.action==='eq_v7_state'&&!Object.keys(data.args).length){
+        if(studio==='falha')return route.abort();
+        // Apenas a leitura da coleção concluída é simulada. Nunca gravar essa prévia.
+        const response=await route.fetch(),state=await response.json();
+        state.paintings=[{title:'Paisagem',palette:'musgo',points:16}];
+        return route.fulfill({response,json:state});
+      }
       if(!lost.delete(data.action))return route.continue();
       const saved=await route.fetch();
       assert.equal(saved.status(),200);
@@ -330,6 +415,7 @@ export async function testFirstAccess(browser,base){
         window.day=(await auth.rpc('eq_v7_state',{clock:true})).today;
         await window.store.set(window.day,id,true);
       },task.id);
+      const copy=await rpc('eq_v7_export');
       await open();await check.check();await fits();await confirm.click();
       await page.getByText(/Não foi possível confirmar o reinício/).waitFor();
       await confirm.click();await step(1);replay('eq_v7_reset');
@@ -337,7 +423,29 @@ export async function testFirstAccess(browser,base){
       assert.equal(new URL(page.url()).pathname,'/conta');
       await page.waitForFunction(async()=>!(await window.store.read(window.day)).length);
       assert.deepEqual(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.includes(':v1:'))),['eq:note-draft:v1:outro']);
-      await next();await next();await next();await click('Criar meu caderno');
+      await next();await next();
+      studio='falha';
+      await next();
+      await page.getByText(/Não foi possível conferir suas pinturas/).waitFor();
+      await step(3);
+      studio='concluída';
+      await next();await step(4);
+      assert.match(await page.locator('.paGallery').textContent(),/1 obra concluída.*Galeria/);
+      assert.match(await page.locator('.paTruth').textContent(),/0 de 16/);
+      assert.equal(await page.locator('.paRestore').count(),0);
+      assert.equal(await page.locator('.paPill input:enabled').count(),8);
+      await page.getByLabel('Nome da pintura').fill('Outra paisagem');
+      await click('Voltar');await step(3);
+      studio='normal';
+      await next();await step(4);
+      await page.locator('#pa-art-file').setInputFiles({name:'teste.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(copy))});
+      await click('Confirmar restauração');
+      await page.getByText(/Não foi possível confirmar a restauração/).waitFor();
+      await click('Confirmar restauração');
+      await page.getByText(/Cópia de pinturas e diário restaurada/).waitFor();
+      replay('eq_v7_import');
+      assert.equal(await page.locator('#pa-paint h2').textContent(),'Outra');
+      await click('Criar meu caderno');
       await page.waitForURL(/\/quadros$/);
       await page.frameLocator('#workspace').locator('.tile').first().waitFor();
       const restarted=await rpc('eq_read');
@@ -345,8 +453,8 @@ export async function testFirstAccess(browser,base){
       assert.equal(restarted.snapshot.boards.length,5);
       assert.ok(!calls.some(x=>['eq_write','eq_v7_paint_generate'].includes(x.action)));
       assert.deepEqual(errors,[]);
-      assert.equal(aborted.length,2);
-      console.log('ok',width,'primeiro acesso, seis rotas, duas respostas perdidas, conflito e reinício');
+      assert.equal(aborted.length,4);
+      console.log('ok',width,'primeiro acesso, seis rotas, coleção concluída, falha de leitura, três respostas perdidas, conflito e reinício');
     }finally{await page.close();}
   }
 }

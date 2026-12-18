@@ -1,5 +1,6 @@
 import './arte.js';
 import './icones.js';
+import {readPaintingBackup} from './conta-pinturas.js';
 import {validateBackup} from './validation.js';
 
 const defaults=[
@@ -39,7 +40,12 @@ const chips=(names,action,mark='')=>names.map((name,i)=>button(name,action+i,'pa
 const radios=(legend,name,entries,value,swatch=false)=>`<fieldset class="paChoices"><legend>${legend}</legend><div class="paPills">${entries.map(([key,label])=>
   `<label class="paPill"><input type="radio" name="${name}" value="${key}" ${value===key?'checked':''}><span>${swatch?`<i class="paSwatch sw-${key}" aria-hidden="true"></i>`:''}${label}</span></label>`).join('')}</div></fieldset>`;
 
-export function mountOnboarding(root,{save,complete}){
+const palettes=[['musgo','Musgo'],['argila','Argila'],['ardosia','Ardósia']];
+const phaseOf=points=>[0,1,4,9,16].filter(n=>points>=n).length-1;
+
+export function mountOnboarding(root,{identity,rpc,save,complete}){
+  let paintings=[];
+  const currentArt=()=>paintings[0]?.points<16?paintings[0]:null;
   const standard=defaults.map(([name,,order])=>board(name,order));
   const selected=new Set(standard);
   const extras=[],items=[];
@@ -51,7 +57,7 @@ export function mountOnboarding(root,{save,complete}){
   let step=1,active=0,phase=0,palette='musgo',title=titles[0],pending=null,saving=false;
   const get=selector=>root.querySelector(selector);
   function error(message,field){
-    const alert=get('[role=alert]');
+    const alert=get(':scope > [role=alert]');
     alert.textContent=message;
     (field||alert).focus();
   }
@@ -131,22 +137,158 @@ export function mountOnboarding(root,{save,complete}){
   function idea(){
     return ideas.get(normal(boards()[active].name))||['Definir o próximo passo','Avançar no plano',3,'etapas'];
   }
+  // Só consultar na passagem 3 → 4. O transporte limita a leitura a 15 s.
+  // Sem confirmação, preservar os rascunhos e permitir repetir a transição.
+  async function openStudio(){
+    const next=get('[data-step-action=next]');
+    saving=true;
+    next.disabled=true;
+    get('.paBody-3').inert=true;
+    get(':scope > [role=alert]').textContent='';
+    get('[role=status]').textContent='Conferindo suas pinturas…';
+    try{
+      const state=rpc?await rpc('eq_v7_state',{}):{paintings:[]};
+      if(!Array.isArray(state?.paintings))throw Error();
+      const top=state.paintings[0];
+      if(state.paintings.length&&(!Number.isInteger(top?.points)||top.points<0||top.points>16||
+          !palettes.some(([key])=>key===top.palette)||typeof top.title!=='string'))throw Error();
+      paintings=state.paintings;
+    }catch{
+      if(next.isConnected){
+        get('[role=status]').textContent='';
+        get('.paBody-3').inert=false;
+        next.disabled=false;
+        error('Não foi possível conferir suas pinturas. Selecione “Continuar” para tentar de novo.',next);
+      }
+      return;
+    }finally{saving=false;}
+    if(next.isConnected){step=4;render();}
+  }
+  function restoreCard(){
+    if(!rpc||paintings.length)return '';
+    return `<section class="paCard paRestore">
+      <h2 class="paCardTitle">Já tem uma cópia de pinturas?</h2>
+      <p>Restaure as pinturas e o diário desta conta antes de criar o caderno.</p>
+      <input type="file" id="pa-art-file" accept=".json,application/json" hidden>
+      ${button('Restaurar cópia de pinturas','art-pick')}
+      <dialog id="pa-art-dialog" aria-labelledby="pa-art-dialog-title" aria-describedby="pa-art-summary">
+        <h2 class="paCardTitle" id="pa-art-dialog-title">Restaurar pinturas e diário?</h2>
+        <p id="pa-art-summary"></p>
+        <p>Vamos conferir a assinatura e salvar a coleção nesta conta, mesmo se você criar o caderno depois. Suas escolhas nos passos anteriores serão mantidas.</p>
+        <p role="alert" tabindex="-1"></p>
+        <div class="actions">${button('Cancelar','art-cancel','quiet paBack')}${button('Confirmar restauração','art-confirm','strong')}</div>
+      </dialog>
+    </section>`;
+  }
+  function connectRestore(){
+    const input=get('#pa-art-file');
+    if(!input)return;
+    const pick=get('[data-step-action=art-pick]');
+    const dialog=get('#pa-art-dialog');
+    const cancel=get('[data-step-action=art-cancel]');
+    const confirm=get('[data-step-action=art-confirm]');
+    const alert=dialog.querySelector('[role=alert]');
+    const status=get('[role=status]');
+    let request,uncertain=false;
+    pick.onclick=()=>{if(!saving)input.click();};
+    input.onchange=async()=>{
+      const file=input.files[0];
+      if(!file||saving)return;
+      input.value='';
+      saving=true;
+      pick.disabled=true;
+      get(':scope > [role=alert]').textContent='';
+      status.textContent='Conferindo a cópia…';
+      try{
+        const backup=await readPaintingBackup(file,identity);
+        const {paintings:works,events}=backup.payload;
+        const clock=await rpc('eq_v7_state',{clock:true});
+        if(!Number.isSafeInteger(clock?.art_version))throw Error();
+        if(!input.isConnected)return;
+        request={operation_id:crypto.randomUUID(),expected_art_version:clock.art_version,backup};
+        get('#pa-art-summary').textContent=file.name+' · '+works.length+(works.length===1?' pintura':' pinturas')+
+          ' · '+events.length+(events.length===1?' pincelada':' pinceladas');
+        alert.textContent='';
+        confirm.disabled=false;
+        dialog.showModal();
+        cancel.focus();
+      }catch(err){
+        if(input.isConnected){
+          pick.disabled=false;
+          error(err.code==='size'?'Escolha uma cópia de até 8 MB.':err.code==='invalid'?
+            'Escolha uma cópia de pinturas em JSON desta conta.':'Não foi possível conferir a cópia. Tente novamente.',pick);
+        }
+      }finally{saving=false;pick.disabled=false;status.textContent='';}
+    };
+    function close(){
+      if(saving)return;
+      dialog.close();
+      request=null;
+      // Uma resposta perdida pode esconder uma importação já confirmada.
+      if(uncertain){
+        step=3;render();
+        error('Continue para conferir se a restauração foi concluída.',get('[data-step-action=next]'));
+      }else pick.focus();
+    }
+    cancel.onclick=close;
+    dialog.oncancel=e=>{e.preventDefault();close();};
+    confirm.onclick=async()=>{
+      if(saving||!request||!dialog.open)return;
+      saving=true;
+      cancel.disabled=confirm.disabled=true;
+      alert.textContent='';
+      confirm.textContent='Restaurando…';
+      try{
+        const result=await rpc('eq_v7_import',request);
+        if(!Number.isSafeInteger(result?.art_version))throw Error();
+      }catch(err){
+        if(!dialog.isConnected)return;
+        const conflict=err.code==='conflict',invalid=['size','invalid'].includes(err.code);
+        uncertain=conflict||!invalid;
+        alert.textContent=conflict?'A coleção mudou. Cancele para conferir suas pinturas.':invalid?
+          'A cópia não é válida para esta conta. Cancele e escolha outro arquivo.':
+          'Não foi possível confirmar a restauração. Tente de novo para conferir o mesmo pedido.';
+        cancel.disabled=false;
+        confirm.disabled=conflict||invalid;
+        confirm.textContent='Confirmar restauração';
+        (confirm.disabled?cancel:confirm).focus();
+        return;
+      }finally{saving=false;}
+      if(!dialog.isConnected)return;
+      paintings=request.backup.payload.paintings;
+      dialog.close();
+      render();
+      get('[role=status]').textContent='Cópia de pinturas e diário restaurada.';
+    };
+  }
   function last(){
-    const rows=currentItems();
+    const rows=currentItems(),art=currentArt();
     const stat=(label,n)=>`<div><dt>${label}</dt><dd>${n}</dd></div>`;
+    const color=art&&palettes.find(([key])=>key===art.palette)[1];
+    const truth=art?`<strong>Obra restaurada.</strong> Você continua de onde parou. ${art.points} de 16 pinceladas · ${esc(art.title)} · ${color}`:
+      '<strong>Começa assim:</strong> sua pintura começa na Fase 1, com 0 de 16 pinceladas. A prévia só mostra como ela vai se revelar.';
+    const gallery=paintings.length===1?'1 obra concluída será preservada':paintings.length+' obras concluídas serão preservadas';
     return `<div class="paStudio">
-      <section class="paCard paArtCard" aria-labelledby="pa-art-title">
-        <h2 id="pa-art-title" class="paCardTitle">Como ela vai se revelar</h2>
-        <figure class="paFrame"><div id="pa-art"></div><figcaption id="pa-art-cap" class="paArtCap"></figcaption></figure>
-        ${radios('Prévia das fases','phase',[0,1,2,3,4].map(i=>[i,'Fase '+(i+1)]),phase)}
-        <p class="paTruth">${icon('info',18)}<span><strong>Começa assim:</strong> sua pintura começa na Fase 1, com 0 de 16 pinceladas. A prévia só mostra como ela vai se revelar.</span></p>
-      </section>
+      <div class="paSide">
+        <section class="paCard paArtCard" aria-labelledby="pa-art-title">
+          <h2 id="pa-art-title" class="paCardTitle">${art?'Sua obra em andamento':'Como ela vai se revelar'}</h2>
+          <figure class="paFrame"><div id="pa-art"></div><figcaption id="pa-art-cap" class="paArtCap"></figcaption></figure>
+          ${art?'':radios('Prévia das fases','phase',[0,1,2,3,4].map(i=>[i,'Fase '+(i+1)]),phase)}
+          <p class="paTruth">${icon('info',18)}<span>${truth}</span></p>
+        </section>
+        ${restoreCard()}
+        ${!art&&paintings.length?`<p class="paCard paGallery">${gallery} na Galeria.</p>`:''}
+      </div>
       <div class="paSide">
         <form id="pa-paint" class="paCard">
-          <h2 class="paCardTitle">Sua pintura</h2>
-          ${radios('Paleta','palette',[['musgo','Musgo'],['argila','Argila'],['ardosia','Ardósia']],palette,true)}
-          <label>Nome da pintura<input name="title" required maxlength="120" value="${esc(title)}"></label>
-          <div class="paChips" role="group" aria-label="Sugestões de nome">${chips(titles,'title-')}</div>
+          ${art?`<h2 class="paCardTitle">${esc(art.title)}</h2>
+            <p>Paleta ${color} · Fase ${phaseOf(art.points)+1} de 5</p>
+            <input type="hidden" name="title" value="${esc(art.title)}">
+            <input type="hidden" name="palette" value="${esc(art.palette)}">`:
+          `<h2 class="paCardTitle">Sua pintura</h2>
+            ${radios('Paleta','palette',palettes,palette,true)}
+            <label>Nome da pintura<input name="title" required maxlength="120" value="${esc(title)}"></label>
+            <div class="paChips" role="group" aria-label="Sugestões de nome">${chips(titles,'title-')}</div>`}
         </form>
         <section class="paCard paSummary" aria-labelledby="pa-summary">
           <h2 id="pa-summary" class="paCardTitle">Seu caderno</h2>
@@ -156,22 +298,25 @@ export function mountOnboarding(root,{save,complete}){
       </div></div>`;
   }
   function preview(){
-    get('#pa-art').innerHTML=window.quadrinhoArt(phase,palette);
+    const art=currentArt(),shown=art?phaseOf(art.points):phase;
+    get('#pa-art').innerHTML=window.quadrinhoArt(shown,art?.palette||palette);
     const name=(get('#pa-art svg title')?.textContent||'').replace(/^[^.]*\.\s*/,'').replace(/\.$/,'');
-    get('#pa-art-cap').textContent='Prévia · Fase '+(phase+1)+' de 5'+(name?' · '+name:'');
+    get('#pa-art-cap').textContent=(art?'Fase ':'Prévia · Fase ')+(shown+1)+' de 5'+(name?' · '+name:'');
   }
   function render(tab=false){
+    const resumed=step===4&&currentArt();
+    const heading=step===4&&paintings.length?(resumed?'Seu Quadrinho':'Sua próxima pintura'):headings[step-1];
     root.innerHTML=`<div class="paHead"><p class="paStep">Passo ${step} de 4</p>
       <ol class="paTrail" aria-label="Etapas do primeiro acesso">${stages.map((name,i)=>
         `<li class="${i+1<step?'isDone':i+1===step?'isNow':''}"${i+1===step?' aria-current="step"':''}><span>${name}</span></li>`).join('')}</ol>
-      <h1 tabindex="-1">${headings[step-1]}</h1><p class="paLead">${leads[step-1]}</p></div>
+      <h1 tabindex="-1">${heading}</h1><p class="paLead">${resumed?'Confira sua pintura e os quadros do novo caderno.':leads[step-1]}</p></div>
       <div class="paBody paBody-${step}">${[first,extra,tasks,last][step-1]()}</div>
       <p role="alert" tabindex="-1"></p><p role="status"></p>
       <div class="actions paNav">${step>1?button('Voltar','back','quiet paBack',icon('chevron-left',18)):''}
         ${step===4?`<button class="btn strong" form="pa-paint">Criar meu caderno${icon('check',18)}</button>`:button('Continuar','next','strong',
           '',icon('arrow-right',18))}</div>`;
     if(step===2||step===3)list();
-    if(step===4)preview();
+    if(step===4){preview();connectRestore();}
     if(!tab)window.scrollTo(0,0);
     get(tab?'[aria-selected=true]':'h1').focus({preventScroll:!tab});
   }
@@ -199,7 +344,7 @@ export function mountOnboarding(root,{save,complete}){
   function added(name){
     list();
     get('[role=status]').textContent='Adicionado ao caderno. '+name;
-    get('[role=alert]').textContent='';
+    get(':scope > [role=alert]').textContent='';
   }
   function draft(){
     const field=[...root.querySelectorAll('form input,textarea')].find(el=>el.value.trim()||el.validity.badInput);
@@ -224,7 +369,7 @@ export function mountOnboarding(root,{save,complete}){
         return error('Remova o quadro extra de mesmo nome ou libere espaço no passo 2.',el);
       }
       if(el.checked)selected.add(b);else selected.delete(b);
-      get('[role=alert]').textContent='';
+      get(':scope > [role=alert]').textContent='';
     }
     if(el.name==='phase'){phase=Number(el.value);preview();}
     if(el.name==='palette'){palette=el.value;preview();}
@@ -239,6 +384,7 @@ export function mountOnboarding(root,{save,complete}){
     if(action==='next'||action==='back'){
       if(draft())return;
       if(action==='next'&&!boards().length&&step===2)return error('Adicione pelo menos um quadro.',get('[name=name]'));
+      if(action==='next'&&step===3)return openStudio();
       step+=action==='next'?1:-1;
       active=Math.min(active,Math.max(0,boards().length-1));
       render();
@@ -277,11 +423,11 @@ export function mountOnboarding(root,{save,complete}){
     try{Object.assign(snapshot,validateBackup(snapshot));}
     catch(err){return error(err.message);}
     if(new Blob([JSON.stringify(snapshot)]).size>8*1024*1024)return error('O caderno ultrapassou 8 MB. Reduza o conteúdo.');
-    const data={new_snapshot:snapshot,painting:{title:f.title,palette}};
+    const data={new_snapshot:snapshot,painting:{title:f.title,palette:f.palette}};
     const signature=JSON.stringify(data);
     if(pending?.signature!==signature)pending={signature,id:crypto.randomUUID()};
     saving=true;
-    get('[role=alert]').textContent='';
+    get(':scope > [role=alert]').textContent='';
     get('[role=status]').textContent='Criando seu caderno…';
     const controls=root.querySelectorAll('button,input');
     controls.forEach(el=>el.disabled=true);

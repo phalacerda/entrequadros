@@ -132,7 +132,7 @@ function account(snapshot) {
     '<h2 id="reset-title">Reiniciar dados da conta?</h2><p id="reset-summary" role="status"></p>'+
     '<p>Você vai apagar permanentemente os quadros, tarefas, metas, rotinas, notas, pinturas do Quadrinho, Diário da pintura, prévias e capas aplicadas com IA.</p>'+
     '<p>Os limites diários de geração e as tentativas já usadas serão preservados.</p>'+
-    '<p>Para guardar cópias em JSON, cancele e use “Exportar JSON” e “Exportar pinturas e diário” antes de continuar. As cópias não incluem as imagens geradas. A cópia de pinturas não substitui uma nova coleção.</p>'+
+    '<p>Antes de reiniciar, cancele e use “Exportar JSON” e “Exportar pinturas e diário”. Restaure a cópia de pinturas no Passo 4, antes de criar o novo caderno. As imagens geradas não fazem parte da cópia.</p>'+
     '<label><input type="checkbox" id="reset-confirm-check" required disabled> Entendo que os dados atuais desta conta serão apagados permanentemente.</label>'+
     '<p role="alert" class="notice error"></p><div class="actions">'+button('Cancelar','reset-cancel','quiet')+button('Apagar tudo e recomeçar','reset-confirm','danger','disabled')+'</div></dialog>'+
     '<section class="accountSection"><h2>Dados e sessão</h2><p>Os quadros ficam na nuvem, vinculados à sua conta. Enquanto uma nota aguarda confirmação de salvamento, esta aba pode guardar um rascunho temporário para a mesma conta.</p><p>As tarefas que você escolhe para hoje ficam neste navegador. Em outro dispositivo, você pode fazer uma seleção diferente. As escolhas do dia ficam fora das cópias do caderno e da pintura.</p><div class="actions">'+button('Sair da conta','logout','subtle')+'</div></section></section>'+
@@ -583,6 +583,7 @@ function beginOnboarding(){
   const identity=user.id;
   screen('Primeiro acesso','<p role="status" id="pa-warning"></p><main id="principal" class="frame paPage" tabindex="-1"></main>'+logoutDialog,button('Sair','logout','quiet'));
   mountOnboarding(app.querySelector('#principal'),{
+    identity,rpc:(name,params)=>secureRpc(identity,name,params),
     save:async args=>{
       const exit=app.querySelector('[data-action=logout]');
       exit.disabled=true;

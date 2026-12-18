@@ -132,9 +132,17 @@ visual, classes e textos de apoio. A página segue o tema do sistema (tokens de 
   5 · nome da fase"; fases e paletas como rádios nativos em pílula (≥ 44px, borda ≥ 3:1, `:focus-visible`, amostra de cor na
   paleta). Uma nota fixa separa a prévia do começo real: "sua pintura começa na Fase 1, com 0 de 16 pinceladas". Ao lado:
   "Sua pintura" (paleta, nome e sugestões) e "Seu caderno" (quadros escolhidos e contagem de quadros, tarefas e metas).
+- **Restauração no Passo 4**. A jornada consulta a coleção ao entrar no último passo. Se a leitura falhar,
+  o Passo 3 mantém os dados e permite tentar novamente. Quando a coleção está vazia, uma placa abaixo da prévia
+  permite escolher a cópia de pinturas e diário desta conta antes de criar o caderno. O diálogo mostra o arquivo
+  e as contagens para confirmação. Em até 440px, os botões ficam empilhados. O servidor verifica a assinatura.
+  A restauração grava a coleção na conta mesmo antes de concluir o caderno. Se houver uma obra em andamento,
+  a janela mostra a paleta e a fase reais (limiares de 0, 1, 4, 9 e 16 pinceladas). O título e o progresso substituem
+  os controles de prévia e criação. Se a última obra estiver concluída, uma placa indica quantas obras permanecem
+  na Galeria e os controles permitem configurar a próxima pintura.
 - **Reinício em `/conta`** (dentro de `.q7App`, claro e escuro): seção e diálogo como placas (raio 4px, linha 1px, título
   serifa). Botão de abrir em contorno vermelho; `#reset-summary` vira placa de papel (some vazia); o primeiro aviso tem
-  filete vermelho e peso 600, os dois seguintes ficam em texto suave. A confirmação é um bloco tátil ≥ 44px (borda ≥ 3:1,
+  filete vermelho e peso 600, os dois seguintes ficam em texto suave e orientam a restauração no Passo 4. A confirmação é um bloco tátil ≥ 44px (borda ≥ 3:1,
   vermelha quando marcada, anel de foco). "Apagar tudo e recomeçar" usa `--pa-danger` (#8c2f22 no claro, #ffb3a6 com texto
   escuro no escuro); desabilitado fica tracejado com texto suave, sem depender de opacidade. Alvos de 44px.
 - **Medidas** (320/390/1280/1440, claro e escuro): texto ≥ 4,5:1, controles, bordas e selos ≥ 3:1, alvos ≥ 44px (marca,

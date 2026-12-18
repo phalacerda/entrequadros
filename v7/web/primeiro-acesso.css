@@ -129,13 +129,22 @@
 .paPill input:focus-visible+span{outline:3px solid var(--focus);outline-offset:3px}
 .paSwatch{flex:none;width:16px;height:16px;border-radius:50%;border:1px solid #24302a66}
 .paTruth{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-left:3px solid var(--moss);border-radius:0 4px 4px 0;background:var(--wash);color:var(--ink);font-size:15px;line-height:1.45}
-.paTruth .q-icon{color:var(--moss);margin-top:2px}
+.paTruth .q-icon{flex:none;color:var(--moss);margin-top:2px}
 .paBoardList{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .paBoardList li{max-width:100%;padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:var(--paper);font:500 14px/1.35 var(--sans);color:var(--ink)}
 .paStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding-top:12px;border-top:1px solid var(--line)}
 .paStats div{display:flex;flex-direction:column-reverse;gap:4px}
 .paStats dt{font-size:13px;color:var(--muted)}
 .paStats dd{margin:0;font:500 30px/1 var(--serif);color:var(--ink)}
+
+/* Restauração antes da criação do caderno */
+.paPage .paRestore{gap:10px}
+.paRestore>p,.paGallery{font-size:15px;color:var(--muted)}
+.paPage .paRestore>.btn{justify-self:start;color:var(--moss);border-color:var(--moss)}
+.paPage #pa-art-dialog{width:min(480px,calc(100% - 24px));border:1px solid var(--pa-line);border-radius:4px;overflow-wrap:anywhere;padding:clamp(16px,4vw,28px)}
+.paPage #pa-art-summary{padding:12px 14px;border-radius:4px;background:var(--wash);font-weight:600}
+.paPage #pa-art-dialog .actions{flex-wrap:wrap;gap:10px}
+@media(max-width:440px){.paPage #pa-art-dialog .btn{flex:1 1 100%}}
 
 /* ===== Minha conta · reiniciar dados (tema do app: .q7App[data-theme]) ===== */
 .q7App{--pa-line:#827a63;--pa-danger:#8c2f22;--pa-on-danger:#fffdf2}
