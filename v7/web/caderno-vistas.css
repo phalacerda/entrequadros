@@ -820,3 +820,20 @@ dialog .actions button:not(.primary):not(.destructive):hover{border-color:var(--
  .boardMast .boardIdentity{display:flex;flex-direction:column;align-items:start}.boardMast .boardHeadCopy{max-width:100%}
  .boardTask .boardTaskMeta,.boardTask .boardRecordRelations{padding-left:0}
 }
+
+/* Na consulta, o cabeçalho fica fora da área rolável: não cobre as caixas ao navegar por Tab. */
+dialog:has(.subtaskConsult:not([hidden])){overflow:hidden}
+.subtaskConsult{display:flex;flex-direction:column;max-height:calc(100dvh - 28px)}
+.subtaskConsult .subBoardName{flex:none;max-width:36%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subtaskConsult .subTaskName,.subtaskConsult .subToggle>span:last-child{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere
+}
+.subtaskConsult>.entryContext,.subtaskConsult>.sheetTitle{flex:none}
+.subtaskConsult>.sheetTitle{margin:5px 0 8px}
+.subtaskConsult .subConsultBody{overflow:auto;min-height:0;padding:4px;scroll-padding-block:6px}
+.subtaskConsult .subList{margin:0;padding:0;border:0}
+.subtaskConsult .detailChoices{margin:0;max-height:none;overflow:visible}
+.subtaskConsult .subRow .subToggle,.subtaskConsult .subList .subRow>.ib,.subtaskConsult .actions button{min-height:44px}
+.subtaskConsult .subList .subRow>.ib{width:44px}
+.subtaskConsult .subEntry input{min-height:44px}
+.subtaskConsult .subEntry input:not([aria-invalid=true]){border-color:var(--muted)}

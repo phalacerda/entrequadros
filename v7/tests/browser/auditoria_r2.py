@@ -9,7 +9,8 @@ sys.path[:0]=[str(HERE.parent/'laboratorio'),str(HERE/'base')]
 import servidor
 arg=argparse.ArgumentParser(description=__doc__)
 arg.add_argument('width',type=int,choices=[320,390,1280]);arg.add_argument('--engine',choices=['webkit','chromium'],default='webkit');arg.add_argument('--out',type=Path)
-args=arg.parse_args(); w=args.width; height=900 if w>820 else 844; D=args.out
+arg.add_argument('--consulta',action='store_true',help='Somente o ensaio de consulta; em 320 px usa altura de 480 px.')
+args=arg.parse_args(); w=args.width; height=480 if w==320 and args.consulta else 900 if w>820 else 844; D=args.out
 if D:D.mkdir(parents=True,exist_ok=True)
 class Handler(servidor.Handler):
     def action(self,acct,key,action,args):
@@ -325,6 +326,7 @@ def local_receipt():
    ev('q("[data-a=openTaskStep]").focus()');b.key('Return')
    goal='dialog [data-a=detailSubToggle][data-id="'+steps[1]['id']+'"]'
    until(lambda:pick(goal),'uma ativação chega à primeira pendência')
+   assert ev("return q('dialog #sheetTitle').textContent==='Subtarefas'&&!q('dialog h3')&&!!(q('dialog .subList').compareDocumentPosition(q('dialog form'))&4)")
    assert ev('return d.activeElement.getAttribute("aria-checked")==="false"')
    assert ev('return d.activeElement.getAttribute("aria-label")')==steps[1]['title']
    until(lambda:ev('return new URL(location.href).searchParams.get("subtarefa")',False)==steps[1]['id'],'endereço da subtarefa na janela')
@@ -476,6 +478,96 @@ def known_step_changes():
  until(lambda:not ev("return new URL(location.href).searchParams.has('subtarefa')",False),'fechamento efetivo da rota profunda')
  ok('E5-F fechar rota de subtarefa não toma o foco externo',ev("return d.activeElement.dataset.act==='tema'",False))
 def visible_steps():return ev("return !!q('dialog[open] .subtaskSheet')")
+def consultation():
+ """Um alvo por ID. Abrir, consultar e sair nunca modifica o caderno."""
+ st=server.state;tid=str(uuid.uuid4());common='[data-a=detailSubs][data-id="'+tid+'"]'
+ def board_row():return next(b for b in book()['boards'] if b['id']==bid)
+ original_board=board_row()['name']
+ route=board+'&item='+tid+'&subtarefa='
+ def control(action,id):return 'dialog [data-a='+action+'][data-id="'+id+'"]'
+ def rects():
+  return ev("""const m=q('dialog'),c=q('.entryContext'),h=q('#sheetTitle'),e=d.activeElement,body=q('.subConsultBody')||m;
+   const inside=n=>{const a=n.getBoundingClientRect(),clip=m.getBoundingClientRect(),fr=d.defaultView.frameElement,outer=fr.getBoundingClientRect();
+     const x=a.x+a.width/2,y=a.y+a.height/2;return a.top>=clip.top-1&&a.bottom<=clip.bottom+1&&a.left>=clip.left-1&&a.right<=clip.right+1&&
+      n.contains(d.elementFromPoint(x,y))&&d.defaultView.parent.document.elementFromPoint(outer.left+x,outer.top+y)===fr};
+   // Medir os primeiros glifos nos dois nomes, não apenas o retângulo do cabeçalho.
+   const textStart=n=>{const range=d.createRange();range.setStart(n.firstChild,0);range.setEnd(n.firstChild,Math.min(4,n.textContent.length));
+     const r=range.getBoundingClientRect(),box=n.getBoundingClientRect();
+     return {width:box.width,inkWidth:r.width,visible:r.width>0&&r.left>=box.left-.5&&r.right<=box.right+.5&&r.top>=box.top-1&&r.bottom<=box.bottom+1&&inside(n)}};
+   return {heading:inside(h),context:inside(c),focus:inside(e),id:e.dataset.id,action:e.dataset.a,
+    board:textStart(q('.subBoardName')),task:textStart(q('.subTaskName')),
+    overflow:Math.max(m.scrollWidth-m.clientWidth,body.scrollWidth-body.clientWidth),scroll:body.scrollTop,
+    height:e.getBoundingClientRect().height,width:e.getBoundingClientRect().width,
+    label:h.textContent,fieldFirst:!!(q('.subEntry').compareDocumentPosition(q('.subList'))&4)}""")
+ for dark in (False,True):
+  openboard()
+  if ev('return q(".q7App").dataset.theme==="dark"',False)!=dark:click('[data-act=tema]',False)
+  for n,long_board in ((1,False),(14,False),(101,False),(101,True)):
+   parent='Conferência de acervo'
+   if n==14:parent=('Conferir as molduras e levar os documentos do acervo à biblioteca para catalogação. '*2)[:128]
+   if n==101:parent=(parent+' '+'P'*1536)[:1536]
+   # A jornada anterior pode ter renomeado o quadro; o controle curto desta matriz é Casa.
+   board_name=('Memórias do acervo '+'M'*1536)[:1536] if long_board else 'Casa'
+   title=('Zebra '+'Y'*1536)[:1536] if n==101 else 'Zebra'
+   steps=[dict(id=str(uuid.uuid4()),title=title if j in (0,n-1) else ['Óleo','Areia','Papel'][j%3],done=j<n-1) for j in range(n)]
+   sid=steps[-1]['id'];box=control('detailSubToggle',sid);edit=control('detailSubEdit',sid);remove=control('detailSubDelete',sid)
+   with st.lock:
+    row=dict(id=tid,boardId=bid,type='task',title=parent,rev=1,done=False,createdAt='2026-12-02T00:00:00.000Z',
+     updatedAt='2026-12-02T00:00:00.000Z',pinned=False,date='',links=[],subtasks=copy.deepcopy(steps))
+    board_row()['name']=board_name;book()['items']=[row];st.data['a']['version']+=1
+   writes=getattr(st,'writes',0)
+   if n==14:
+    go('/quadros?visao=busca');wait('#query')
+    ev("const e=q('#query');e.value='Zebra';e.dispatchEvent(new Event('input',{bubbles:true}))")
+    result='#results a[href*="'+sid+'"]';wait(result);ev('q('+json.dumps(result)+').focus()');b.key('Return')
+   else:go(route+sid)
+   until(lambda:pick(box),'caixa do ID pedido');b.pump(.2)
+   label=('escuro' if dark else 'claro')+'-'+str(n)+('-quadro-longo' if long_board else '');g=rects();measure['consulta-'+label]=g
+   shot('consulta-'+label)
+   ok('R6 quadro e tarefa mostram texto legível '+label,g['board']['visible'] and g['task']['visible'])
+   ok('R6 título, contexto e alvo visíveis '+label,g['heading'] and g['context'] and g['focus'] and g['overflow']==0 and g['height']>=44 and g['width']>=44 and (n!=1 or g['scroll']==0))
+   ok('R6 árvore de consulta e ordem original '+label,g['label']=='Subtarefas' and not g['fieldFirst'] and
+    ev("""const m=q('dialog[open]');return m.getAttribute('aria-labelledby')==='sheetTitle'&&!m.querySelector('h3')&&
+      m.querySelector('label').textContent==='Título da nova subtarefa'&&m.querySelector('button[type=submit]').matches('.secondary')""") and
+    ev("return qa('dialog [role=checkbox]').map(e=>e.dataset.id)")==[s['id'] for s in steps] and
+    ev("return [d.activeElement.getAttribute('aria-label'),d.activeElement.getAttribute('aria-checked'),q('.subBoardName').textContent.trim(),q('.subTaskName').textContent]")==[title,'false',board_name,parent])
+   input_quality=ev(r'''const e=q('dialog #first'),s=getComputedStyle(e),lum=rgb=>{const c=rgb.match(/\d+/g).slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+    const border=lum(s.borderTopColor),ratio=bg=>(Math.max(border,bg)+.05)/(Math.min(border,bg)+.05);
+    return [e.getBoundingClientRect().height,ratio(lum(s.backgroundColor)),ratio(lum(getComputedStyle(q('dialog')).backgroundColor))]''')
+   measure['campo-'+label]=input_quality
+   ok('R6 caixa de entrada 44 px e borda em repouso '+label,input_quality[0]>=44 and min(input_quality[1:])>=3)
+   for selector in (edit,remove,'dialog #first','dialog button[type=submit]','dialog [data-a=close]'):
+    b.key('Tab');ok('R6 Tab desobstruído '+label+' '+selector,pick(selector) and rects()['focus'])
+   if n==14 and not dark:
+    ev("const e=q('dialog #first');e.focus();e.value='Aquarela';e.dispatchEvent(new Event('input',{bubbles:true}));e.setSelectionRange(2,5,'backward')")
+    click(remove);wait('.subRemoval');b.key('Escape');until(lambda:pick(remove),'cancelar exclusão')
+    def field_state():return ev("const e=q('dialog #first');return [e.value,e.selectionStart,e.selectionEnd,e.selectionDirection]")
+    expected=['Aquarela',2,5,'backward'];assert field_state()==expected
+    ev('q('+json.dumps(box)+').focus()');b.key('space');until(lambda:ev("return d.activeElement.getAttribute('aria-checked')==='true'"),'marcar somente quando solicitado')
+    ok('R6 rascunho e seleção sobrevivem a marcar e cancelar exclusão',field_state()==expected and getattr(st,'writes',0)==writes+1)
+    click(edit);wait('dialog [data-a=detailSubCancel]')
+    ok('R6 edição mantém campo primeiro e foco',pick('dialog #first') and ev("return [q('#sheetTitle').textContent,q('#first').value,q('dialog button[type=submit]')?.textContent]")==['Editar subtarefa',title,'Salvar subtarefa'])
+    click('[data-a=detailSubCancel]');until(lambda:pick(edit),'cancelar edição volta à linha em consulta')
+    def submit_title(value):
+     ev("const e=q('dialog #first');e.value="+json.dumps(value)+";e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit()")
+    click(edit);wait('dialog [data-a=detailSubCancel]');submit_title('Etapa revista');until(lambda:pick(edit),'salvar edição volta à mesma linha')
+    assert ev('return q('+json.dumps(box)+').getAttribute("aria-label")')=='Etapa revista'
+    submit_title('Etapa adicional');until(lambda:len(book()['items'][0]['subtasks'])==n+1,'cadastro sem abrir outra folha')
+    added=book()['items'][0]['subtasks'][-1];added_box=control('detailSubToggle',added['id']);wait(added_box)
+    assert [x['id'] for x in book()['items'][0]['subtasks'][:-1]]==[x['id'] for x in steps]
+    click(control('detailSubDelete',added['id']));wait('.subRemoval');click('.subRemoval .destructive')
+    until(lambda:not ev('return !!q('+json.dumps(added_box)+')') and pick('dialog #first'),'exclusão confirmada')
+    ok('R6 ações explícitas salvam, adicionam e excluem só a etapa indicada',getattr(st,'writes',0)==writes+4 and
+     [x['id'] for x in book()['items'][0]['subtasks']]==[x['id'] for x in steps])
+   else:ok('R6 consulta não grava '+label,getattr(st,'writes',0)==writes and row['subtasks']==steps)
+   b.key('Escape');until(lambda:not ev("return !!q('dialog[open]')"),'saída da consulta')
+  # ID inexistente: nem uma caixa homônima nem uma folha para uma etapa inventada.
+  go(route+str(uuid.uuid4()));until(lambda:ev("return !!q('#notice')?.textContent.includes('Essa subtarefa não está mais disponível.')"),'id não disponível')
+  assert not ev("return !!q('dialog[open]')")
+  with st.lock:board_row()['name']=original_board;book()['items'][0]['subtasks']=[];st.data['a']['version']+=1
+  openboard();wait(common);click(common);wait('.subEntry')
+  ok('R6 cadastro sem etapas '+str(dark),pick('dialog #first') and ev("return q('#sheetTitle').textContent==='Nova subtarefa'&&!q('.subList')&&q('.subEntry button').matches('.primary')"))
+  b.key('Escape')
 if __name__=='__main__':
  with tempfile.TemporaryDirectory() as profile:
   if args.engine=='chromium':b=Chromium()
@@ -483,7 +575,10 @@ if __name__=='__main__':
    from webkit_driver import Browser,fun,P,S
    b=Browser(profile,width=w,height=height)
   try:
-   enter();openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty();local_receipt();receipt_boundaries();known_step_changes()
+   enter()
+   if not args.consulta:
+    openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty();local_receipt();receipt_boundaries();known_step_changes()
+   consultation()
    ok('laboratório sem geração',not server.state.paint.provider_calls)
    if args.engine=='chromium':ok('Chromium sem erros de página',not b.send('errors'))
   finally:
