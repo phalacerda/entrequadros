@@ -160,7 +160,7 @@ export function focusContents(options){
     !active?'<p class="dayChoiceState">Abrindo as escolhas…</p>':links?'<div class="dayChoiceList">'+links+'</div>':
     '<p class="dayChoiceEmpty">Nenhuma tarefa escolhida por enquanto.</p>';
   const available=data.items.some(t=>t.type==='task'&&!t.done&&!chosenIds.has(t.id)&&data.boards.some(b=>b.id===t.boardId));
-  const chooser=active&&clockOK?(available?'<button class="secondary" type="button" data-a="focusChooseTask">Escolher tarefa existente</button>':!links?'<button class="secondary" type="button" data-a="captureTask">Criar uma tarefa</button>':''):'';
+  const chooser=active&&clockOK?(available?'<button class="secondary" type="button" data-a="focusChooseTask">Escolher tarefa existente</button>':!links?'<button class="secondary" type="button" data-a="focusCaptureTask">Criar e escolher para hoje</button>':''):'';
   const picked='<section class="dayChoiceSection" aria-labelledby="dayChoiceHeading"><h2 tabindex="-1" id="dayChoiceHeading">Escolhidas para hoje</h2>'+
     '<p class="dayChoiceHint">Neste navegador, você escolhe o que quer fazer hoje. A seleção recomeça a cada dia.</p>'+
     chooseBody+chooser+'<p id="dayChoiceStatus" role="status" aria-atomic="true">'+esc(message)+'</p></section>';
@@ -244,20 +244,22 @@ export function taskCountText(filtered,count,total,prefs){
   if(prefs.order!=='updated')parts.push(prefs.order==='due'?'Por prazo':'Por título');
   return parts.join(' · ');
 }
-export function taskResults({projection,prefs,row,waitingForDay=false}){
+export function taskResults({projection,prefs,row,waitingForDay=false,keepLane=null}){
   const {lanes,outside,selected}=projection;
   function lane(status){
     const entries=lanes[status];
     if(prefs.status!=='all' && prefs.status!==status)return '';
-    if(prefs.mode==='list' && !entries.length)return '';
+    if(prefs.mode==='list' && !entries.length && keepLane!==status)return '';
     const firstUndated=prefs.order==='due'?entries.findIndex(task=>!task.date):-1;
     const rows=firstUndated<0?entries.map(row).join(''):
       entries.slice(0,firstUndated).map(row).join('')+'<div class="noDeadlineGroup"><h4>Sem prazo</h4>'+entries.slice(firstUndated).map(row).join('')+'</div>';
     return '<section class="taskLane" aria-label="'+laneNames[status]+'" data-status="'+status+'">'+
-      '<header class="taskLaneHead"><h3>'+laneNames[status]+'</h3><span>'+entries.length+'</span></header>'+
+      '<header class="taskLaneHead"><h3 tabindex="-1">'+laneNames[status]+'</h3><span>'+entries.length+'</span></header>'+
       '<div class="taskRecords">'+(rows||'<p class="taskLaneEmpty">'+(status==='open'?'Nenhuma tarefa aberta.':'Nenhuma tarefa concluída.')+'</p>')+'</div></section>';
   }
-  const result=waitingForDay?'<p class="taskFilterEmpty">Confirme a data da conta para consultar este prazo. Você também pode escolher Todos ou Sem prazo.</p>':selected.length?'<div class="taskLanes" data-layout="'+prefs.mode+'">'+lane('open')+lane('done')+'</div>':
+  const result=waitingForDay?'<p class="taskFilterEmpty">Confirme a data da conta para consultar este prazo. Você também pode escolher Todos ou Sem prazo.</p>':(selected.length||keepLane)?'<div class="taskLanes" data-layout="'+prefs.mode+'">'+lane('open')+lane('done')+'</div>':
     '<p class="taskFilterEmpty">Nenhuma tarefa corresponde a estes filtros.</p>';
-  return (outside?'<aside class="taskOutsideFilter" aria-label="Tarefa fora dos filtros"><h3>Tarefa aberta pelo link</h3><p>'+ (waitingForDay?'O prazo deste item ainda não foi avaliado.':'Este item está fora dos filtros atuais.') +'</p>'+row(outside)+'</aside>':'')+result;
+  return (outside?'<section class="taskOutsideFilter" aria-labelledby="taskOutsideTitle"><h3 id="taskOutsideTitle">Tarefa fora dos filtros</h3><p>'+
+    (waitingForDay?'O prazo deste item ainda não foi avaliado.':'Este item está fora dos filtros atuais.') +
+    '</p>'+row(outside)+'<button type="button" class="ghost" data-a="dismissTaskReveal">Voltar aos resultados</button></section>':'')+result;
 }

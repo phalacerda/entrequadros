@@ -1060,19 +1060,43 @@ page.addEventListener('keydown',event=>{
 });
 const taskPreferences=new Map();
 const optionsFor=id=>taskPreferences.get(id)||taskDefaults;
+let lastTaskChange=null;
 function taskPresentation(tasks){
   const prefs=optionsFor(view.boardId),today=routineAccountDay();
   const waitingForDay=!today && ['today','next','previous'].includes(prefs.due);
   const projection=projectTasks(tasks,prefs,today,today?(RoutineTime.shiftCycle('daily',today,7)||'9999-12-31'):null,view.revealTask);
-  return {prefs,projection,waitingForDay,filtered:prefs.status!=='all'||prefs.due!=='all',total:tasks.length};
+  return {prefs,projection,waitingForDay,keepLane:lastTaskChange?.origin===view?lastTaskChange.lane:null,filtered:prefs.status!=='all'||prefs.due!=='all',total:tasks.length};
 }
 function taskSection(tasks){
   view.taskDay=routineAccountDay();
   const head='<div class="sectionHead"><h2 id="taskPanelHeading" tabindex="-1">'+icon('task')+'Tarefas</h2>'+btn('newItem','Nova tarefa','primary','task','plus')+'</div>';
   const p=taskPresentation(tasks);
   return '<section aria-labelledby="taskPanelHeading" class="panel boardPanel'+(tasks.length?'':' emptyPanel')+'" data-type="task">'+head+moveReceipt()+'<div data-task-receipts>'+entryReceiptButtons(view.boardId)+'</div>'+
-    (tasks.length?taskOrganizer(p.prefs,p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total)+'<div id="dayBoardProblem" class="dayChoiceState">'+boardChoiceProblem()+'</div><div id="dayBoardNotice"><p id="dayChoiceStatus" role="status" aria-atomic="true"></p></div><div class="taskResults">'+taskResults({...p,row})+'</div>':
+    (tasks.length?taskOrganizer(p.prefs,p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total)+'<div id="dayBoardProblem" class="dayChoiceState">'+boardChoiceProblem()+'</div><div id="dayBoardNotice"><p id="dayChoiceStatus" role="status" aria-atomic="true"></p></div><div class="taskChangeFeedback"><span role="status" aria-atomic="true" id="taskChangeStatus"></span><button type="button" class="ghost" data-a="locateTaskChange" hidden>Localizar tarefa</button></div><div class="taskResults">'+taskResults({...p,row})+'</div>':
      '<p class="taskFirstEmpty">Adicione a primeira tarefa deste quadro.</p>')+'</section>';
+}
+// Uma gravação pode terminar quando o teclado já estiver em outra ficha. Identifique
+// o controle relativo à ficha (o summary não tem data-a); nunca procure no quadro inteiro.
+function captureTaskInteraction(results,active){
+  const openRows=[...results.querySelectorAll('.boardTask .taskActionsMenu[open]')]
+    .map(menu=>menu.closest('.boardTask').dataset.boardItem);
+  if(!results.contains(active))return {openRows};
+  const card=active.closest('.boardTask'),selection=active.closest('.taskActionsMenu');
+  return {openRows,rowId:card?.dataset.boardItem,lane:active.closest('.taskLane')?.dataset.status,
+    inMenu:!!selection,summary:active.matches('summary'),laneTitle:active.matches('.taskLaneHead h3'),
+    tag:active.tagName,action:active.dataset.a,actionId:active.dataset.id};
+}
+function restoreTaskInteraction(results,state){
+  const rowById=id=>id&&results.querySelector('.boardTask[data-board-item="'+CSS.escape(id)+'"]');
+  for(const id of state.openRows){
+    const menu=rowById(id)?.querySelector('.taskActionsMenu');if(menu)menu.open=true;
+  }
+  const row=rowById(state.rowId),scope=state.inMenu?row?.querySelector('.taskActionsMenu'):row;
+  if(state.laneTitle&&state.lane)return results.querySelector('.taskLane[data-status="'+CSS.escape(state.lane)+'"] h3');
+  if(!scope)return null;
+  if(state.summary)return scope.querySelector('summary');
+  return [...scope.querySelectorAll('[data-a]')].find(node=>node.tagName===state.tag&&node.dataset.a===state.action&&node.dataset.id===state.actionId)||
+    (state.inMenu?scope.querySelector('summary'):row.querySelector('[data-a="toggleTask"]'));
 }
 // Atualiza somente as linhas. Controles nativos, posição do teclado e formulários vizinhos permanecem montados.
 function refreshTaskProjection(){
@@ -1095,6 +1119,9 @@ function applyTaskOption(field,value){
   const prefs=optionsFor(view.boardId);
   const next=field==='clear'?{...prefs,status:'all',due:'all'}:selectTaskOption(prefs,field,value);
   if(next===prefs)return;
+  lastTaskChange=null;
+  const receipt=page.querySelector('.taskChangeFeedback');
+  if(receipt){receipt.querySelector('span').textContent='';receipt.querySelector('button').hidden=true;}
   if(field==='status'||field==='due'||field==='clear')delete view.revealTask;
   taskPreferences.set(view.boardId,next);
   refreshTaskProjection();
@@ -1273,11 +1300,13 @@ modal.addEventListener('close',refreshReviewDay);
 
 function boardPage(){
  const b=board(view.boardId),list=itemsOf(b.id);
- const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal" data-paint-cover="'+esc(b.id)+'">'+boardCover(b)+'</div><div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+ '<details class="boardAdmin eqDisclosure"><summary>Opções do quadro</summary><div class="boardAdminBody">'+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></details>'+paintSlot('board',b.id)+'</div></div>';
+ const jump='<details class="boardJump eqDisclosure"><summary>Ir para seção</summary><nav aria-label="Seções deste quadro">'+
+   [['task','Tarefas'],['goal','Metas'],['routine','Rotinas'],['note','Notas']].map(([key,label])=>btn('boardSection',label,'ghost',key,key)).join('')+'</nav></details>';
+ const header='<div class="boardHero boardMast '+kind(b)+'"><div class="boardIdentity"><div class="boardSeal" data-paint-cover="'+esc(b.id)+'">'+boardCover(b)+'</div><div class="boardHeadCopy"><h1 tabindex="-1" class="wrap">'+esc(b.name)+'</h1>'+(b.description?'<p>'+esc(b.description)+'</p>':'')+'</div></div><div class="heroActions">'+jump+navAnchor(reviewHref(b.id),'boardReview',b.id,'ghost reviewEntry',icon('note')+'Revisar quadro')+ '<details class="boardAdmin eqDisclosure"><summary>Opções do quadro</summary><div class="boardAdminBody">'+navAnchor(searchHref(b.id),'searchBoard',b.id,'ghost',icon('search')+'Buscar neste quadro')+btn('routineJump','Rotinas','ghost',b.id,'routine')+btn('rename','Editar quadro','ghost',b.id,'write')+ib('removeBoard','Excluir quadro',b.id,'trash')+'</div></details>'+paintSlot('board',b.id)+'</div></div>';
  const group={goal:'Metas',note:'Notas'};
  const side=Object.keys(group).map(t=>{
   const items=list.filter(i=>i.type===t).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)),rows=items.map(row).join('');
-  return (t==='note'?routineSection(b.id):'')+'<section class="panel boardPanel'+(items.length?'':' emptyPanel')+'" data-type="'+t+'"><div class="sectionHead"><h2>'+icon(t)+group[t]+'</h2>'+btn(t==='note'?'newNote':'newItem','Nova '+labels[t].toLowerCase(),'ghost',t,'plus')+'</div>'+(t==='goal'?'<div data-goal-receipts>'+entryReceiptButtons(b.id,t)+'</div>':'')+rows+'</section>'
+  return (t==='note'?routineSection(b.id):'')+'<section class="panel boardPanel'+(items.length?'':' emptyPanel')+'" data-type="'+t+'" aria-labelledby="'+t+'PanelHeading"><div class="sectionHead"><h2 id="'+t+'PanelHeading" tabindex="-1">'+icon(t)+group[t]+'</h2>'+btn(t==='note'?'newNote':'newItem','Nova '+labels[t].toLowerCase(),'ghost',t,'plus')+'</div>'+(t==='goal'?'<div data-goal-receipts>'+entryReceiptButtons(b.id,t)+'</div>':'')+rows+'</section>'
  }).join('');
  const sections='<div class="boardColumns"><div class="boardMain">'+taskSection(list.filter(i=>i.type==='task'))+'</div><div class="boardSide">'+side+'</div></div>';
  return header+(list.length||routinesIn(b.id).length?'':'<p class="empty boardEmptyGuide">Escolha abaixo o que guardar em '+esc(b.name)+'.</p>')+fixedSection(b.id)+sections
@@ -1781,7 +1810,7 @@ function mdInline(source){
   }
   return out.join('');
 }
-function mdRead(source){
+function mdRead(source,headingOffset=0){
   if(!source.trim())return '<p class="mdBlank">O texto da nota aparece aqui quando você começar a escrever.</p>';
   const out=[];let block='';
   function close(){if(block)out.push(block==='p'?'</p>':'</ul>');block=''}
@@ -1793,7 +1822,7 @@ function mdRead(source){
   for(const line of source.split(/\r\n?|\n/)){
     if(!line.trim()){close();continue}
     const heading=/^(#{1,6})\s+(.*)$/.exec(line);
-    if(heading){close();const tag='h'+heading[1].length;out.push('<'+tag+'>'+mdInline(heading[2])+'</'+tag+'>');continue}
+    if(heading){close();const tag='h'+Math.min(6,heading[1].length+headingOffset);out.push('<'+tag+'>'+mdInline(heading[2])+'</'+tag+'>');continue}
     const task=/^[-*] \[([ xX])\](?:\s+(.*)|$)/.exec(line);
     if(task){
       start('checks');const done=task[1].toLowerCase()==='x';
@@ -1813,13 +1842,14 @@ function editPage(){
     return '<button type="button" id="md'+id+'Tab" role="tab" aria-controls="md'+id+'Panel" aria-selected="'+selected+'" tabindex="'+(selected?0:-1)+'" data-md-mode="'+key+'">'+label+'</button>';
   };
   const state=draft.conflict||draft.mdSaveError||draft.awaitingTextSave?'Alterações pendentes':draft.dirty?'Salvando…':draft.rev?'Salvo na conta':'Nota em branco';
-  return '<div class="editor"><h1 class="sr" tabindex="-1">Editor de nota · '+esc(board(draft.boardId).name)+'</h1><div class="meta">'+btn('back','Voltar','ghost','','back')+'<span class="truncate">'+esc(board(draft.boardId).name)+'</span><span class="status" id="status" role="status" aria-atomic="true" data-tone="'+noteTone(state)+'">'+state+'</span></div>'+
+  return '<div class="editor"><h1 id="noteEditorHeading" class="sr" tabindex="-1" '+(reading?'hidden':'')+'>Editor de nota · '+esc(board(draft.boardId).name)+'</h1><div class="meta">'+btn('back','Voltar','ghost','','back')+'<span class="truncate">'+esc(board(draft.boardId).name)+'</span><span class="status" id="status" role="status" aria-atomic="true" data-tone="'+noteTone(state)+'">'+state+'</span></div>'+
     '<div class="alert" id="saveError" role="alert">'+(draft.mdSaveError?mdErrorMarkup(draft.mdSaveError):draft.awaitingTextSave?pinTextChoice(draft.id):'')+'</div>'+
-    '<label class="sr" for="nt">Título da nota</label><input id="nt" class="noteTitle" placeholder="Título da nota" '+(reading?'readonly tabindex="-1" ':'')+'value="'+esc(draft.title)+'"><hr>'+
+    '<label class="sr" for="nt" '+(reading?'hidden':'')+'>Título da nota</label><input id="nt" class="noteTitle" placeholder="Título da nota" '+(reading?'readonly hidden ':'')+'value="'+esc(draft.title)+'">'+
+    '<h1 id="noteReadingTitle" class="noteTitle" tabindex="-1" '+(reading?'':'hidden')+'>'+esc(reviewNoteTitle(draft))+'</h1><hr>'+
     '<div class="mdStrip"><div class="mdModes" role="tablist" aria-label="Modo da nota">'+tab('write','Escrever')+tab('preview','Visualizar')+'</div>'+
     '<div id="mdTools" class="mdTools" role="toolbar" aria-label="Formatação Markdown" '+(reading?'hidden':'')+'>'+mdToolbar()+'</div></div>'+
     '<div role="tabpanel" id="mdWritePanel" aria-labelledby="mdWriteTab" '+(reading?'hidden':'')+'><label class="sr" for="nb">Texto da nota</label><textarea id="nb" placeholder="Comece a escrever…">\n'+esc(draft.body)+'</textarea></div>'+
-    '<div role="tabpanel" id="mdPreviewPanel" aria-labelledby="mdPreviewTab" tabindex="0" '+(reading?'':'hidden')+'><article id="mdPreview" class="mdPreview" aria-label="Nota formatada">'+(reading?mdRead(draft.body):'')+'</article></div>'+
+    '<div role="tabpanel" id="mdPreviewPanel" aria-labelledby="mdPreviewTab" tabindex="0" '+(reading?'':'hidden')+'><article id="mdPreview" class="mdPreview" aria-label="Nota formatada">'+(reading?mdRead(draft.body,1):'')+'</article></div>'+
     '<div id="editorExtras" class="editorExtras">'+editorExtras()+'</div></div>';
 }
 function pinTextChoice(id){return 'Fixação conferida. '+btn('retry','Salvar texto','ghost',id)}
@@ -1834,12 +1864,15 @@ function mdMode(mode,keyboard=false){
   if(preview&&!prior)draft.mdRange=mdRange(area);
   draft.mdMode=mode;
   $('#mdWritePanel').hidden=preview;$('#mdPreviewPanel').hidden=!preview;$('#mdTools').hidden=preview;
-  const title=$('#nt');title.readOnly=preview;title.tabIndex=preview?-1:0;
+  const title=$('#nt'),readingTitle=$('#noteReadingTitle');
+  title.hidden=preview;title.readOnly=preview;title.labels[0].hidden=preview;
+  $('#noteEditorHeading').hidden=preview;readingTitle.hidden=!preview;
+  if(preview)readingTitle.textContent=title.value.trim()||'Nota sem título';
   syncNoteCopyControls();
   for(const b of page.querySelectorAll('[data-md-mode]')){
     const selected=b.dataset.mdMode===mode;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;
   }
-  if(preview)$('#mdPreview').innerHTML=mdRead(area.value);
+  if(preview)$('#mdPreview').innerHTML=mdRead(area.value,1);
   if(!preview&&draft.mdRange){
     const r=draft.mdRange;area.setSelectionRange(r.start,r.end,r.dir);area.scrollTop=r.scroll;area.scrollLeft=r.hscroll;
   }
@@ -2133,6 +2166,7 @@ async function editDayChoice(action,id,el){
     if(!current())return;
     dayChoices.ids=new Set(confirmed);dayChoices.phase='ready';
     if(view===source)dayChoices.feedback={view,id,showToday:desired,text:desired?'Tarefa escolhida para hoje neste navegador.':'Escolha retirada neste navegador.'};
+    return true;
   }catch{
     if(!current())return;
     dayChoices.ids=new Set();dayChoices.phase='storage';
@@ -3027,16 +3061,49 @@ function reflectionForm(boardId) {
   }
 }
 
-function captureTaskForm() {
+// Recibo da tarefa já persistida. A repetição nunca volta a chamar saveItem.
+async function chooseCapturedTask(id,source,intendedDay){
+  const same=()=>view===source&&view.type==='focus'&&view.period!=='proximos'&&!pilotLocked;
+  if(!same())return;
+  const saved=item(id),dest=saved&&board(saved.boardId);
+  if(!dest||saved.type!=='task'||saved.done)return;
+  const prefix='Tarefa guardada em '+dest.name+'. ';
+  let selected=false;
+  try {
+    if(dayChoices.phase!=='ready')await editDayChoice('dayChoiceRetry');
+    if(same()&&dayChoices.day===intendedDay)selected=await editDayChoice('dayChoiceAdd',id);
+  }catch{/* A tarefa já foi confirmada, ainda que o navegador não possa salvar a escolha. */}
+  if(!same())return;
+  if(selected){
+    notice(prefix+'Escolhida para hoje neste navegador.','success');
+    $('#dayChoiceHeading')?.focus({preventScroll:true});
+  }else{
+    notice(prefix+(intendedDay&&dayChoices.verified&&intendedDay!==dayChoices.day?'O dia mudou. ':'')+'A escolha para hoje não foi confirmada. ');
+    const retry=document.createElement('button');retry.type='button';retry.className='ghost';
+    retry.textContent='Escolher esta tarefa para hoje';
+    retry.addEventListener('click',async()=>{
+      if(retry.disabled||!same())return;
+      retry.disabled=true;
+      // O clique é uma nova intenção para o dia atual, não uma repetição da criação.
+      try{await pilotSyncDay(true)}catch{}
+      await chooseCapturedTask(id,source,dayChoices.day);
+      retry.disabled=false;
+    });
+    $('#notice').append(retry);retry.focus({preventScroll:true});
+  }
+}
+function captureTaskForm(forToday=false) {
+  const source=view,intendedDay=dayChoices.day;
+  const sheetName=forToday?'Criar e escolher para hoje':'Capturar tarefa';
   if (!data.boards.length) {
-    simpleSheet('Capturar tarefa','<p>Crie seu primeiro quadro para guardar uma tarefa nele.</p>'+
+    simpleSheet(sheetName,'<p>Crie seu primeiro quadro para guardar uma tarefa nele.</p>'+
       '<div class="actions">'+btn('close','Cancelar','ghost')+btn('newBoard','Criar quadro','primary')+'</div>');
     return;
   }
   const boardOptions=()=>'<option value="">Escolha um quadro</option>'+data.boards.map(b=>
     '<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
   const fields='<form class="entryForm captureForm" novalidate>'+formContext('task',['Meus quadros'])+
-    '<h2 class="sheetTitle" id="sheetTitle">Capturar tarefa</h2>'+
+    '<h2 class="sheetTitle" id="sheetTitle">'+sheetName+'</h2>'+(forToday?'<p>Guarde no quadro e inclua na seleção de hoje deste navegador. O prazo é independente.</p>':'')+
     field('O que você quer fazer?','title','','text','autocomplete="off"')+
     '<label class="field captureDestination">Guardar no quadro<select name="boardId" required>'+
     boardOptions()+'</select></label>'+
@@ -3044,7 +3111,7 @@ function captureTaskForm() {
     '<span class="noDeadline">Sem prazo</span><div class="dateCommand"></div></div>'+
     '<label class="capturePin"><input name="pinned" type="checkbox"> Fixar no quadro</label>'+
     '<div class="alert" id="formError" role="alert"></div><div class="actions">'+btn('close','Cancelar','ghost')+
-    '<button type="submit" class="primary">Guardar tarefa</button></div></form>';
+    '<button type="submit" class="primary">'+(forToday?'Guardar e escolher para hoje':'Guardar tarefa')+'</button></div></form>';
   // A mesma folha conserva o ID numa nova tentativa após perda da confirmação da rede.
   const captureId=crypto.randomUUID();
   openSheet(fields,async values=>{
@@ -3084,6 +3151,7 @@ function captureTaskForm() {
       record(saved);
       closeSheet();
       render();
+      if(forToday){await chooseCapturedTask(saved.id,source,intendedDay);return;}
       notice('Tarefa guardada em '+board(saved.boardId).name+'. ','success');
       const link=document.createElement('a');
       link.href=workspaceHref(saved.boardId,saved.id);
@@ -3350,6 +3418,28 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
    el.disabled=true;try{await pilotSyncDay(true)}catch{}finally{el.disabled=false;refreshReviewDay()}
    return;
  }
+ if(a==='locateTaskChange'){
+   if(lastTaskChange?.origin!==view)return;
+   const changed=item(lastTaskChange.id);
+   if(changed?.boardId!==view.boardId||changed.type!=='task')return;
+   view.revealTask=changed.id;refreshTaskProjection();
+   const box=matchFocus('toggleTask',changed.id);
+   box?.focus({preventScroll:true});box?.scrollIntoView({block:'nearest',inline:'nearest'});return;
+ }
+ if(a==='dismissTaskReveal'){
+   if(view.type!=='board'||!view.revealTask||!el.closest('.taskOutsideFilter'))return;
+   delete view.revealTask;refreshTaskProjection();
+   const target=matchFocus('locateTaskChange',null,page)||$('#taskOptionsSummary');
+   target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',inline:'nearest'});return;
+ }
+ if(a==='boardSection'){
+   const key=el.dataset.id;
+   if(view.type!=='board'||!['task','goal','routine','note'].includes(key))return;
+   const heading=page.querySelector('[data-type="'+key+'"] .sectionHead h2');
+   if(!heading)return;
+   el.closest('details').open=false;
+   heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',inline:'nearest'});return;
+ }
  if(a==='taskView'){applyTaskOption('mode',id);return}
  if(a==='taskClear'){applyTaskOption('clear');return}
  if(a==='focus-view'||a==='focus'||a==='focusPeriod'){
@@ -3372,6 +3462,10 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
  if(a==='refresh'){data=await store.load();closeSheet();render();return}
  if(a==='detailPin'||a==='detailPinCheck'){await handlePin(el,id,a==='detailPinCheck');return}
  if(!await flush())return;
+ if(a==='focusCaptureTask'){
+   if(view.type==='focus'&&view.period!=='proximos'&&dayChoices.phase==='ready')captureTaskForm(true);
+   return;
+ }
  if(a==='captureTask'){captureTaskForm();return}
  if(a==='capturedTask'){await visitEditor(el.getAttribute('href'),'push');return}
  if(a==='calendar'){await navigate({type:'calendar'});return}
@@ -3388,7 +3482,8 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
  if(a==='toggleTask'){
    const i=item(id),origin=view;
    if(!i||i.type!=='task'||view.type!=='board')return;
-   const controls=[...page.querySelectorAll('[data-a="toggleTask"]')],position=controls.indexOf(el);
+   const lane=el.closest('.taskLane')?.dataset.status,filters=optionsFor(i.boardId);
+   const controls=[...(el.closest('.taskLane')||el.closest('.taskOutsideFilter')||page).querySelectorAll('[data-a="toggleTask"]')],position=controls.indexOf(el);
    const neighborIds=[...controls.slice(position+1),...controls.slice(0,position).reverse()].map(node=>node.dataset.id);
    const checked=el.checked;
    el.disabled=true;
@@ -3396,11 +3491,35 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
      record(await store.saveItem({...i,done:checked},i.rev,{kind:'task',id:i.id,rowRev:i.rev,value:checked}));
      if(view===origin && !pilotLocked){
        if(view.revealTask===id)delete view.revealTask;
+       const scroller=$('#scroll'),offset=scroller.scrollTop;
+       // Não roubar o foco se a pessoa já saiu da lista enquanto a gravação estava pendente.
+       const results=page.querySelector('.taskResults'),active=document.activeElement;
+       if(!results)return;
+       const editorFocused=document.hasFocus()&&parent.document.activeElement===frameElement;
+       const wasHere=editorFocused&&(active===el||active===document.body);
+       const interaction=captureTaskInteraction(results,active);
+       const now=optionsFor(i.boardId);
+       const sameScope=filters.status===now.status&&filters.due===now.due;
+       lastTaskChange={origin,id,lane:sameScope?lane:null};
        refreshTaskProjection();
-       const own=matchFocus('toggleTask',id);
-       const remaining=new Map([...page.querySelectorAll('[data-a="toggleTask"]')].map(node=>[node.dataset.id,node]));
-       const neighbor=own?null:remaining.get(neighborIds.find(key=>remaining.has(key)));
-       (own||neighbor||$('#taskPanelHeading'))?.focus();
+       const receipt=page.querySelector('.taskChangeFeedback');
+       if(receipt){
+         receipt.querySelector('span').textContent=(checked?'Concluída: ':'Reaberta: ')+nameOf(i)+'. ';
+         receipt.querySelector('button').hidden=false;
+       }
+       const retained=restoreTaskInteraction(results,interaction);
+       if(!wasHere){
+         if(editorFocused&&!active.isConnected&&retained){
+           retained.focus({preventScroll:true});retained.scrollIntoView({block:'nearest',inline:'nearest'});
+         }
+         return;
+       }
+       const group=lane&&results.querySelector('.taskLane[data-status="'+lane+'"]');
+       const neighbors=new Map([...(group?.querySelectorAll('[data-a="toggleTask"]')||[])].map(node=>[node.dataset.id,node]));
+       const next=neighbors.get(neighborIds.find(key=>neighbors.has(key)))||group?.querySelector('h3')||$('#taskPanelHeading');
+       scroller.scrollTop=offset;
+       next?.focus({preventScroll:true});
+       next?.scrollIntoView({block:'nearest',inline:'nearest'});
      }
    }catch(e){el.checked=i.done;throw e}finally{el.disabled=false}
    return;
