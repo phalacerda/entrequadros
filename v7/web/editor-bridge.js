@@ -549,9 +549,10 @@ export function createPilotDatabase({auth,validate,defaultNames,expectedOwner,on
         const marker=await call('eq_head',{});
         if(!Number.isSafeInteger(marker?.version)||marker.version<0)throw error('invalid','A conta devolveu uma revisão inesperada.');
         if(marker.version===rev)return;
-        if(!canApply()){onStatus?.('Há alterações em outra sessão. Sua edição continua aberta.');return}
+        // O editor distingue o marcador observado da versão da resposta, antes de adotá-la.
+        if(!canApply(marker.version)){onStatus?.('Há alterações em outra sessão. Sua edição continua aberta.');return}
         const next=await call('eq_read',{});
-        if(next.version!==rev && canApply()){take(next);apply(clone(head));onStatus?.('Atualizado com a conta.')}
+        if(canApply(marker.version,next.version) && next.version!==rev){take(next);apply(clone(head));onStatus?.('Atualizado com a conta.')}
       }catch(e){throw problem(e)}
     }),
     get owner(){return owner},get version(){return rev},get busy(){return waiting>0},get denied(){return denied}};

@@ -1,7 +1,7 @@
 """Aceite R2: uma jornada, dois motores. Só dados fictícios e servidores em loopback.
 python3 v7/tests/browser/auditoria_r2.py 390 [--engine webkit|chromium] [--out DIR]
 """
-import argparse, json, sys, subprocess, tempfile, threading, time, uuid
+import argparse, copy, json, sys, subprocess, tempfile, threading, time, uuid
 from datetime import date,timedelta
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
@@ -13,7 +13,24 @@ args=arg.parse_args(); w=args.width; height=900 if w>820 else 844; D=args.out
 if D:D.mkdir(parents=True,exist_ok=True)
 class Handler(servidor.Handler):
     def action(self,acct,key,action,args):
-        if action=='eq_head':self.st.receipt_heads=getattr(self.st,'receipt_heads',0)+1
+        if action in ('eq_write','eq_v7_commit'):self.st.writes=getattr(self.st,'writes',0)+1
+        if action=='eq_read':
+            self.st.reads=getattr(self.st,'reads',0)+1
+            fence=getattr(self.st,'step_read_fence',None)
+            if fence:
+                arrived,resume=fence;arrived.set()
+                self.st.lock.release()
+                try:assert resume.wait(20),'leitura da fixture não liberada'
+                finally:self.st.lock.acquire()
+            if getattr(self.st,'step_read_error',False):return self.err(503,'network')
+            older=getattr(self.st,'step_old_read',None)
+            if older:return self.obj(200,older)
+        if action=='eq_head':
+            self.st.receipt_heads=getattr(self.st,'receipt_heads',0)+1
+            change=getattr(self.st,'on_step_head',None)
+            if change:
+                self.st.on_step_head=None
+                change()  # O servidor já tem o lock; o marcador desta resposta conterá a nova versão.
         if action=='eq_v7_commit' and getattr(self.st,'slow_task',False):
             self.st.slow_task=False
             time.sleep(.8) # torna observável a navegação feita antes da confirmação da linha.
@@ -73,8 +90,8 @@ def click(sel,frame=True):
 def tap(sel):
  if args.engine=='chromium' and w<700:b.send('tap',sel)
  else:click(sel)
-def until(condition,desc):
- for _ in range(75):
+def until(condition,desc,attempts=75):
+ for _ in range(attempts):
   try:
    if condition():return
   except AssertionError as error:
@@ -378,6 +395,87 @@ def receipt_boundaries():
   until(lambda:ev('return !q('+json.dumps(box)+').disabled&&!!q("#notice").textContent'),'falha de gravação informada')
   ok('E4 rede sem confirmação não mostra sucesso nem altera a tarefa',silent() and task_state(task['id'])==saved and server.state.data['a']['version']==version)
  finally:server.state.mode='nenhum'
+def known_step_changes():
+ """Mudança remota sintetizada na fixture; a navegação nesta aba nunca escreve."""
+ st=server.state;sid=str(uuid.uuid4());tid=str(uuid.uuid4())
+ common='[data-a=detailSubs][data-id="'+tid+'"]';step='[data-a=detailSubToggle][data-id="'+sid+'"]'
+ def signal():ev('q("iframe").contentWindow.postMessage({type:"eq-refresh"},location.origin)',False)
+ def closed():return ev('return !q("dialog[open]")')
+ def open_common():ev('const e=q('+json.dumps(common)+');e.focus();e.click()')
+ def focus_data():return ev("let e=q('#first');return [e===d.activeElement,e?.value,e?.selectionStart,e?.selectionEnd]")
+ def controls():return ev("return qa('dialog[open] input,dialog[open] [data-a]:not([data-a=close])').length")
+ def blocked():return ev("return q('dialog[open] [role=status]')?.textContent")
+ for change in ('marcada','renomeada','removida','outra edição','outra origem','revisão intermediária','rede'):
+  with st.lock:
+   original=dict(id=tid,boardId=bid,type='task',title='Organizar fichas',done=False,rev=1,
+    createdAt='2026-12-15T12:00:00.000Z',updatedAt='2026-12-15T12:00:00.000Z',
+    date='',links=[],pinned=False,subtasks=[dict(id=sid,title='Zebra',done=False)])
+   book()['items']=[original];st.data['a']['version']+=1
+  openboard();click('[data-a=taskView][data-id=list]');status_filter('all');wait(common)
+  writes=getattr(st,'writes',0);reads=st.reads;open_common();wait(step)
+  ok('E5-F corrente sem consulta extra '+change,st.reads==reads)
+  if change=='outra origem':
+   click('dialog [data-a=close]');until(closed,'sair das subtarefas')
+   click('[data-a=newItem][data-id=task]');wait('dialog #first')
+  ev("let e=q('#first');e.focus();e.value='Texto local';e.dispatchEvent(new Event('input',{bubbles:true}));e.setSelectionRange(2,7)")
+  observed=threading.Event()
+  def change_on_head():
+   if change=='renomeada':original['subtasks'][0]['title']='Lince'
+   elif change=='removida':original['subtasks']=[]
+   else:original['subtasks'][0]['done']=True
+   original['rev']+=1;st.data['a']['version']+=1
+   if change=='revisão intermediária':
+    st.step_old_read={'version':st.data['a']['version'],'snapshot':copy.deepcopy(book())}
+    original['subtasks'][0]['title']='Lince';original['rev']+=1;st.data['a']['version']+=1
+   observed.set()
+  # Outra consulta pode ocupar o único voo. A mudança da fixture só ocorre quando
+  # o servidor recebe o head que a anunciará, inclusive se for o ciclo normal de 15 s.
+  st.on_step_head=change_on_head;signal()
+  until(observed.is_set,'pré-condição: consulta em que a fixture mudou',attempts=220)
+  until(lambda:ev("return q('#pilotStatus').textContent.includes('edição continua aberta')"),'mudança conhecida')
+  ok('E5-F conserva edição e seleção '+change,focus_data()==[True,'Texto local',2,7])
+  if change in ('renomeada','outra edição','outra origem'):click('dialog [data-a=close]')
+  else:b.key('Escape')
+  until(closed,'sai da edição');until(lambda:not ev("return q('#pilotStatus').textContent.includes('edição continua aberta')"),'aviso encerrado')
+  arrived,resume=st.step_read_fence=(threading.Event(),threading.Event())
+  try:
+   open_common();until(lambda:arrived.is_set(),'leitura de confirmação')
+   ok('E5-F espera sem lista nem escrita '+change,blocked()=='Atualizando subtarefas…' and controls()==0 and pick('dialog [data-a=close]'))
+   ok('E5-F único Fechar tem alvo de 44 px '+change,ev("let r=q('dialog [data-a=close]').getBoundingClientRect();return r.height>=44&&r.width>=44"))
+   if change=='outra edição':
+    b.key('Escape');until(closed,'escape antes da resposta');click('[data-a=newItem][data-id=task]')
+    wait('dialog #first');ev("let e=q('#first');e.focus();e.value='Próxima tarefa';e.dispatchEvent(new Event('input',{bubbles:true}));e.setSelectionRange(1,4)")
+   st.step_read_error=change=='rede'
+  finally:st.step_read_fence=None;resume.set()
+  if change=='outra edição':
+   b.pump(.2);ok('E5-F retorno tardio não toca a outra edição',focus_data()==[True,'Próxima tarefa',1,4] and not visible_steps())
+   click('dialog [data-a=close]');until(closed,'sair da outra edição')
+  elif change in ('rede','revisão intermediária'):
+   until(lambda:'Não foi possível confirmar' in (blocked() or ''),'erro sem controles')
+   ok('E5-F nem falha nem revisão inferior habilita a lista '+change,controls()==0)
+   st.step_read_error=False;st.step_old_read=None;signal();wait(step)
+   ok('E5-F recupera a última revisão '+change,ev("const e=q('dialog [data-a=detailSubToggle]');return [e.getAttribute('aria-label'),e.getAttribute('aria-checked')]")==['Lince' if change=='revisão intermediária' else 'Zebra','true'])
+  else:
+   wait('dialog[open] .subEntry')
+   rows=ev("return qa('dialog [data-a=detailSubToggle]').map(e=>[e.getAttribute('aria-label'),e.getAttribute('aria-checked')])")
+   expected=[] if change=='removida' else [['Lince','false']] if change=='renomeada' else [['Zebra','true']]
+   ok('E5-F confirmada '+change,rows==expected and pick('dialog [data-a=close]'))
+  if change=='renomeada':
+   b.key('Escape');until(closed,'sair da folha atualizada')
+   until(lambda:pick(common),'Escape devolve o foco ao acionador reconstruído')
+  if not closed():
+   if change=='marcada':
+    # O evento close nativo é entregue depois de close(). Não recuperar o foco que já saiu do iframe.
+    ev("q('dialog [data-a=close]').click();d.defaultView.parent.document.querySelector('[data-act=tema]').focus()")
+    b.pump(.15);ok('E5-F Fechar não retoma o foco já em Tema',ev("return d.activeElement.dataset.act==='tema'",False))
+   else:click('dialog [data-a=close]')
+   until(closed,'voltar ao quadro')
+  ok('E5-F abrir e sair não escreve '+change,getattr(st,'writes',0)==writes)
+ go(board+'&item='+tid+'&subtarefa='+sid);wait(step)
+ ev("q('dialog [data-a=close]').click();d.defaultView.parent.document.querySelector('[data-act=tema]').focus()")
+ until(lambda:not ev("return new URL(location.href).searchParams.has('subtarefa')",False),'fechamento efetivo da rota profunda')
+ ok('E5-F fechar rota de subtarefa não toma o foco externo',ev("return d.activeElement.dataset.act==='tema'",False))
+def visible_steps():return ev("return !!q('dialog[open] .subtaskSheet')")
 if __name__=='__main__':
  with tempfile.TemporaryDirectory() as profile:
   if args.engine=='chromium':b=Chromium()
@@ -385,7 +483,7 @@ if __name__=='__main__':
    from webkit_driver import Browser,fun,P,S
    b=Browser(profile,width=w,height=height)
   try:
-   enter();openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty();local_receipt();receipt_boundaries()
+   enter();openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty();local_receipt();receipt_boundaries();known_step_changes()
    ok('laboratório sem geração',not server.state.paint.provider_calls)
    if args.engine=='chromium':ok('Chromium sem erros de página',not b.send('errors'))
   finally:
