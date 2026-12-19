@@ -50,6 +50,12 @@ def resume():
  click('[data-a=resumeBoardDraft]');wait('.boardSheet')
 def drop():
  click('[data-a=dropBoardDraft]');closed()
+def escape_recovered(kind,expected):
+ n=writes();lab.b.key('Escape')
+ until(lambda:pick('dialog [data-a=close]'),'ação de saída focada')
+ ok(kind+' retomado: Escape orienta e foca Fechar, não Cancelar',txt('dialog [data-a=close]')=='Fechar' and 'escolha Fechar' in txt('#formError'))
+ click('dialog [data-a=close]');closed();review()
+ ok(kind+' retomado: Fechar conserva o texto sem enviar',writes()==n and ev('return q("fieldset textarea").value')==expected)
 def logoff():
  go('/conta');until(lambda:outer('return !!q("[data-action=logout]")'),'conta');click('[data-action=logout]',False);click('[data-action=confirm-logout]',False)
  until(lambda:outer('return d.location.pathname')=='/','saída')
@@ -69,7 +75,7 @@ def scenarios():
  ok('Mesmo titular: nome, descrição e quebra inicial preservados sem POST',writes()==n and ev('return q("fieldset input").value')=='Casa · proposta' and ev('return q("fieldset textarea").value')=='\nTexto só do titular A')
  click('dialog [data-a=close]');closed()
  ok('Fechar revisão conserva rascunho e não grava',pick('#pilotBoardRecover') and writes()==n)
- review();resume()
+ review();resume();escape_recovered('Quadro existente','\nTexto só do titular A');resume()
  ok('Retomar preenche campos sem modificar a conta',ev('return q("dialog textarea").value')=='\nTexto só do titular A' and row()==base)
  ev('const b=q("dialog [type=submit]");b.click();b.click()');closed()
  ok('Salvar explícito uma vez no ID original',row()['id']==base['id'] and row()['rev']==base['rev']+1 and row()['description']=='\nTexto só do titular A' and writes()==n+1)
@@ -96,6 +102,11 @@ def scenarios():
   drop();ok('Descarte explícito de divergência '+mode+' é somente local',row()==after and writes()==n)
   with server.state.lock:
    if mode=='excluído':server.state.data['a']['snapshot']=snapshot;server.state.data['a']['version']+=1
+ # Novo quadro sem modelo tem o mesmo contrato de saída da edição recuperada.
+ n=writes();boardcount=len(server.state.data['a']['snapshot']['boards']);go('/quadros');wait('.addtile');click('.addtile');wait('.boardSheet')
+ field('dialog input[name=name]','Quadro proposto');field('dialog textarea','Descrição de uma proposta nova');expire();login();review();resume()
+ escape_recovered('Quadro novo','Descrição de uma proposta nova');drop()
+ ok('Descartar a criação proposta não materializa o quadro',writes()==n and len(server.state.data['a']['snapshot']['boards'])==boardcount)
  # Depois de Retomar, a leitura imediatamente anterior à escrita também protege o CAS.
  n=writes();expire_draft('Rascunho que não pode sobrescrever o restauro');login();review();resume()
  with server.state.lock:

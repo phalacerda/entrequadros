@@ -2719,6 +2719,7 @@ function boardForm(b,trigger=document.activeElement,recovery=null){
    send.textContent=busy?'Salvando…':proposal?'Conferir gravação':b?'Salvar':'Criar';
    form.dataset.writing=String(busy);
  }
+ controls();
  form.addEventListener('focusin',e=>{
    if(!busy&&(e.target===name||e.target===desc))lastField=e.target;
  });
