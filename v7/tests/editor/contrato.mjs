@@ -138,6 +138,103 @@ const count=log.length;
 const mismatch=editor();
 await assert.rejects(mismatch.store.load(),e=>e.code==='expired');
 ok('A montagem da conta A com sessão B recusa antes de consultar ou criar caderno.',log.length===count&&denied.at(-1)==='expired');
+// Relógio manual e eventos do IndexedDB controlados: nenhum sono ou dado real.
+// Usa a API pública do store. A guarda da fixture serializa a posse até a promessa terminar.
+{
+  const source=fs.readFileSync(path.join(root,'web/escolhas-hoje.js'),'utf8')
+    .replace(/^import .*?;$/m,'').replace(/^export /gm,'');
+  const owner='00000000-0000-4000-8000-00000000000a',other=owner.replace(/a$/,'b');
+  const day='2026-12-18',tomorrow='2026-12-19',tick=()=>new Promise(r=>setImmediate(r));
+  const rowsByOwner=new Map(),timers=new Set(),win=new EventTarget();
+  let epoch='primeira',who=owner,tail=Promise.resolve(),opened,signals=0;
+  win.addEventListener('eq-escolhas-hoje-mudaram',()=>signals++);
+  function bindSelectionSession(id){
+    const generation=epoch;
+    return {epoch:generation,run:work=>{
+      const next=tail.then(()=>{assert.equal(who,id);assert.equal(epoch,generation);return work()});
+      tail=next.catch(()=>{});return next;
+    }};
+  }
+  const db={close(){},transaction(name,mode){
+    assert.equal(name,'contas');assert.equal(mode,'readwrite');
+    const get={},pending=[],effects=[],tx={get,effects,abortCalls:0,
+      abort(){this.abortCalls++;if(this.abortThrows)throw Error('abort indisponível');},
+      read(){get.onsuccess({target:{result:rowsByOwner.get(tx.id)}});},
+      end(){for(const apply of pending.splice(0))apply();tx.oncomplete();},
+      objectStore(){return {get(id){tx.id=id;return get;},
+        put(row){effects.push('put');pending.push(()=>rowsByOwner.set(row.owner,row));},
+        delete(id){effects.push('delete');pending.push(()=>rowsByOwner.delete(id));},
+        index(){return {openKeyCursor(){effects.push('poda');return {}}};}
+      };}
+    };
+    opened(tx);return tx;
+  }};
+  const api=vm.runInNewContext(source+'\n({createTodayStore,clearTodayChoices})',{
+    crypto:webcrypto,TextEncoder,bindSelectionSession,window:win,document:new EventTarget(),Event,
+    indexedDB:{open(){const req={result:db};queueMicrotask(()=>req.onsuccess());return req;}},
+    IDBKeyRange:{upperBound:()=>null},
+    setTimeout(fn,ms){assert.equal(ms,2500);timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn)
+  });
+  const store=api.createTodayStore({owner});
+  async function begin(work){
+    const ready=new Promise(r=>{opened=r});const status={state:'pendente'};
+    work().then(v=>Object.assign(status,{state:'valor',value:v}),e=>Object.assign(status,{state:'erro',code:e.code}));
+    const tx=await ready;return {tx,status};
+  }
+  function deadline(){assert.equal(timers.size,1);const [fn]=timers;timers.delete(fn);fn();}
+  async function normal(work,expectedEffects,expected){
+    const {tx,status}=await begin(work);tx.read();assert.deepEqual(tx.effects,expectedEffects);
+    tx.end();await tick();assert.equal(tx.abortCalls,0);assert.deepEqual(Array.from(status.value),expected);
+  }
+  await normal(()=>store.read(day),['put','poda'],[]);
+  await normal(()=>store.set(day,'tarefa',true),['put'],['tarefa']);
+  await normal(()=>store.read(day),[],['tarefa']);
+  ok('Escolhas: primeiro dia, escolha confirmada e leitura normal preservam o valor sem novo efeito.',signals===1);
+  const notified=await begin(()=>store.read(day));
+  notified.tx.abort=()=>{notified.tx.abortCalls++;queueMicrotask(()=>notified.tx.onabort());};
+  deadline();await tick();
+  assert.deepEqual(notified.status,{state:'erro',code:'selection_unavailable'});
+  ok('Prazo com abort notificado também devolve indisponibilidade e não emite efeitos.',notified.tx.abortCalls===1&&!notified.tx.effects.length);
+  const beforeRow=rowsByOwner.get(owner);
+  const late=await begin(()=>store.read(tomorrow));deadline();await tick();
+  assert.deepEqual(late.status,{state:'erro',code:'selection_unavailable'});
+  assert.equal(late.tx.abortCalls,1);
+  // Inverter a ordem dos terminais e inclusive entregar success depois deles não pode projetar ou podar.
+  const replay=()=>{late.tx.onabort();late.tx.oncomplete();late.tx.get.onerror?.({target:late.tx.get});late.tx.read();};
+  replay();await tick();
+  assert.deepEqual(late.tx.effects,[]);assert.equal(rowsByOwner.get(owner),beforeRow);
+  ok('Consulta passiva na virada: prazo sem terminal devolve somente indisponibilidade; eventos tardios não podam nem notificam.',signals===1);
+  await normal(()=>store.read(tomorrow),['put','poda'],[]);
+  const old=await begin(()=>store.read(day));old.tx.read();old.tx.onabort();await tick();
+  assert.deepEqual(old.status,{state:'erro',code:'selection_expired'});
+  const bStore=api.createTodayStore({owner:other});who=other;
+  await normal(()=>bStore.set(tomorrow,'so-b',true),['put','poda'],['so-b']);
+  epoch='segunda';who=owner;const newStore=api.createTodayStore({owner});
+  await normal(()=>newStore.set(tomorrow,'nova-sessao',true),['put','poda'],['nova-sessao']);
+  const signalsBefore=signals;replay();await tick();
+  await normal(()=>newStore.read(tomorrow),[],['nova-sessao']);
+  assert.deepEqual(Array.from(rowsByOwner.get(other).ids),['so-b']);
+  ok('Entrega tardia não substitui dia, conta ou geração de sessão posteriores.',signals===signalsBefore);
+  for(const how of ['ler-após-get','ler-após-put','escolher','retirar','limpar-logout','abort-lança','get-falhou','leitura-encerrada']){
+    const openStore=api.createTodayStore({owner});
+    const work=()=>how==='limpar-logout'?api.clearTodayChoices(owner,epoch):
+      how==='escolher'||how==='retirar'?openStore.set(tomorrow,'so-b',how==='escolher'):
+      openStore.read(how==='ler-após-put'?'2026-12-20':tomorrow);
+    const {tx,status}=await begin(work);
+    if(how.startsWith('ler-após-'))tx.read();
+    if(how==='ler-após-put')assert.deepEqual(tx.effects,['put','poda']);
+    if(how==='get-falhou')tx.get.onerror?.({target:tx.get});
+    if(how==='leitura-encerrada')openStore.close();
+    tx.abortThrows=how==='abort-lança';deadline();await tick();
+    assert.equal(status.state,'pendente',how);assert.equal(tx.abortCalls,1,how);
+    // O pedido de abortar não é o desfecho: um complete real ainda vence se abort lançou.
+    if(how==='abort-lança'){tx.read();tx.end();await tick();assert.deepEqual(Array.from(status.value),['nova-sessao']);}
+    else {tx.onabort();await tick();assert.equal(status.code,'selection_unavailable',how);}
+    openStore.close();
+  }
+  store.close();bStore.close();newStore.close();
+  ok('GET iniciado/erro, escrita possível, escolher/retirar, limpeza de logout, leitura encerrada e abort que lança aguardam evento terminal.',timers.size===0);
+}
 const report={resultado:'passou',verificacoes:passed,node:process.version,editor_sha256:createHash('sha256').update(code).digest('hex'),
   bridge_sha256:createHash('sha256').update(bridge).digest('hex'),limite:'Transporte local controlado com falhas de resposta. A autoridade de crédito é testada separadamente no SQL e no navegador.'};
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2)+'\n');
