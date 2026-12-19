@@ -609,3 +609,6 @@ details.fixedSection.eqDisclosure{display:block}.fixedSection.eqDisclosure>summa
 .focusTaskPicker .choicePreview{margin:6px 0 0;border-inline-start:2px solid var(--line);padding-inline-start:9px;line-height:1.45}
 .focusTaskPicker .choiceHint{margin-top:14px}
 .focusTaskPicker button:disabled{cursor:not-allowed}
+
+/* Única saída da folha de confirmação, inclusive após a chegada das subtarefas. */
+#modal .stepReadClose{min-height:44px}

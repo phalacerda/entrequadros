@@ -582,7 +582,7 @@ const store = (() => {
       return snapshot(tx);
     },{kind:'restore'});
   }
-  return {load, saveBoard, saveItem, removeItem, setLink, previewMoveTask, moveTask, removeBoard, saveRoutine, setRoutineState, setRoutineCheck, exportData, validateBackup, importData};
+  return {load, loadedVersion:rows=>seenVersions.get(rows), saveBoard, saveItem, removeItem, setLink, previewMoveTask, moveTask, removeBoard, saveRoutine, setRoutineState, setRoutineCheck, exportData, validateBackup, importData};
 })();
 
 // Um envio recusado pode ser consultado nesta aba enquanto a mesma conta estiver aberta.
@@ -2521,7 +2521,11 @@ function openSheet(html,onSubmit,focus='#first',enter=false){
 modal.addEventListener('animationend',event=>{
  if(event.animationName==='sheet-enter')event.target.classList.remove('motionSheetEntry');
 });
-function closeSheet(restore=true){if(modal.open)modal.close();if(restore&&opener?.isConnected)opener.focus()}
+function closeSheet(restore=true){
+ if(modal.open)modal.close();
+ endStepStatus();
+ if(restore&&opener?.isConnected)opener.focus()
+}
 function field(label,name,value='',type='text',attrs=''){return '<label class="field">'+esc(label)+'<input '+(name==='name'||name==='title'?'id="first" ':'')+'name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+' required></label>'}
 function formSheet(title,fields,submit,onSubmit,destructive=false){openSheet('<form><h2 class="sheetTitle" id="sheetTitle">'+esc(title)+'</h2>'+fields+'<div class="alert" id="formError" role="alert"></div><div class="actions">'+btn('close','Cancelar','ghost')+'<button type="submit" class="primary'+(destructive?' destructive':'')+'">'+esc(submit)+'</button></div></form>',onSubmit)}
 function simpleSheet(title,content){openSheet('<div class="sheet"><h2 class="sheetTitle" id="sheetTitle">'+esc(title)+'</h2>'+content+'</div>',null,'button')}
@@ -3655,7 +3659,10 @@ modal.addEventListener('cancel',e=>{
   if(sheetCommitPending() && !modal.querySelector('[data-task-sending],[data-routine-sending]'))e.preventDefault()});
 modal.addEventListener('close',()=>{
   if(!modal.open)discardFocusTaskPicker();
-  if(!modal.open&&document.activeElement===document.body&&opener?.isConnected)opener.focus();if(!modal.open&&notebookReadGeneration!==notebookAppliedGeneration)void pilotRefresh(true)});
+  if(!modal.open && document.activeElement===document.body && opener?.isConnected &&
+     (detailSheetState?.mode!=='subs' || !focusOutsideEditor()))opener.focus();
+  if(!modal.open&&notebookReadGeneration!==notebookAppliedGeneration)void pilotRefresh(true)
+});
 async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')return;if(a==='close'){checkReceiptReturn();closeSheet();return}if(a==='sidebar'){if(matchMedia('(max-width:760px)').matches)drawerOpen();else document.body.classList.toggle('side-hidden');return}if(a==='drawerClose'){drawerClose();$('#toggle').focus();return}
  if(el?.closest('#editorExtras') && (!draft?.rev || draft.conflict || view.id!==draft.id ||
     item(draft.id)?.boardId!==view.boardId || (a!=='detailOpen'&&id!==draft.id)))return;
@@ -4343,6 +4350,24 @@ function subSummary(i) {
 // Uma folha permanece aberta durante as alterações da lista.
 let detailSheetState = null;
 let detailWriting = false;
+// Uma leitura não aplicada conserva somente o titular e o maior marcador já observado.
+let staleSteps=null;
+const openEditStatus='Há alterações em outra sessão. Sua edição continua aberta.';
+const unconfirmedSteps='Não foi possível confirmar as subtarefas. Feche e tente novamente.';
+function pendingStepRead(){
+  // Uma gravação explícita também pode já ter relido e aplicado o caderno inteiro.
+  if(staleSteps && store.loadedVersion(data)>=staleSteps.minimum)staleSteps=null;
+  return staleSteps;
+}
+function focusOutsideEditor(){
+  const target=parent.document.activeElement;
+  return target && target!==frameElement && target!==parent.document.body;
+}
+function waitingSteps(){return modal.open&&modal.querySelector('[data-step-read]')}
+function endStepStatus(leaving=false){
+  if(staleSteps && (leaving||!modal.open) && !draft?.dirty && !draft?.conflict && !pending &&
+     $('#pilotStatus')?.textContent===openEditStatus)pilotStatus('Há alterações em outra sessão.');
+}
 
 function detailSheetMarkup(state) {
   const source = item(state.source);
@@ -4356,7 +4381,7 @@ function detailSheetMarkup(state) {
   return '<div class="sheet subtaskSheet">'+formContext('steps',[board(source.boardId).name,nameOf(source)])+'<h2 class="sheetTitle" id="sheetTitle">'+title+'</h2>'+entry+list+'<div class="actions">'+btn('close','Fechar','ghost')+'</div></div>';
 }
 
-function detailPaint(focusSelector, initial=false) {
+function detailPaint(focusSelector, initial=false, waiting=null) {
   const state = detailSheetState;
   if (!state || !item(state.source)) return;
   const markup = detailSheetMarkup(state);
@@ -4373,6 +4398,18 @@ function detailPaint(focusSelector, initial=false) {
     openSheet(markup, submit, focusSelector,state.mode==='subs');
   } else if (modal.open) {
     dialogSubmit = submit;
+    if(waiting){
+      // Só no retorno da espera: manter o botão focado conectado, junto ao título.
+      // Preencher o restante da folha sem empurrar o teclado para o fim de uma lista longa.
+      const sheet=modal.firstElementChild,template=document.createElement('template');
+      template.innerHTML=markup;
+      const next=template.content.firstElementChild;
+      sheet.className=next.className;
+      sheet.querySelector('#sheetTitle').replaceWith(next.querySelector('#sheetTitle'));
+      waiting.remove();sheet.querySelector('[data-a=close]').removeAttribute('aria-describedby');
+      next.lastElementChild.remove();sheet.append(...next.children);
+      state.restoredSteps=true;return;
+    }
     modal.innerHTML = markup;
     (modal.querySelector(focusSelector)||modal.querySelector('button'))?.focus();
   }
@@ -4396,6 +4433,14 @@ function detailBegin(mode, source) {
   if(mode==='links')loadLinkChecks(pilotOwner);
   detailSheetState = {mode, source:source.id, boardId:source.boardId, owner:pilotOwner, editing:null, action:mode==='links'?'detailLinks':'detailSubs',
     routeView:mode==='subs' && view.subId && view.itemId===source.id ? view : null};
+  if(mode==='subs' && pendingStepRead() && routineOwned(staleSteps.owner)){
+    // Nunca montar os controles da projeção vencida, nem bloquear Fechar durante a leitura.
+    openSheet('<div class="sheet"><h2 class="sheetTitle" id="sheetTitle">Subtarefas</h2>'+
+      '<p id="stepReadStatus" data-step-read role="status">'+(navigator.onLine===false?unconfirmedSteps:'Atualizando subtarefas…')+
+      '</p><div class="actions"><button type="button" class="ghost stepReadClose" data-a="close" aria-describedby="stepReadStatus">Fechar</button></div></div>',null,'button');
+    if($('#pilotStatus')?.textContent===openEditStatus)pilotStatus('Há alterações em outra sessão.');
+    void pilotRefresh();return;
+  }
   detailPaint(mode==='links'?'.detailChoice':'#first', true);
   // O diálogo é reutilizado. O evento close anterior pode chegar depois da próxima abertura.
   if(mode==='links')detailSheetState.sheet=modal.firstElementChild;
@@ -4454,6 +4499,7 @@ modal.addEventListener('cancel', e => {
   const cancel=modal.querySelector('.subRemoval button');
   if(cancel){e.preventDefault();cancel.click();return;}
   checkReceiptReturn();
+  if(!e.defaultPrevented)endStepStatus(true);
 });
 function expireSheetReceipt(ret){
   if(ret.expired)return;
@@ -4480,6 +4526,7 @@ function finishSubtaskRoute(report=true){
     view=ret.change.origin;
     if(report && routineOwned(ret.change.owner)){
       publishEditorState('replace');
+      if(focusOutsideEditor())return;
       if(!ret.expired&&lastTaskChange===ret.change&&ret.trigger.isConnected&&currentTaskReceipt(ret.change)){
         ret.trigger.focus({preventScroll:true});ret.trigger.scrollIntoView({block:'nearest',inline:'nearest'});
       }else{
@@ -4491,12 +4538,17 @@ function finishSubtaskRoute(report=true){
   view={type:'board',boardId:view.boardId,itemId:view.itemId};
   if(report){
     publishEditorState('replace');
-    if(!pilotLocked && frameElement?.getClientRects().length)matchFocus('detailSubs',view.itemId)?.focus({preventScroll:true});
+    if(!pilotLocked && !focusOutsideEditor() && frameElement?.getClientRects().length)matchFocus('detailSubs',view.itemId)?.focus({preventScroll:true});
   }
 }
 modal.addEventListener('close', () => {
   if(modal.open)return;
+  const state=detailSheetState;
   finishSubtaskRoute();
+  if(state?.restoredSteps && !state.routeView && state.boardId===view.boardId && routineOwned(state.owner) &&
+     !focusOutsideEditor() && (document.activeElement===document.body || modal.contains(document.activeElement)))
+    matchFocus('detailSubs',state.source,page)?.focus({preventScroll:true});
+  endStepStatus();
   detailSheetState=null;
 });
 
@@ -5127,7 +5179,7 @@ window.pilotCanLeave=async()=>{
 };
 window.pilotDiscardDraft=()=>{pilotAbandoned=true;clearTimeout(timer);clearEditorDraft(draft);if(draft)draft.dirty=false};
 function pilotDenied(code) {
- lastTaskChange=null;paintStore.reset();
+ lastTaskChange=null;staleSteps=null;paintStore.reset();
   if(pilotLocked)return;
   if(pilotOwner){linkChecks.clear();saveLinkChecks();pinChecks.clear();persistPinChecks();}
   pilotDB.endGoalSession();
@@ -5147,7 +5199,7 @@ function pilotIdle(){
 }
 async function pilotRefresh(resuming=false){
   if(!ready||pilotLocked||document.hidden||(resuming!==true&&!frameElement?.getClientRects().length))return;
-  const receiptRead=modal.open&&detailSheetState?.receiptReturn, readEpoch=localInteractionEpoch;
+  const owner=pilotOwner,receiptRead=modal.open&&detailSheetState?.receiptReturn, readEpoch=localInteractionEpoch;
   // Uma leitura antiga não confirma um aviso mais novo recebido durante o mesmo voo.
   const probe=receiptRead&&(receiptRead.probe=Symbol());
   // Os callbacks do DOM recebem um Event, só a chamada explícita de navegação pode reconciliar uma nota limpa.
@@ -5162,21 +5214,34 @@ async function pilotRefresh(resuming=false){
       await pilotSyncDay().catch(e=>{if(pilotLocked)throw e;});
       // O histórico é uma folha de leitura. Pode receber uma revisão do caderno sem salvar nada.
       const readingHistory=()=>modal.open&&Boolean(modal.querySelector('.routineHistorySheet'))&&!pending&&!routinePending.size;
-      const canApply=()=>pilotIdle()||cleanOnReturn()||readingHistory();
+      const canApply=()=>routineOwned(owner)&&(pilotIdle()||cleanOnReturn()||readingHistory()||
+        (waitingSteps() && !document.hidden && frameElement.getClientRects().length && !draft?.dirty&&!draft?.conflict&&!pending&&!pilotDB.busy&&!detailWriting&&!routinePending.size&&!pinBusy.size));
+
       const apply=next=>{
         const former=document.activeElement, oldScroll=$('#scroll').scrollTop;
-        const focused=document.hasFocus();
+        const focused=document.hasFocus()&&(!staleSteps || parent.document.activeElement===frameElement);
         const receipt=focused&&parent.document.activeElement===frameElement&&former.closest('.taskChangeFeedback')&&
           lastTaskChange?.origin===view?lastTaskChange:null;
         const textField=former?.tagName==='TEXTAREA' || former?.name==='goalCurrent';
         const range=textField?[former.selectionStart,former.selectionEnd,former.selectionDirection]:null;
+        const waiting=waitingSteps(),state=detailSheetState;
+        if(staleSteps?.owner===owner && pilotDB.version<staleSteps.minimum)throw new Error(unconfirmedSteps);
         data=next;
+        if(staleSteps?.owner===owner && pilotDB.version>=staleSteps.minimum)staleSteps=null;
         if(draft){
           const updated=item(draft.id);
           if(updated?.boardId===draft.boardId && updated.type==='note')draft=editableNote(updated,draft.mdMode);
           else if(draft.rev || !board(draft.boardId)){view=board(draft.boardId)?{type:'board',boardId:draft.boardId}:{type:'home'};draft=null}
         }
         cleanTrail();render();$('#scroll').scrollTop=oldScroll;
+        if(waiting && waiting.isConnected && !staleSteps){
+          const task=item(state.source),present=task?.type==='task'&&task.boardId===state.boardId&&board(task.boardId);
+          if(present){
+            opener=matchFocus('detailSubs',task.id)||opener;
+            detailPaint(null,false,waiting);
+          }else waiting.textContent='A tarefa não está mais disponível neste quadro.';
+          pilotStatus('Atualizado com a conta.');return;
+        }
         if(readingHistory()){
           refreshRoutineClockViews();
           pilotStatus('Atualizado com a conta.');
@@ -5193,14 +5258,25 @@ async function pilotRefresh(resuming=false){
         }
         pilotStatus('Atualizado com a conta.');
       };
-      if(notebookReadGeneration!==notebookAppliedGeneration && canApply()){
+      if(pendingStepRead()?.owner===owner && canApply()){
+        // A mesma leitura confirmada já usada pelo editor, sem inicialização nem replay de escrita.
+        const generation=notebookReadGeneration,known=staleSteps;
+        const {book}=await pilotDB.readConfirmedBook({minimumVersion:known.minimum});
+        if(staleSteps===known && canApply()){notebookAppliedGeneration=generation;apply(book)}
+      }else if(notebookReadGeneration!==notebookAppliedGeneration && canApply()){
         const generation=notebookReadGeneration,next=await store.load();
         if(canApply()){
           notebookAppliedGeneration=generation;
           if(JSON.stringify(data)!==JSON.stringify(next))apply(next);
         }
-      }else await pilotDB.poll(()=>{
+      }else await pilotDB.poll((marker,version)=>{
         const allowed=canApply(),ret=detailSheetState?.receiptReturn;
+        if(routineOwned(owner)){
+          const minimum=Math.max(marker,staleSteps?.minimum??0);
+          staleSteps={owner,minimum};
+          if(version!==undefined && version<minimum)
+            throw Object.assign(new Error('Não foi possível confirmar a revisão mais recente.'),{code:'unconfirmed'});
+        }
         // poll só chega aqui se o marcador remoto mudou. A edição aberta não é remontada.
         if(!allowed && modal.open && ret && detailSheetState.routeView===view)expireSheetReceipt(ret);
         return allowed;
@@ -5208,7 +5284,11 @@ async function pilotRefresh(resuming=false){
       if(receiptRead&&!receiptRead.expired&&receiptRead.probe===probe&&detailSheetState?.receiptReturn===receiptRead&&readEpoch===localInteractionEpoch){
         receiptRead.probe=null;receiptRead.epoch=readEpoch;
       }
-    }catch(e){if(!pilotLocked)pilotStatus(displayError(e))}
+    }catch(e){if(routineOwned(owner)){
+      const waiting=waitingSteps();
+      if(waiting && waiting.textContent!==unconfirmedSteps)waiting.textContent=unconfirmedSteps;
+      pilotStatus(displayError(e));
+    }}
   })();
   refreshWork=work;
   try{await work}finally{if(refreshWork===work)refreshWork=null}
@@ -5246,6 +5326,7 @@ window.addEventListener('focus',()=>{if(ready&&!pilotLocked&&paintStore.enabled)
 window.addEventListener('pageshow',pilotRefresh);
 window.addEventListener('offline',()=>{
  if(!ready||pilotLocked)return;
+ const waiting=waitingSteps();if(waiting && waiting.textContent!==unconfirmedSteps)waiting.textContent=unconfirmedSteps;
  ++clockEpoch;clockTask=null;loseRoutineClock();
 });
 window.addEventListener('online',()=>{
