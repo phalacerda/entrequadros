@@ -7,12 +7,18 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
+# Mesmas asserções focais podem ser executadas contra uma árvore congelada.
+feedback_only='--feedback' in sys.argv
+if feedback_only:sys.argv.remove('--feedback')
+web=None
+if '--web' in sys.argv:
+ i=sys.argv.index('--web');web=Path(sys.argv[i+1]);del sys.argv[i:i+2]
 controle=None
 if '--controle' in sys.argv:
  i=sys.argv.index('--controle');controle=Path(sys.argv[i+1]);del sys.argv[i:i+2]
 import auditoria_r2 as lab
 from auditoria_r2 import book, server, go, ev, click, tap, until, wait, pick, ok, shot
-if controle:lab.servidor.WEB=controle.resolve()/'v7/web'
+if web or controle:lab.servidor.WEB=(web or controle).resolve()/'v7/web'
 j=json.dumps
 # O servidor de teste retém só indicadores, nunca corpos ou parâmetros de sessão.
 observe={'consulta_na_rede':False,'escritas':0}
@@ -148,7 +154,176 @@ def duas_abas():
   shot('duas-abas')
   click(cancel);closed();ok('Cancelar após a atualização volta ao acionador',pick(button))
  remove()
+def observar_escolhas():
+ ev("""const w=d.defaultView,s=q('#dayChoiceStatus'),r=w.provaEscolha={s,puts:0,sinais:0,consultas:0,erros:0,textos:[],desmontou:false};
+ const tx=w.IDBDatabase.prototype.transaction,put=w.IDBObjectStore.prototype.put;
+ w.IDBDatabase.prototype.transaction=function(...args){
+   if(this.name==='entrequadros.escolhas-hoje.v1'){
+     r.consultas++;if(r.falhar){r.falhar=false;r.erros++;throw Error('consulta sintética indisponível');}
+   }return tx.apply(this,args)};
+ w.IDBObjectStore.prototype.put=function(...args){
+   if(this.transaction.db.name==='entrequadros.escolhas-hoje.v1')r.puts++;
+   return put.apply(this,args)};
+ w.addEventListener('eq-escolhas-hoje-mudaram',()=>r.sinais++);
+ new w.MutationObserver(()=>r.textos.push(s.textContent)).observe(s,{childList:true,characterData:true,subtree:true});
+ new w.MutationObserver(ms=>{if(ms.some(m=>Array.from(m.removedNodes,n=>n===s||n.contains(s)).some(Boolean)))r.desmontou=true})
+   .observe(d.body,{childList:true,subtree:true});""")
+
+def recibo_de_escolha(quadro):
+ nome='Quadro' if quadro else 'Foco'
+ escolher='.dayChoiceButton[aria-pressed=false]' if quadro else button
+ retirar='.dayChoiceButton[aria-pressed=true]' if quadro else '.dayChoiceRemove'
+ retry='[data-a=dayChoiceRetry]'
+ sucesso='Tarefa escolhida para hoje neste navegador.'
+ erro='Não foi possível consultar as escolhas neste navegador.'
+ go(lab.board if quadro else '/foco');wait(escolher)
+ observar_escolhas()
+ def trace(expr):return ev('const r=d.defaultView.provaEscolha;return '+expr)
+ def has(message):return trace('r.s.textContent')==message
+ def again():ev("const w=d.defaultView;w.dispatchEvent(new w.Event('focus'))")
+ def press(sel):focus(sel);lab.b.key('Return')
+ def writes():return trace('[r.puts,r.sinais]')
+ def stable():return trace("!r.desmontou&&r.s===q('#dayChoiceStatus')&&qa('#dayChoiceStatus').length===1")
+ ok(nome+': região educada e atômica presente mesmo vazia',has('') and stable() and trace("r.s.getAttribute('aria-live')==='polite'&&r.s.getAttribute('aria-atomic')==='true'&&d.defaultView.getComputedStyle(r.s).display!=='none'"))
+ press(escolher)
+ if not quadro:wait(submit);press(submit)
+ until(lambda:has(sucesso),nome+' escolha confirmada')
+ until(lambda:trace('r.consultas>=2'),nome+' releitura após confirmação')
+ ok(nome+': um gesto, uma gravação local e um só recibo',writes()==[1,1] and stable() and trace('r.textos.filter(t=>t==='+j(sucesso)+').length')==1)
+ # Enquanto o caderno muda em outra sessão, o render completo não pode retirar a região.
+ with server.state.lock:
+  changed=next(i for i in book()['boards'] if i['id']==lab.bid)
+  changed['name']='Casa da prova '+nome;server.state.data['a']['version']+=1
+ again()
+ until(lambda:ev('return q("#nav").textContent.includes('+j(changed['name'])+')'),'revisão sintética recebida')
+ ok(nome+': render do caderno não reanuncia sucesso',stable() and has(sucesso) and trace('r.textos.filter(t=>t==='+j(sucesso)+').length')==1)
+ focus('#taskPanelHeading' if quadro else '#dayChoiceHeading')
+ ev('d.defaultView.provaEscolha.falhar=true');again();wait(retry)
+ ok(nome+': falha de consulta substitui o sucesso',has(erro) and stable() and not ev('return d.body.textContent.includes('+j(sucesso)+')') and not ev('return !!q('+j(retirar)+')') and writes()==[1,1])
+ shot('erro-consulta-'+nome)
+ antes=trace('r.textos.length')
+ ev('d.defaultView.provaEscolha.falhar=true');press(retry);until(lambda:trace('r.erros')==2,'consulta repetida')
+ ok(nome+': erro idêntico não repete anúncio e conserva o teclado',trace('r.textos.length')==antes and pick(retry))
+ press(retry);wait(retirar)
+ until(lambda:pick('#taskPanelHeading' if quadro else '#dayChoiceHeading'),'destino do teclado')
+ ok(nome+': Tentar novamente apenas consulta a escolha existente',has('') and stable() and writes()==[1,1])
+ n=trace('r.consultas');antes=trace('r.textos.length');again();until(lambda:trace('r.consultas')>n,'consulta idêntica executada')
+ ok(nome+': consulta idêntica não recria recibo',has('') and stable() and writes()==[1,1] and trace('r.textos.length')==antes)
+ focus(retirar);ev('d.defaultView.provaEscolha.falhar=true');lab.b.key('space');wait(retry)
+ ok(nome+': erro de gravação não é erro de consulta nem confirmação',has('Não foi possível confirmar se a escolha foi retirada.') and stable() and writes()==[1,1])
+ press(retry);wait(retirar);press(retirar)
+ until(lambda:has('Escolha retirada neste navegador.'),nome+' retirada por novo gesto')
+ ok(nome+': somente novo gesto confirmado recebe novo recibo',stable() and writes()==[2,2])
+def feedback_local():
+ # Dois defeitos independentes: executa ambos também contra a candidata anterior.
+ falhas=[]
+ def caso(nome,fn):
+  try:fn()
+  except AssertionError as exc:
+   falhas.append((nome,str(exc)));print('FALHOU',nome,exc,flush=True)
+ retry='#dayBoardProblem [data-a=dayChoiceRetry]'
+ def estado():
+  return ev("const r=d.defaultView.provaEscolha;return [r.puts,r.sinais,r.s.textContent,r.erros,r.textos,r.desmontou,r.s===q('#dayChoiceStatus')&&qa('#dayChoiceStatus').length===1]")
+ def falhar():ev("d.defaultView.provaEscolha.falhar=true")
+ def passiva():ev("const w=d.defaultView;w.dispatchEvent(new w.Event('focus'))")
+ def iniciar(tema):
+  go(lab.board);wait('.dayChoiceButton[aria-pressed]')
+  if ev('return d.documentElement.dataset.theme')!=tema:
+   click('[data-act=tema]',False);until(lambda:ev('return d.documentElement.dataset.theme')==tema,'tema')
+  observar_escolhas()
+ def reter():
+  ev("""const w=d.defaultView,p=w.IDBTransaction.prototype,k=Object.getOwnPropertyDescriptor(p,'oncomplete'),r=w.provaEscolha;
+   Object.defineProperty(p,'oncomplete',{...k,set(fn){if(this.db.name!=='entrequadros.escolhas-hoje.v1')return k.set.call(this,fn);
+    Object.defineProperty(p,'oncomplete',k);k.set.call(this,function(e){r.entregar=()=>fn.call(this,e)})}})""")
+ def linha(tema):
+  iniciar(tema)
+  ident=ev("return qa('.dayChoiceButton')[19].dataset.id")
+  alvo='.dayChoiceButton[data-id="'+ident+'"]'
+  if ev('return q('+j(alvo)+').getAttribute("aria-pressed")')=='true':
+   click(alvo);until(lambda:ev('return q('+j(alvo)+').getAttribute("aria-pressed")')=='false','preparar linha')
+  lab.b.pump(.15);base=estado()[:2];quantidade=estado()[4].count('Tarefa escolhida para hoje neste navegador.')
+  ev('let e=q('+j(alvo)+');e.scrollIntoView({block:"center"});e.focus({preventScroll:true})')
+  lab.b.key('Return');sucesso='Tarefa escolhida para hoje neste navegador.'
+  until(lambda:estado()[2]==sucesso,'escolha confirmada');lab.b.pump(.15)
+  alinhamento=ev('return Math.round(q('+j(alvo)+').getBoundingClientRect().top)')
+  falhar();lab.b.key('space');wait(retry)
+  def geometria():
+   return ev('const el=q('+j(alvo)+""");const ctl=el.parentElement.querySelector('[data-a=dayChoiceInspect]'),rect=n=>Math.round(n.getBoundingClientRect().top);
+    const local=el.parentElement,v=sc.getBoundingClientRect();return {texto:local.innerText,ativo:d.activeElement===el, topo:rect(el),aviso:rect(q('#dayChoiceStatus')),
+     consulta:ctl?.innerText||null,alvoVisivel:el.getBoundingClientRect().top>=v.top&&el.getBoundingClientRect().bottom<=v.bottom,
+     retryVisivel:!!ctl&&ctl.getBoundingClientRect().top>=v.top&&ctl.getBoundingClientRect().bottom<=v.bottom,
+     semEstado:!el.hasAttribute('aria-pressed'),vivo:!!local.querySelector('[role=status],[aria-live],[role=alert]'),
+     lateral:sc.scrollWidth-sc.clientWidth,largura:d.documentElement.scrollWidth-d.defaultView.innerWidth};""")
+  g=geometria();print('Linha 20',tema,'antes',alinhamento,'após',g,flush=True);shot('linha-20-'+tema)
+  puts,sinais,msg,_,textos,soltou,estavel=estado()
+  ok('Retirada incerta na linha 20 · '+tema,g['ativo'] and g['semEstado'] and g['alvoVisivel'] and g['retryVisivel'] and
+     'sem confirmação' in g['texto'] and 'Consultar' in g['consulta'] and not any(x in g['texto'] for x in ('Escolher para hoje','Escolhida para hoje')) and
+     not g['vivo'] and max(g['lateral'],g['largura'])<=1 and estavel and not soltou and msg=='Não foi possível confirmar se a escolha foi retirada.' and
+     textos.count(sucesso)==quantidade+1 and [puts,sinais]==[b+1 for b in base])
+  if not pick('[data-a=dayChoiceInspect]'):lab.b.key('Tab')
+  ok('Consulta da própria linha alcançável · '+tema,pick('[data-a=dayChoiceInspect]'))
+  falhar();lab.b.key('Return');until(lambda:estado()[3]==2,'reconsulta indisponível')
+  ok('Reconsulta falhou sem refazer retirada · '+tema,estado()[2]=='Não foi possível consultar as escolhas neste navegador.' and
+     'sem confirmação' in geometria()['texto'] and pick('[data-a=dayChoiceInspect]') and estado()[:2]==[puts,sinais])
+  lab.b.key('Return');until(lambda:ev('return q('+j(alvo)+').getAttribute("aria-pressed")')=='true','recuperar escolha')
+  ok('Consulta restaura a linha sem trocar de lugar · '+tema,pick(alvo) and geometria()['alvoVisivel'] and estado()[:3]==[puts,sinais,''] and not estado()[5])
+  click(alvo);until(lambda:estado()[2]=='Escolha retirada neste navegador.','devolver a fixture')
+ def foco(caminho):
+  iniciar('light');focus('#taskPanelHeading');falhar();passiva();wait(retry);focus(retry)
+  if caminho=='passiva':passiva()
+  else:
+   reter();lab.b.key('Return');until(lambda:ev('return !!d.defaultView.provaEscolha.entregar'),'terminal de consulta')
+   if caminho=='shell':ev("q('[data-act=tema]').focus()",False)
+   else:
+    focus('input[data-a=toggleTask]');assert pick('input[data-a=toggleTask]'),'o outro controle precisa ter recebido o foco'
+   ev('d.defaultView.provaEscolha.entregar()')
+  until(lambda:not ev('return !!q('+j(retry)+')'),'controle retirado')
+  lab.b.pump(.1)
+  onde=[ev('return [d.activeElement.tagName,d.activeElement.dataset.act]',False),ev('return [d.activeElement.tagName,d.activeElement.id]')]
+  print('Foco após consulta',caminho,onde,flush=True)
+  ok('Destino do foco após consulta · '+caminho,estado()[:3]==[0,0,''] and
+     (onde[0][1]=='tema' if caminho=='shell' else onde[1][1]=='taskPanelHeading' if caminho=='passiva' else pick('input[data-a=toggleTask]')))
+ def tardia():
+  iniciar('light');alvo='.dayChoiceButton[aria-pressed=false]'
+  focus(alvo);lab.b.key('Return');wait('#dayChoiceOpen');lab.b.pump(.18)
+  # Atrasa apenas o terminal da leitura desta visita. A gravação anterior já terminou.
+  ev('''const w=d.defaultView,t=w.IDBDatabase.prototype.transaction,r=w.provaEscolha;
+   w.IDBDatabase.prototype.transaction=function(...args){if(this.name!=='entrequadros.escolhas-hoje.v1')return t.apply(this,args);
+    w.IDBDatabase.prototype.transaction=t;const tx={abort(){},objectStore(){return {get(){r.soltarErro=()=>tx.onabort();return {}}}}};return tx}''')
+  passiva();until(lambda:ev('return !!d.defaultView.provaEscolha.soltarErro'),'leitura antiga iniciada')
+  focus('#dayChoiceOpen');lab.b.key('Return');wait('#dayChoiceHeading')
+  ev('''const w=d.defaultView,s=q('#dayChoiceStatus'),r=w.provaEscolha;r.outros=[];
+   new w.MutationObserver(()=>r.outros.push(s.textContent)).observe(s,{subtree:true,childList:true,characterData:true});r.soltarErro()''')
+  until(lambda:ev("return !!q('.dayChoiceRemove,[data-a=dayChoiceRetry]')"),'projeção no Foco')
+  lab.b.pump(.20)
+  res=ev("return [q('#dayChoiceStatus').textContent,d.defaultView.provaEscolha.outros,!!q('.dayChoiceRemove'),!!q('[data-a=dayChoiceRetry]')]")
+  print('Leitura antiga no destino',res,flush=True)
+  ok('Falha tardia do Quadro não é anunciada no Foco',res[0]=='' and not any(res[1]) and res[2] and not res[3])
+  # O terminal real da escrita ainda atualiza a projeção; só o recibo não atravessa visitas.
+  reter();focus('.dayChoiceRemove');lab.b.key('Return');until(lambda:ev('return !!d.defaultView.provaEscolha.entregar'),'retirada em andamento')
+  focus('.dayChoiceRow a');lab.b.key('Return');wait('#taskPanelHeading')
+  ev("d.defaultView.provaEscolha.entregar()")
+  until(lambda:estado()[:2]==[2,2],'retirada conciliada')
+  ok('Retirada confirmada no destino sem recibo antigo',ev("return !q('#dayChoiceStatus').textContent&&!q('.dayChoiceButton[aria-pressed=true]')"))
+ orig={}
+ with server.state.lock:
+  for t in book()['items']:
+   if t['type']=='task':
+    orig[t['id']]=t['title'];t['title']+=': '+long
+  server.state.data['a']['version']+=1
+ for tema in ('light','dark'):caso('linha '+tema,lambda:linha(tema))
+ for caminho in ('shell','passiva','editor'):caso('foco '+caminho,lambda:foco(caminho))
+ caso('resposta antiga',tardia)
+ with server.state.lock:
+  for t in book()['items']:
+   if t['id'] in orig:t['title']=orig[t['id']]
+  server.state.data['a']['version']+=1
+ assert not falhas,falhas
+
+
 def cases():
+ feedback_local()
+ recibo_de_escolha(False);recibo_de_escolha(True)
  duas_abas()
  fixture(0);go('/foco');wait('[data-a=focusCaptureTask]');ok('Vazio oferece criação, não cria',not count() and not any(i['type']=='task' for i in book()['items']))
  ids=opened(1);click(cancel);closed();ok('Cancelar sem escolher volta ao acionador',pick(button) and not count())
@@ -184,7 +359,7 @@ def cases():
  old=lab.servidor.today;lab.servidor.today=lambda:(date.fromisoformat(old())+timedelta(days=1)).isoformat()
  click(submit);closed();wait(button)
  until(lambda:pick('#dayChoiceHeading'),'foco depois da conferência')
- ok('Virada do dia não escolhe no novo dia',count()==0 and book()==snap)
+ ok('Virada do dia não escolhe no novo dia nem reapresenta recibo antigo',count()==0 and book()==snap and ev("return q('#dayChoiceStatus').textContent")== 'O dia mudou. Confira suas escolhas para hoje.')
  tap(button);wait(sel);search('estudio')
  ev("""const p=d.defaultView.IDBObjectStore.prototype,orig=p.put;p.put=function(v,...args){
   if(this.name==='contas'&&v?.ids?.length){p.put=orig;throw Error('indisponibilidade sintética')}return orig.call(this,v,...args)}""")
@@ -208,7 +383,7 @@ def cases():
   until(lambda:ev("const e=qa('a,button').find(e=>e.innerText.trim()==="+j(text)+");if(!e)return false;e.click();return true",False),text)
  outer('Continuar com Google');outer('Conta nova (vazia)');wait('.tile')
  go('/foco');wait(button);tap(button);wait(sel)
- ok('Outra conta abre sua própria lista sem consulta nem candidato anterior',not val(query) and ids[-1] not in ev("return Array.from(q('dialog select').options,o=>o.value)"))
+ ok('Outra conta abre sua própria lista sem consulta nem candidato anterior',not val(query) and not ev("return q('#dayChoiceStatus').textContent") and ids[-1] not in ev("return Array.from(q('dialog select').options,o=>o.value)"))
  search('indisponivel-privado')
  # Notificação da camada de sessão: o editor e a shell descartam o DOM privado.
  ev("d.defaultView.dispatchEvent(new d.defaultView.Event('eq-session-expired'))")
@@ -223,6 +398,7 @@ with tempfile.TemporaryDirectory() as profile:
  try:
   lab.enter()
   if controle:gesture_case(9);gesture_case(249)
+  elif feedback_only:feedback_local()
   else:cases()
   if lab.args.engine=='chromium':ok('Sem erros de página Chromium',not lab.b.send('errors'))
  finally:

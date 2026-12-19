@@ -1141,7 +1141,9 @@ function taskSection(tasks){
   const head='<div class="sectionHead"><h2 id="taskPanelHeading" tabindex="-1">'+icon('task')+'Tarefas</h2>'+btn('newItem','Nova tarefa','primary','task','plus')+'</div>';
   const p=taskPresentation(tasks);
   return '<section aria-labelledby="taskPanelHeading" class="panel boardPanel'+(tasks.length?'':' emptyPanel')+'" data-type="task">'+head+moveReceipt()+'<div data-task-receipts>'+entryReceiptButtons(view.boardId)+'</div>'+
-    (tasks.length?taskOrganizer(p.prefs,p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total)+'<div id="dayBoardProblem" class="dayChoiceState">'+boardChoiceProblem()+'</div><div id="dayBoardNotice"><p id="dayChoiceStatus" role="status" aria-atomic="true"></p></div><div class="taskChangeFeedback"><span role="status" aria-atomic="true" id="taskChangeStatus"></span><a data-a="openTaskStep" target="_top" hidden></a><button type="button" class="ghost" data-a="locateTaskChange" hidden>Localizar tarefa</button></div><div class="taskResults">'+taskResults({...p,row})+'</div>':
+    (tasks.length?taskOrganizer(p.prefs,p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total):'')+
+    '<div id="dayBoardProblem" class="dayChoiceState"><span id="dayChoiceStatus" role="status" aria-live="polite" aria-atomic="true"><span></span></span> '+(choiceProblem(dayChoices.phase)?choiceRetry():'')+'</div>'+
+    (tasks.length?'<div class="taskChangeFeedback"><span role="status" aria-atomic="true" id="taskChangeStatus"></span><a data-a="openTaskStep" target="_top" hidden></a><button type="button" class="ghost" data-a="locateTaskChange" hidden>Localizar tarefa</button></div><div class="taskResults">'+taskResults({...p,row})+'</div>':
      '<p class="taskFirstEmpty">Adicione a primeira tarefa deste quadro.</p>')+'</section>';
 }
 // Uma gravação pode terminar quando o teclado já estiver em outra ficha. Identifique
@@ -1720,12 +1722,24 @@ function routineBackgroundRefresh(){
   refreshDatedTasks();
   refreshRoutineParts();
 }
-window.addEventListener('routine-day-change',()=>{
+window.addEventListener('routine-day-change',({detail})=>{
  if(view.type==='focus' && ready && !pilotLocked){
-   const active=document.activeElement;
+   const active=choiceFocusHere()?document.activeElement:null,check=visitPickerCheck();
+   if(check&&!modal.open&&detail?.day===dayChoices.day&&detail.day>detail.previous&&
+     active?.matches('#dayFocusContent .dayDueSection a[data-a="lookupOpen"]')){
+     // Só a posição do item realmente focado atravessa a leitura. A linha deixa
+     // de ser um link do dia anterior; todos os prazos são reprojetados já.
+     check.due={node:active,id:active.dataset.id};
+     active.tabIndex=0;active.setAttribute('role','link');active.setAttribute('aria-disabled','true');
+     for(const attr of ['href','target','data-a','data-id'])active.removeAttribute(attr);
+     active.textContent='Atualizando prazo…';
+     for(const other of [...active.parentElement.children])if(other!==active)other.remove();
+   }
    render();
-   const target=(active?.id && document.getElementById(active.id)) || matchFocus(active?.dataset.a,active?.dataset.id);
-   target?.focus({preventScroll:true});
+   if(active&&!active.isConnected){
+     const target=(active.id&&document.getElementById(active.id))||matchFocus(active.dataset.a,active.dataset.id);
+     target?.focus({preventScroll:true});
+   }
  }else routineBackgroundRefresh();
 });
 window.addEventListener('focus',routineBackgroundRefresh);
@@ -2094,42 +2108,105 @@ page.addEventListener('toggle',event=>{
 // Estado transitório da seleção local. O snapshot do caderno continua soberano sobre os itens.
 const dayChoices={store:null,owner:null,day:null,verified:false,ids:new Set(),phase:'loading',generation:0,
   reading:null,writing:null,invalidated:false,feedback:null};
+// Posição temporária na visita ao Foco, sem a tarefa nem a ação que veio da folha.
+let pickerCheck=null;
+function visitPickerCheck(){
+  if(pickerCheck&&(pickerCheck.view!==view||pickerCheck.visit!==choiceVisit||
+    pickerCheck.owner!==pilotOwner||pilotLocked))pickerCheck=null;
+  return pickerCheck;
+}
 function resetDayChoices(close=false){
+  if(close)pickerCheck=null;
   dayChoices.generation++;
   dayChoices.ids=new Set();dayChoices.reading=null;dayChoices.writing=null;
   dayChoices.invalidated=false;dayChoices.feedback=null;
+  if(close&&$('#notice [data-captured-choice]'))notice('');
   if(close){dayChoices.store?.close();dayChoices.store=null;dayChoices.owner=null;}
 }
 function choiceContext(){
-  return {status:dayChoices.phase,ids:dayChoices.ids,busy:Boolean(dayChoices.writing),
-    message:dayChoices.feedback?.view===view?dayChoices.feedback.text:''};
+  return {status:dayChoices.phase,ids:dayChoices.ids,busy:Boolean(dayChoices.writing),checking:visitPickerCheck()?.label};
 }
+// O mesmo controle fica na ficha. Na incerteza deixa de ser um toggle:
+// seu único gesto é consultar; não oferece nem sugere uma segunda gravação.
+function boardChoiceControl(task){
+  const active=dayChoices.phase==='ready';
+  const chosen=active&&dayChoices.ids.has(task.id);
+  const inspect=dayChoices.phase==='storage'&&dayChoices.feedback?.view===view&&dayChoices.feedback.unconfirmed===task.id;
+  const label=inspect?'Escolha sem confirmação · Consultar':active?(chosen?'Escolhida para hoje':'Escolher para hoje'):
+    dayChoices.phase==='loading'?'Consultando escolha…':'Escolha indisponível';
+  return {label,name:label+' · '+nameOf(task),glyph:inspect?'search':active?(chosen?'check':'plus'):null,
+    action:inspect?'dayChoiceInspect':'dayChoicePick',pressed:active?String(chosen):null,
+    disabled:!inspect&&(!active||!!dayChoices.writing)};
+}
+const choiceButtonContent=c=>(c.glyph?icon(c.glyph):'')+'<span>'+c.label+'</span>';
 function dayButtonMarkup(i){
   if(i.done)return '';
-  const chosen=dayChoices.phase==='ready'&&dayChoices.ids.has(i.id);
-  const title=chosen?'Escolhida para hoje':'Escolher para hoje';
-  return '<button type="button" class="ghost dayChoiceButton" data-a="dayChoicePick" data-id="'+esc(i.id)+'"'+
-    (dayChoices.phase==='ready'?' aria-pressed="'+chosen+'"':'')+' aria-label="'+esc(title+' · '+nameOf(i))+'"'+
-    (dayChoices.phase!=='ready'||dayChoices.writing?' aria-disabled="true"':'')+'>'+icon(chosen?'check':'plus')+'<span>'+title+'</span></button>';
+  const c=boardChoiceControl(i);
+  return '<button type="button" class="ghost dayChoiceButton" data-a="'+c.action+'" data-id="'+esc(i.id)+'"'+
+    (c.pressed===null?'':' aria-pressed="'+c.pressed+'"')+' aria-label="'+esc(c.name)+'"'+
+    (c.disabled?' aria-disabled="true"':'')+'>'+choiceButtonContent(c)+'</button>';
 }
-function boardChoiceProblem(){
-  const problem=choiceProblem(dayChoices.phase);
-  return problem?'<span>'+problem+'</span> '+choiceRetry():'';
+// Verifique o dono no instante em que o controle sai, não no início da consulta.
+function choiceFocusHere(){
+  return document.hasFocus()&&parent.document.activeElement===frameElement&&frameElement.getClientRects().length;
+}
+// Só o prazo que ainda detém o foco pode aproximar a borda do painel.
+function revealFocusedDue(target){
+  if(target!==document.activeElement||!choiceFocusHere()||!target.getClientRects().length)return;
+  const panel=$('#scroll'),bounds=panel.getBoundingClientRect(),rect=target.getBoundingClientRect();
+  const css=getComputedStyle(target),ring=Math.max(0,parseFloat(css.outlineWidth)+parseFloat(css.outlineOffset));
+  const above=rect.top-ring-Math.max(0,bounds.top),below=rect.bottom+ring-Math.min(innerHeight,bounds.bottom);
+  // Se o controle já cabe (ou se é mais alto e cobre a janela), não mover.
+  const dy=above<0&&below<0?Math.floor(Math.max(above,below)) : above>0&&below>0?Math.ceil(Math.min(above,below)):0;
+  if(dy)panel.scrollBy({top:dy,behavior:'instant'});
+}
+// A leitura não produz recibo. A região continua presente na árvore acessível mesmo vazia.
+function updateChoiceStatus(){
+  const text=$('#dayChoiceStatus')?.firstElementChild;
+  if(!text)return;
+  const message=(dayChoices.feedback?.view===view?dayChoices.feedback.text:null) ??
+    (dayChoices.phase==='storage'?'Não foi possível consultar as escolhas neste navegador.':choiceProblem(dayChoices.phase));
+  if(text.textContent!==message)text.textContent=message;
+}
+
+// Substitui a projeção ao redor do status, sem retirar da árvore o status nem seus ancestrais.
+// Uma visita diferente ganha uma região vazia própria; nenhum texto de confirmação vem do template.
+function renderChoiceSurface(root,html,preserve){
+  const live=preserve&&root.querySelector('#dayChoiceStatus');
+  if(!live){root.innerHTML=html;return;}
+  const template=document.createElement('template');template.innerHTML=html;
+  let next=template.content.querySelector('#dayChoiceStatus'),node=live;
+  if(!next){root.replaceChildren(template.content);return;}
+  while(node!==root){
+    // O acionador neutro fica imediatamente antes do bloco do status. Nas duas
+    // bordas substituímos a projeção, nunca desconectamos o nó que detém o foco.
+    const keep=pickerCheck?.node&&node.previousSibling===pickerCheck.node&&next.previousSibling?.matches?.('[data-checking-day]');
+    const left=keep?node.previousSibling:node,modelLeft=keep?next.previousSibling:next;
+    // Ao lado das escolhas, mantenha só a posição neutra; inclusive a lista
+    // de Vencem hoje e o grupo recolhido já passam a mostrar o novo dia.
+    const slot=pickerCheck?.due?.node.parentElement,deadline=slot?.parentElement;
+    const keepDue=deadline&&node.nextSibling===deadline&&next.nextSibling?.matches?.('.dayDueSection');
+    const right=keepDue?deadline:node,modelRight=keepDue?next.nextSibling:next;
+    if(keepDue){
+      for(const child of [...deadline.children])if(child!==slot)child.remove();
+      deadline.prepend(...modelRight.childNodes);
+    }
+    while(left.previousSibling)left.previousSibling.remove();
+    while(right.nextSibling)right.nextSibling.remove();
+    while(modelLeft.previousSibling)left.before(modelLeft.parentNode.firstChild);
+    while(modelRight.nextSibling)right.after(modelRight.parentNode.lastChild);
+    node=node.parentNode;next=next.parentNode;
+    // O painel de tarefas pode passar de vazio a preenchido na mesma visita.
+    if(node!==root && node.className!==next.className)node.className=next.className;
+  }
 }
 function placeChoiceFeedback(){
-  const home=$('#dayBoardNotice');
+  const home=$('#dayBoardProblem');
   if(!home)return;
   const feedback=dayChoices.feedback?.view===view?dayChoices.feedback:null;
   const control=feedback?.id&&page.querySelector('.dayChoiceButton[data-id="'+CSS.escape(feedback.id)+'"]');
   const holder=control?.parentElement||home;
-  let status=$('#dayChoiceStatus');
-  if(!status){
-    status=document.createElement('p');status.id='dayChoiceStatus';
-    status.setAttribute('role','status');status.setAttribute('aria-atomic','true');
-  }
-  if(status.parentElement!==holder)holder.append(status);
-  const text=feedback?.text||'';
-  if(status.textContent!==text)status.textContent=text;
+  updateChoiceStatus();
   let link=$('#dayChoiceOpen');
   if(feedback?.showToday && dayChoices.phase==='ready' && dayChoices.ids.has(feedback.id) && item(feedback.id)?.done===false){
     if(!link){
@@ -2138,34 +2215,61 @@ function placeChoiceFeedback(){
     }
     if(link.parentElement!==holder)holder.append(link);
   }else if(link){
-    const focused=link===document.activeElement;
+    const previous=link.parentElement.querySelector('.dayChoiceButton'),focused=choiceFocusHere()&&link===document.activeElement;
     link.remove();
-    if(focused)control?.focus({preventScroll:true});
+    if(focused)(previous||control||$('#taskPanelHeading'))?.focus({preventScroll:true});
   }
 }
 function refreshChoicesUI(){
   if(!ready||pilotLocked)return;
   if(view.type==='board'){
     for(const button of page.querySelectorAll('.dayChoiceButton')){
-      const active=dayChoices.phase==='ready',chosen=active&&dayChoices.ids.has(button.dataset.id);
-      const label=chosen?'Escolhida para hoje':'Escolher para hoje';
-      if(active)button.setAttribute('aria-pressed',String(chosen));else button.removeAttribute('aria-pressed');
-      if(!active||dayChoices.writing)button.setAttribute('aria-disabled','true');else button.removeAttribute('aria-disabled');
-      const task=item(button.dataset.id);
-      button.setAttribute('aria-label',label+' · '+(task?nameOf(task):'Tarefa'));
-      if(button.lastElementChild.textContent!==label)button.innerHTML=icon(chosen?'check':'plus')+'<span>'+label+'</span>';
+      const task=item(button.dataset.id);if(!task)continue;
+      const c=boardChoiceControl(task);
+      button.dataset.a=c.action;
+      if(c.pressed===null)button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',c.pressed);
+      if(c.disabled)button.setAttribute('aria-disabled','true');else button.removeAttribute('aria-disabled');
+      button.setAttribute('aria-label',c.name);
+      if(button.lastElementChild.textContent!==c.label)button.innerHTML=choiceButtonContent(c);
     }
     const problem=$('#dayBoardProblem');
-    if(problem && problem.innerHTML!==boardChoiceProblem())problem.innerHTML=boardChoiceProblem();
+    const retry=problem?.querySelector('[data-a=dayChoiceRetry]');
+    if(problem&&choiceProblem(dayChoices.phase)){if(!retry)problem.insertAdjacentHTML('beforeend',choiceRetry());}
+    else if(retry){
+      const focused=choiceFocusHere()&&document.activeElement===retry;
+      retry.remove();
+      if(focused)$('#taskPanelHeading')?.focus({preventScroll:true});
+    }
     placeChoiceFeedback();
     return;
   }
   const container=$('#dayFocusContent');
   if(view.type!=='focus'||!container)return;
-  const before=document.activeElement,inside=document.hasFocus()&&frameElement.getClientRects().length&&container.contains(before);
-  container.innerHTML=focusContents(focusOptions());
+  const before=document.activeElement,inside=choiceFocusHere()&&container.contains(before);
+  const check=visitPickerCheck();
+  // O relógio e a lista podem terminar em ordens diferentes. Não usar a
+  // geração da escrita como comprovante de posse do foco na visita.
+  const terminal=check?.settled&&dayChoices.phase!=='loading';
+  const leaving=terminal&&inside&&before===check.node&&!modal.open;
+  const handoff=leaving&&check.owns;
+  const due=terminal&&inside&&!modal.open&&before===check.due?.node?check.due:null;
+  if(terminal)pickerCheck=null;
+  renderChoiceSurface(container,focusContents(focusOptions()),true);updateChoiceStatus();
   if(modal.open)modal.querySelector('.focusTaskPicker')?.dispatchEvent(new Event('choicesupdated'));
-  if(inside&&!modal.open){
+  if(leaving){
+    // O conteúdo e o aviso já estão projetados. Quem saiu e retornou à
+    // posição por Tab segue a um controle atual, não recebe o salto ao título.
+    const target=handoff?$('#dayChoiceHeading'):container.querySelector('.dayChoiceSection :is(button,a[href])');
+    target?.focus({preventScroll:true});
+  }else if(due){
+    const row=container.querySelector('a[data-a="lookupOpen"][data-id="'+CSS.escape(due.id)+'"]');
+    const folded=row?.closest('.focusEarlier:not([open])');
+    const target=folded?folded.querySelector('#focusEarlierSummary'):row;
+    if(target?.getClientRects().length){
+      target.focus({preventScroll:true});
+      revealFocusedDue(target);
+    }
+  }else if(inside&&!modal.open&&!before.isConnected){
     const restored=(before.id&&document.getElementById(before.id))||matchFocus(before.dataset.a,before.dataset.id,container)
       ||$('#dayChoiceHeading')||page.querySelector('h1');
     restored?.focus({preventScroll:true});
@@ -2174,6 +2278,7 @@ function refreshChoicesUI(){
 function acceptChoiceDay(day){
   if(pilotLocked || !pilotOwner)return;
   if(dayChoices.verified&&dayChoices.day===day)return;
+  if(dayChoices.day!==day&&$('#notice [data-captured-choice]'))notice('');
   resetDayChoices();dayChoices.verified=true;dayChoices.day=day;dayChoices.phase='loading';
   queueMicrotask(()=>{refreshChoicesUI();readDayChoices();refreshReviewDay()});
 }
@@ -2201,30 +2306,38 @@ async function readDayChoices(force=false){
   if(!force && !dayChoices.invalidated && dayChoices.phase!=='loading')return;
   dayChoices.invalidated=false;
   const generation=dayChoices.generation,day=dayChoices.day,token={};
+  const source=view,visit=choiceVisit;
+  const sameVisit=()=>source===view&&visit===choiceVisit&&frameElement.getClientRects().length;
   let repaint=false;
   dayChoices.reading=token;
   try{
     const ids=await choiceStore().read(day);
     if(dayChoices.reading!==token||dayChoices.generation!==generation||pilotLocked||dayChoices.owner!==pilotOwner)return;
+    if(!sameVisit()){dayChoices.invalidated=true;return;}
     repaint=dayChoices.phase!=='ready'||ids.length!==dayChoices.ids.size||ids.some(id=>!dayChoices.ids.has(id));
+    if(repaint&&!dayChoices.feedback?.changedDay)dayChoices.feedback=null;
     dayChoices.ids=new Set(ids);dayChoices.phase='ready';
-  }catch{
+  }catch(error){
     if(dayChoices.reading!==token||dayChoices.generation!==generation||pilotLocked)return;
-    repaint=dayChoices.phase!=='storage';dayChoices.ids=new Set();dayChoices.phase='storage';
+    if(!sameVisit()){dayChoices.invalidated=true;return;}
+    const message=error.code==='selection_expired'?error.message:null;
+    const unconfirmed=!message&&dayChoices.feedback?.view===view&&dayChoices.feedback.unconfirmed;
+    repaint=dayChoices.phase!=='storage'||(dayChoices.feedback?.text??null)!==message;
+    dayChoices.feedback=message?{view,text:message}:unconfirmed?{view,id:unconfirmed,unconfirmed}:null;
+    dayChoices.ids=new Set();dayChoices.phase='storage';
   }finally{
     if(dayChoices.reading===token){
       dayChoices.reading=null;if(repaint)refreshChoicesUI();
-      if(dayChoices.invalidated)void readDayChoices(true);
+      if(dayChoices.invalidated&&frameElement.getClientRects().length)void readDayChoices(true);
     }
   }
 }
-async function editDayChoice(action,id,el){
+async function editDayChoice(action,id,el,captured=false){
   if(!ready||pilotLocked||dayChoices.writing)return;
-  const source=view;
+  const source=view,visit=choiceVisit;
+  const here=()=>view===source&&choiceVisit===visit&&!pilotLocked&&frameElement.getClientRects().length;
   if(action==='dayChoiceRetry'){
-    try{await pilotSyncDay(true);if(view===source)await readDayChoices(true)}catch{}
-    if(view===source&&!modal.open&&document.activeElement===document.body)
-      (page.querySelector('[data-a=dayChoiceRetry]')||$('#dayChoiceHeading')||$('#taskPanelHeading'))?.focus();
+    try{await pilotSyncDay(true);if(here())await readDayChoices(true)}catch{}
     return;
   }
   const task=item(id),remove=action==='dayChoiceRemove',fromPicker=action==='dayChoiceAdd';
@@ -2233,23 +2346,44 @@ async function editDayChoice(action,id,el){
   const generation=dayChoices.generation,owner=pilotOwner,day=dayChoices.day,token={};
   const desired=remove?false:fromPicker||el.getAttribute('aria-pressed')!=='true';
   const current=()=>!pilotLocked&&pilotOwner===owner&&dayChoices.generation===generation&&dayChoices.verified;
-  dayChoices.reading=null;dayChoices.writing=token;dayChoices.feedback=null;refreshChoicesUI();
+  dayChoices.reading=null;dayChoices.writing=token;
+  const check=fromPicker&&!captured?visitPickerCheck():null;
+  const pendingText=desired?'Guardando a escolha neste navegador…':'Retirando a escolha neste navegador…';
+  dayChoices.feedback={view,id,pending:token,text:check?'':pendingText};refreshChoicesUI();
   try{
     if(await pilotSyncDay(true)!==day){
-      if(view===source&&!pilotLocked && pilotOwner===owner)dayChoices.feedback={view,id,text:'O dia mudou. Confira suas escolhas para hoje.'};
+      if(!captured&&here()&&pilotOwner===owner){
+        dayChoices.feedback={view,id,changedDay:true,text:'O dia mudou. Confira suas escolhas para hoje.'};
+        updateChoiceStatus();
+      }
       return;
     }
-    if(!current()||view!==source||item(id)?.type!=='task'||item(id).done)return;
+    if(!current()||!here()||item(id)?.type!=='task'||item(id).done)return;
+    if(check&&visitPickerCheck()===check){
+      check.node.textContent=check.label='Aguardando confirmação…';
+      dayChoices.feedback={view,id,pending:token,text:pendingText};updateChoiceStatus();
+    }
     const confirmed=await choiceStore().set(day,id,desired);
     if(!current())return;
+    if(confirmed.includes(id)!==desired)throw new Error('selection_unconfirmed');
     dayChoices.ids=new Set(confirmed);dayChoices.phase='ready';
-    if(view===source)dayChoices.feedback={view,id,showToday:desired,text:desired?'Tarefa escolhida para hoje neste navegador.':'Escolha retirada neste navegador.'};
+    if(here()&&$('#notice [data-captured-choice]')?.dataset.capturedChoice===id)notice('');
+    if(here())dayChoices.feedback={view,id,showToday:desired,text:desired?'Tarefa escolhida para hoje neste navegador.':'Escolha retirada neste navegador.'};
     return true;
-  }catch{
+  }catch(error){
     if(!current())return;
-    dayChoices.ids=new Set();dayChoices.phase='storage';
+    dayChoices.ids=new Set();
+    if(!here()){dayChoices.phase='loading';dayChoices.invalidated=true;return;}
+    dayChoices.phase='storage';
+    dayChoices.feedback={view,id,unconfirmed:error.code==='selection_expired'?null:id,text:
+      error.code==='selection_expired'?error.message:captured?'':desired?
+        'Não foi possível confirmar se a escolha foi salva.':'Não foi possível confirmar se a escolha foi retirada.'};
   }finally{
-    if(dayChoices.writing===token){dayChoices.writing=null;refreshChoicesUI();if(dayChoices.invalidated)void readDayChoices(true)}
+    if(dayChoices.writing===token){
+      dayChoices.writing=null;
+      if(dayChoices.feedback?.pending===token)dayChoices.feedback=null;
+      refreshChoicesUI();if(dayChoices.invalidated)void readDayChoices(true);
+    }
   }
 }
 // A consulta só pertence a esta folha, inclusive ao suspender a página no histórico do navegador.
@@ -2281,12 +2415,34 @@ function openFocusTaskPicker(trigger){
     'Escolher para hoje',async({taskId})=>{
       if(!modal.open||!form.isConnected||origin!==view||generation!==dayChoices.generation||
         !select.value||select.value!==taskId||dayChoices.ids.has(taskId))return;
-      closeSheet();await editDayChoice('dayChoiceAdd',taskId,trigger);
-      if(view===origin&&!modal.open)$('#dayChoiceHeading')?.focus();
+      const node=page.querySelector('[data-a=focusChooseTask]');
+      if(!node||pickerCheck)return;
+      const check=pickerCheck={node,view,visit:choiceVisit,owner:pilotOwner,
+        owns:sheetOwned,settled:false,label:'Conferindo o dia…'};
+      // Neutralizar antes de fechar: nem a restauração nativa do dialog nem
+      // Enter/Espaço/clique podem reabrir a folha ou repetir sua escolha.
+      node.removeAttribute('data-a');node.setAttribute('data-checking-day','');
+      node.setAttribute('aria-disabled','true');node.textContent=check.label;
+      opener=null;discardFocusTaskPicker();
+      if(check.owns)node.focus({preventScroll:true});
+      node.addEventListener('blur',()=>{check.owns=false},{once:true});
+      try{await editDayChoice('dayChoiceAdd',taskId,null)}
+      finally{
+        if(visitPickerCheck()===check){
+          check.settled=true;refreshChoicesUI();
+          // O aviso e a lista já ocupam seu espaço. Se a leitura ainda não
+          // terminou, aproxime apenas o prazo que manteve o foco nesta visita.
+          if(visitPickerCheck()===check&&dayChoices.phase==='loading'&&!modal.open&&check.due?.node.isConnected)
+            revealFocusedDue(check.due.node);
+        }
+      }
     });
   const form=modal.querySelector('form'),query=form.querySelector('[data-choice-query]'),select=form.elements.taskId;
   const clear=form.querySelector('.choiceClear'),count=form.querySelector('.choiceCount'),preview=form.querySelector('.choicePreview');
   form.classList.add('focusTaskPicker');
+  // Capturar antes de o handler comum desabilitar o submit que pode ter foco.
+  let sheetOwned=false;
+  form.addEventListener('submit',()=>{sheetOwned=choiceFocusHere()&&form.contains(document.activeElement)});
   const describe=()=>{preview.textContent=select.selectedOptions[0]?.textContent||'';preview.hidden=!select.value;};
   function filter(){
     const needle=normal(query.value.trim()),previous=select.value;
@@ -2328,6 +2484,7 @@ function movedTaskBoard(requested,taskId,subId){
  if(routineBy(taskId) && !(subId&&task.subtasks?.some(step=>step.id===subId)))return null;
  return task.boardId;
 }
+let choiceView=null,choiceVisit=0;
 function render(mode='replace'){
  indexedLinkItems=null;
  pruneGoalProgress();
@@ -2358,7 +2515,16 @@ function render(mode='replace'){
  lastSearchFocus=null;
  renderedSearchVisit=view.type==='search'?view.searchVisit:null;
  renderedBoardChoices=null;
- page.innerHTML=view.type==='home'?home():view.type==='board'?boardPage():view.type==='review'?boardReviewPage():view.type==='note'?editPage():view.type==='calendar'?calendarPage():view.type==='focus'?currentFocus():lookupPage(indexOptions());
+ const choiceSurface=view.type==='board'||(view.type==='focus'&&view.period!=='proximos');
+ if(choiceView!==view&&dayChoices.feedback?.view!==view){
+   dayChoices.feedback=null;
+   if(dayChoices.phase==='storage')dayChoices.phase='loading';
+ }
+ const html=view.type==='home'?home():view.type==='board'?boardPage():view.type==='review'?boardReviewPage():view.type==='note'?editPage():view.type==='calendar'?calendarPage():view.type==='focus'?currentFocus():lookupPage(indexOptions());
+ if(choiceSurface)renderChoiceSurface(page,html,choiceView===view);
+ else page.innerHTML=html;
+ choiceView=choiceSurface?view:null;
+ if(view.type==='focus')updateChoiceStatus();
  if(view.type==='note')syncNoteCopyControls();
  if(view.type==='home')queueMicrotask(presentHome);
  else if(homeMarkerView)homeMarkerView=null;
@@ -3418,7 +3584,7 @@ function reflectionForm(boardId) {
 
 // Recibo da tarefa já persistida. A repetição nunca volta a chamar saveItem.
 async function chooseCapturedTask(id,source,intendedDay){
-  const same=()=>view===source&&view.type==='focus'&&view.period!=='proximos'&&!pilotLocked;
+  const visit=choiceVisit,same=()=>view===source&&visit===choiceVisit&&view.type==='focus'&&view.period!=='proximos'&&!pilotLocked&&frameElement.getClientRects().length;
   if(!same())return;
   const saved=item(id),dest=saved&&board(saved.boardId);
   if(!dest||saved.type!=='task'||saved.done)return;
@@ -3426,16 +3592,18 @@ async function chooseCapturedTask(id,source,intendedDay){
   let selected=false;
   try {
     if(dayChoices.phase!=='ready')await editDayChoice('dayChoiceRetry');
-    if(same()&&dayChoices.day===intendedDay)selected=await editDayChoice('dayChoiceAdd',id);
+    if(same()&&dayChoices.day===intendedDay)selected=await editDayChoice('dayChoiceAdd',id,null,true);
   }catch{/* A tarefa já foi confirmada, ainda que o navegador não possa salvar a escolha. */}
   if(!same())return;
+  const previous=document.activeElement;
+  const returnFocus=choiceFocusHere()&&!modal.open&&(previous===document.body||previous.matches('#dayChoiceHeading,[data-a=focusCaptureTask],[data-captured-choice]'));
   if(selected){
-    notice(prefix+'Escolhida para hoje neste navegador.','success');
-    $('#dayChoiceHeading')?.focus({preventScroll:true});
+    notice(prefix.trimEnd(),'success');
+    if(returnFocus)$('#dayChoiceHeading')?.focus({preventScroll:true});
   }else{
     notice(prefix+(intendedDay&&dayChoices.verified&&intendedDay!==dayChoices.day?'O dia mudou. ':'')+'A escolha para hoje não foi confirmada. ');
     const retry=document.createElement('button');retry.type='button';retry.className='ghost';
-    retry.textContent='Escolher esta tarefa para hoje';
+    retry.dataset.capturedChoice=id;retry.textContent='Escolher esta tarefa para hoje';
     retry.addEventListener('click',async()=>{
       if(retry.disabled||!same())return;
       retry.disabled=true;
@@ -3444,7 +3612,7 @@ async function chooseCapturedTask(id,source,intendedDay){
       await chooseCapturedTask(id,source,dayChoices.day);
       retry.disabled=false;
     });
-    $('#notice').append(retry);retry.focus({preventScroll:true});
+    $('#notice').append(retry);if(returnFocus)retry.focus({preventScroll:true});
   }
 }
 function captureTaskForm(forToday=false) {
@@ -3734,6 +3902,7 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
  if(a==='back'){await back();return}
  if(a==='home'||a==='board'||a==='search'){if(a==='search'&&view.type==='search'){$('#query').focus();return}await navigate(a==='home'?{type:'home'}:a==='board'?{type:'board',boardId:id}:{type:'search',q:''});return}
  if(a==='focusChooseTask'){openFocusTaskPicker(el);return}
+ if(a==='dayChoiceInspect'){await editDayChoice('dayChoiceRetry');return}
  if(['dayChoicePick','dayChoiceRemove','dayChoiceRetry'].includes(a)){await editDayChoice(a,id,el);return}
  if(a==='templatesOpen'){if(view.type==='home'){el.focus({preventScroll:true});templateDialog()}return}
  if(a==='moveTask'){el.focus({preventScroll:true});moveTaskSheet(item(id));return}
@@ -4853,7 +5022,15 @@ async function visitEditor(href,mode,historyTraversal=false,searchVisit=null){
      view.revealTask=itemId;refreshTaskProjection();
      matchFocus('toggleTask',itemId)?.focus();
    }
-   if(!frameElement.getClientRects().length)focusAfterReveal=true;
+   if(!frameElement.getClientRects().length){
+     focusAfterReveal=true;
+     if(choiceView===view){
+       choiceVisit++;dayChoices.feedback=null;
+       if(dayChoices.phase==='storage')dayChoices.phase='loading';
+       if($('#notice [data-captured-choice]'))notice('');
+       refreshChoicesUI();void readDayChoices(true);
+     }
+   }
    if(isSearch && position)restorePosition(position);
    if(modal.open&&!view.subId)closeSheet();
    return true;
@@ -5179,7 +5356,7 @@ window.pilotCanLeave=async()=>{
   if(pilotLocked)return !draft?.dirty;
   if(draft?.dirty && !draft.conflict && !await flush())return false;
   const ok=pilotCanLeaveNow();
-  if(ok){discardFocusTaskPicker();rememberPosition();}
+  if(ok){pickerCheck=null;discardFocusTaskPicker();rememberPosition();}
   return ok;
 };
 window.pilotDiscardDraft=()=>{pilotAbandoned=true;clearTimeout(timer);clearEditorDraft(draft);if(draft)draft.dirty=false};

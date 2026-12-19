@@ -144,7 +144,7 @@ export function choiceRetry(){
 }
 export function focusContents(options){
   const {data,today,last,period,esc,icon}=options;
-  const {ids=[],status='ready',busy=false,message=''}=options.choice||{};
+  const {ids=[],status='ready',busy=false,checking}=options.choice||{};
   const active=status==='ready',upcoming=period==='proximos',clockOK=options.clockOK!==false;
   const all=focusEntries(data,today,last);
   const choices=active&&clockOK?chosenEntries(data,ids,today):[];
@@ -156,14 +156,15 @@ export function focusContents(options){
       '<button type="button" class="ghost dayChoiceRemove" data-a="dayChoiceRemove" data-id="'+esc(r.itemId)+'" aria-label="'+esc('Tirar '+r.title+' das escolhas de hoje')+'"'+(busy?' aria-disabled="true"':'')+'>Tirar de hoje</button></div>';
   }).join('');
   const stateMessage=choiceProblem(status);
-  const chooseBody=stateMessage?'<div class="dayChoiceState"><p>'+stateMessage+'</p>'+choiceRetry()+'</div>':
+  const chooseBody=stateMessage?'':
     !active?'<p class="dayChoiceState">Abrindo as escolhas…</p>':links?'<div class="dayChoiceList">'+links+'</div>':
     '<p class="dayChoiceEmpty">Nenhuma tarefa escolhida por enquanto.</p>';
   const available=data.items.some(t=>t.type==='task'&&!t.done&&!chosenIds.has(t.id)&&data.boards.some(b=>b.id===t.boardId));
-  const chooser=active&&clockOK?(available?'<button class="secondary" type="button" data-a="focusChooseTask">Escolher tarefa existente</button>':!links?'<button class="secondary" type="button" data-a="focusCaptureTask">Criar e escolher para hoje</button>':''):'';
+  const chooser=checking?'<button class="secondary" type="button" aria-disabled="true" data-checking-day>'+esc(checking)+'</button>':active&&clockOK?(available?'<button class="secondary" type="button" data-a="focusChooseTask">Escolher tarefa existente</button>':!links?'<button class="secondary" type="button" data-a="focusCaptureTask">Criar e escolher para hoje</button>':''):'';
   const picked='<section class="dayChoiceSection" aria-labelledby="dayChoiceHeading"><h2 tabindex="-1" id="dayChoiceHeading">Escolhidas para hoje</h2>'+
     '<p class="dayChoiceHint">Neste navegador, você escolhe o que quer fazer hoje. A seleção recomeça a cada dia.</p>'+
-    chooseBody+chooser+'<p id="dayChoiceStatus" role="status" aria-atomic="true">'+esc(message)+'</p></section>';
+    chooseBody+chooser+'<div class="dayChoiceState"><span id="dayChoiceStatus" role="status" aria-live="polite" aria-atomic="true"><span></span></span> '+
+    (stateMessage?choiceRetry():'')+'</div></section>';
   if(!clockOK)return (upcoming?'':picked)+'<section class="dayDueSection"><h2>'+(upcoming?'Próximos prazos':'Vencem hoje')+'</h2>'+
     '<p class="indexEmpty">Os prazos deste período aparecem quando o dia da conta for confirmado.</p>'+(upcoming?choiceRetry():'')+'</section>';
   if(upcoming)return all.upcoming.length?dayGroups(all.upcoming,options):'<p class="indexEmpty">'+icon('calendar')+'Nenhuma tarefa ou meta com prazo nos próximos sete dias.</p>';
