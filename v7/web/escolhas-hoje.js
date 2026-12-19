@@ -64,17 +64,27 @@ function openDatabase() {
   });
 }
 
-function mutate(db, owner, operation) {
+function mutate(db, owner, operation, passiveReadOpen) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const rows = tx.objectStore(storeName);
-    let result, error;
+    let result, error, getStarted = false, abandoned = false;
     const timer = setTimeout(() => {
-      try { tx.abort(); } catch { /* An already committed transaction reports its outcome. */ }
+      try { tx.abort(); } catch { return; } // The terminal event still owns an uncertain outcome.
+      // Before GET's callback, this transaction has issued no put, delete or pruning cursor.
+      // Only an open passive read can end without a terminal event. Fence its late callbacks.
+      if (!getStarted && passiveReadOpen?.()) {
+        abandoned = true;
+        reject(issue('selection_unavailable'));
+      }
     }, 2500);
-    tx.oncomplete = () => { clearTimeout(timer); resolve(result); };
-    tx.onabort = () => { clearTimeout(timer); reject(error || issue('selection_unavailable')); };
-    rows.get(owner).onsuccess = event => {
+    tx.oncomplete = () => { clearTimeout(timer); if (!abandoned) resolve(result); };
+    tx.onabort = () => { clearTimeout(timer); if (!abandoned) reject(error || issue('selection_unavailable')); };
+    const get = rows.get(owner);
+    if (passiveReadOpen) get.onerror = () => { getStarted = true; }; // Keep the native default abort.
+    get.onsuccess = event => {
+      if (abandoned) return;
+      getStarted = true;
       try { result = operation(rows, event.target.result); }
       catch (e) {
         error = e?.code?.startsWith?.('selection_') ? e : issue('selection_unavailable');
@@ -147,7 +157,7 @@ export function createTodayStore({ owner }) {
         if (!same || changed) rows.put({ owner, scope, day, ids: next });
         if (!same) pruneOldRows(rows, day);
         return { ids: next, notify: changed || (!!old && !same) };
-      }));
+      }, wanted === undefined ? () => !closed : undefined));
       if (closed) throw issue('selection_expired');
       if (outcome.notify) notifyTabs(channel);
       return outcome.ids;
