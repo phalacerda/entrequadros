@@ -52,6 +52,120 @@ const rpc=(page,name,args={})=>page.evaluate(async([name,args])=>{
   try{return await auth.rpc(name,args);}catch(e){return {error:e.code};}
 },[name,args]);
 
+// Galeria: só leituras de pinturas já aplicadas. Os JPEGs estáticos são distintos;
+// reter uma resposta aqui não bloqueia a leitura da outra obra.
+await step('Galeria: identidade, espera, falha, repetição, catálogo e expiração sem escrita',async()=>{
+  await reset('modo=off');
+  const ctx=await browser.newContext();
+  try{
+    const page=await enter(ctx,undefined,'/galeria',{width:390,height:820});
+    const works=['a','b','c'].map((id,i)=>({id,title:'Janela',palette:'musgo',points:16,
+      completed_at:i===2?'2026-12-12':'2026-12-18'}));
+    const images=Object.fromEntries(['a','b'].map((id,i)=>[id,{
+      mime:'image/jpeg',data:require('node:fs').readFileSync(new URL('./pinturas/fixtures/quadrinho-musgo-'+
+        ['formas','botanico'][i]+'.jpg',import.meta.url)).toString('base64')
+    }]));
+    const gate=()=>{let release;const wait=new Promise(r=>{release=r;});return {wait,release};};
+    let metadata=gate(), imageA=gate(),stateMode='on',reverse=false;
+    const reads=[],unexpected=[];
+    await page.route('**/api/caderno',async route=>{
+      const {action,args}=route.request().postDataJSON();
+      const reply=json=>route.fulfill({json});
+      if(['eq_head','eq_read'].includes(action)||(action==='eq_v7_state'&&args.index))return route.continue();
+      if(action==='eq_v7_state')return reply({art_version:3,today:'2026-12-18',today_count:0,
+        paintings:reverse?[...works].reverse():works,events:[],next_before:null});
+      if(action==='eq_v7_paint_state'){
+        await metadata.wait;
+        if(stateMode==='error')return route.fulfill({status:503,json:{error:'network'}});
+        return reply(stateMode==='off'?{enabled:false}:{enabled:true,generation_enabled:false,requests:[],
+          applied:['a','b'].map(id=>({target_kind:'quadrinho',target_id:id,request_id:'jpeg-'+id}))});
+      }
+      if(action==='eq_v7_paint_image'&&['jpeg-a','jpeg-b'].includes(args.request_id)){
+        const id=args.request_id.slice(-1);reads.push(id);
+        if(id==='a'&&await imageA.wait==='error')return route.fulfill({status:503,json:{error:'network'}});
+        return reply(images[id]);
+      }
+      unexpected.push(action);return route.abort();
+    });
+    const sheet=page.locator('#sheet[open]'),status=sheet.locator('[role=status]'),img=sheet.locator('.artLarge image').first();
+    const close=sheet.getByRole('button',{name:'Fechar',exact:true});
+    const retry=sheet.getByRole('button',{name:'Tentar carregar novamente'});
+    const focused=el=>el.evaluate(e=>e===document.activeElement);
+    const sameImage=async id=>{
+      const plate=page.locator('[data-paint-art='+id+'] image').first();
+      await img.waitFor();await plate.waitFor();
+      const url=e=>e.getAttribute('href');
+      assert.ok((await img.evaluate(url))===(await plate.evaluate(url)),'mesmos bytes da placa '+id);
+      return img.evaluate(url);
+    };
+    async function open(id,details,title='Janela'){
+      const trigger=page.locator('[data-act=ampliar][data-id='+id+']');
+      await trigger.press('Enter');await sheet.waitFor();
+      assert.equal(await sheet.locator('h2').textContent(),title);
+      assert.equal(await sheet.locator('#'+await sheet.getAttribute('aria-describedby')).textContent(),details);
+      assert.equal(await trigger.getAttribute('aria-label'),'Ampliar '+title+' · '+details);
+    }
+    async function escTo(id){
+      await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+      assert.equal(await focused(page.locator('[data-act=ampliar][data-id='+id+']')),true);
+    }
+    const a='18 de dezembro de 2026 · Obra 1 de 2',b='18 de dezembro de 2026 · Obra 2 de 2';
+    await page.reload();await open('a',a);
+    assert.equal(await status.textContent(),'Carregando a pintura…');
+    assert.equal(await sheet.locator('.artLarge svg').count(),0,'metadados pendentes: sem paisagem');
+    metadata.release();await close.focus();
+    await sheet.evaluate(e=>{window.originalSheet=e;window.originalClose=e.querySelector('[data-act=fechar]');});
+    imageA.release('error');await retry.waitFor();assert.equal(await status.textContent(),'Não foi possível carregar esta pintura.');
+    assert.equal(await focused(close),true);
+    await page.keyboard.press('Shift+Tab');assert.equal(await focused(retry),true);
+    await page.keyboard.press('Tab');assert.equal(await focused(close),true);
+    imageA=gate();await retry.focus();await retry.evaluate(e=>{e.click();e.click();});
+    assert.equal(await status.textContent(),'Carregando a pintura…');assert.equal(await focused(close),true);
+    imageA.release('error');await retry.waitFor();
+    imageA=gate();await retry.press('Enter');imageA.release('ok');const urlA=await sameImage('a');
+    assert.equal(await status.textContent(),'Pintura carregada.');assert.equal(await focused(close),true);
+    assert.equal(await sheet.evaluate(e=>e===window.originalSheet&&e.querySelector('[data-act=fechar]')===window.originalClose),true);
+    assert.equal(reads.filter(id=>id==='a').length,3,'inicial + duas tentativas');
+    await escTo('a');await open('a',a);assert.ok((await sameImage('a'))===urlA);await escTo('a');
+    reverse=true;imageA=gate();await page.reload();await open('a',a);await escTo('a');await open('b',b);
+    const urlB=await sameImage('b');assert.ok(urlB!==urlA,'as sentinelas das obras são distintas');
+    const messageB=await status.textContent();await close.focus();imageA.release('ok');
+    await page.locator('[data-paint-art=a] image').first().waitFor();
+    assert.ok((await sameImage('b'))===urlB);assert.equal(await status.textContent(),messageB);assert.equal(await focused(close),true);
+    await escTo('b');await open('c','12 de dezembro de 2026');await sheet.locator('.artLarge svg').waitFor();
+    assert.equal(await img.count(),0);await escTo('c');
+    imageA=gate();await page.reload();await open('a',a);
+    await page.evaluate(()=>window.dispatchEvent(new Event('eq-session-expired')));
+    await page.locator('#route-error[data-error=expired]').waitFor();imageA.release('ok');
+    const count=reads.length;stateMode='off';await page.reload();await open('a',a);
+    await sheet.locator('.artLarge svg').waitFor();assert.equal(await img.count(),0);
+    assert.equal(reads.length,count,'desligado não recupera uma aplicação histórica');
+    stateMode='error';await page.reload();await open('a',a);
+    await sheet.getByText('Não foi possível consultar esta pintura.').waitFor();
+    assert.equal(await sheet.locator('.artLarge svg').count(),0);assert.equal(await retry.count(),0);
+    // Títulos válidos (até 120 caracteres) não tomam o espaço da obra e de Repetir.
+    await page.setViewportSize({width:320,height:480});
+    stateMode='on';imageA=gate();imageA.release('error');
+    const longNames=['Á'.repeat(120),('Caderno das manhãs de verão '.repeat(5)).slice(0,117)];
+    for(const theme of ['light','dark'])for(const title of ['Janela',...longNames]){
+      works[0].title=title;await page.reload();await page.locator('.q7App').evaluate((el,t)=>el.dataset.theme=t,theme);
+      await open('a',title==='Janela'?a:'18 de dezembro de 2026',title);await retry.waitFor();
+      const fits=el=>{const r=el.getBoundingClientRect(),d=el.closest('dialog').getBoundingClientRect();
+        return r.top>=Math.max(0,d.top)&&r.bottom<=Math.min(innerHeight,d.bottom)+1;};
+      for(const el of [close,retry,sheet.locator('.galleryMount')])assert.equal(await el.evaluate(fits),true);
+      const more=sheet.locator('.galleryFullTitle summary');assert.equal(await more.isVisible(),title!=='Janela');
+      if(title!=='Janela'){
+        await more.press('Enter');assert.equal(await sheet.locator('details[open] p').innerText(),title.trim());
+        await sheet.evaluate(d=>{d.scrollTop=d.scrollHeight;});
+        assert.equal(await close.evaluate(fits),true,'Fechar alcançável ao ler o nome inteiro');
+        await more.press('Enter');
+      }
+      await escTo('a');
+    }
+    assert.deepEqual(unexpected,[]);assert.deepEqual(page.errors,[]);
+  }finally{await ctx.close();}
+});
+
 // 1. Desligado por padrão: o fluxo atual não muda.
 await step('desligado: sem botão, estado {enabled:false}, nenhuma chamada',async()=>{
   await reset('modo=off');

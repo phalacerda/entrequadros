@@ -100,9 +100,10 @@ function source(e,book) {
   return {kind,ok,board,originId,origin:originId?book.boards.get(originId):null,
     title:ok?(sub?.title||i.title):doneLabel[kind],item:e.source_id};
 }
-function wall(stage,palette,id='',expandLabel='Ver pintura ampliada') {
+function wall(stage,palette,id='',expandLabel='Ver pintura ampliada',details='') {
+  const galleryDetails=details?' data-gallery-details="'+esc(details)+'"':'';
   return '<div class="galleryWall"><div class="artFrame">'+art(stage,palette,id)+'</div>'+
-    (id?btn('','ampliar','expand','wallExpand','aria-label="'+esc(expandLabel)+'" data-id="'+esc(id)+'"'):'')+'</div>';
+    (id?btn('','ampliar','expand','wallExpand','aria-label="'+esc(expandLabel)+'" data-id="'+esc(id)+'"'+galleryDetails):'')+'</div>';
 }
 function paintCard(o) {
   const phase=phaseOf(o.points);
@@ -191,7 +192,7 @@ function gallery(state) {
     const tie=tieLabels.get(painting.id);
     const details=[date,tie].filter(Boolean);
     const expandLabel=['Ampliar '+painting.title,...details].join(' · ');
-    return '<article class="collectionItem">'+wall(4,painting.palette,painting.id,expandLabel)+
+    return '<article class="collectionItem">'+wall(4,painting.palette,painting.id,expandLabel,details.join(' · '))+
       '<div class="caption">'+label('Pintura completa')+'<h2>'+esc(painting.title)+'</h2><p>'+
       esc([...details,'16 pinceladas'].join(' · '))+'</p></div></article>';
   }).join('')+'</div>';
@@ -211,11 +212,13 @@ export async function mountQuadrinho(context) {
   const live=()=>!signal.aborted&&root.contains(app);
   let state=null,book=null,events=[],cursor=null,editing=null,lastOp=null;
   let epoch=0,busy=false,refreshing=false,paging=false,needsRefresh=false,opener=null,loadFailed=false;
+  let paintStateFailed=false;
   const paint=createPaintStore({rpc,onChange:()=>paintRefresh()});
   paintLookup=(id,size)=>paint.imageFor('quadrinho',id,size);
   // Atualiza só as pinturas e o botão no lugar: nada é renderizado de novo e o foco fica onde está.
   function paintRefresh(){
     if(!live())return;
+    if(page==='galeria'&&dlg.open)refreshEnlargement();
     app.querySelectorAll('[data-paint-art]').forEach(el=>{
       const id=el.dataset.paintArt;if(!id)return;
       const url=custom(id,el.dataset.size);
@@ -231,6 +234,47 @@ export async function mountQuadrinho(context) {
       el.dataset.paintKey=key;el.innerHTML=show?paintButton(paint,'quadrinho',el.dataset.paintFor):'';
       if(had)el.querySelector('button')?.focus({preventScroll:true});
     });
+  }
+  // Consulta somente o par obra/aplicação da folha ainda aberta. A imagem vem do
+  // mesmo cache que a placa; nenhuma promessa de uma abertura anterior toca no DOM.
+  function refreshEnlargement(){
+    const frame=dlg.querySelector('.galleryMount');
+    if(!frame)return;
+    const request=paint.appliedId('quadrinho',frame.dataset.id);
+    const image=request&&paint.image(request);
+    const mode=request?(image?.url?'ready':image?.error?'error':'loading'):
+      paint.state?'catalog':paintStateFailed?'unknown':'loading';
+    if(frame.dataset.mode===mode&&frame.dataset.request===(request||''))return;
+    const wasLoading=frame.dataset.mode==='loading';
+    frame.dataset.mode=mode;frame.dataset.request=request||'';
+    const picture=frame.querySelector('.galleryPicture'), status=frame.querySelector('[role=status]');
+    const retry=frame.querySelector('[data-act=retry-image]');
+    if(document.activeElement===retry&&mode!=='error')dlg.querySelector('[data-act=fechar]').focus({preventScroll:true});
+    retry.hidden=mode!=='error';
+    picture.innerHTML=mode==='ready'||mode==='catalog'?artwork(4,frame.dataset.palette,image?.url):'';
+    status.textContent=mode==='loading'?'Carregando a pintura…':
+      mode==='error'?'Não foi possível carregar esta pintura.':
+      mode==='unknown'?'Não foi possível consultar esta pintura.':
+      mode==='ready'&&wasLoading?'Pintura carregada.':'';
+  }
+  // Quebrar normalmente quando couber; só oferecer a leitura por extenso
+  // quando o nome realmente exceder a altura reservada (inclusive com zoom).
+  function syncTitleDisclosure(){
+    const title=dlg.querySelector('#sheetTitle'),full=dlg.querySelector('.galleryFullTitle');
+    if(!full||!dlg.open)return;
+    full.hidden=!full.open&&title.scrollHeight<=title.clientHeight+1;
+  }
+  const titleObserver=page==='galeria'?new ResizeObserver(syncTitleDisclosure):null;
+  function openGalleryPainting(o,button){
+    const details=button.dataset.galleryDetails||'';
+    sheet(o.title,'<p id="galleryIdentity">'+esc(details)+'</p>'+
+      '<div class="artLarge galleryMount" data-id="'+esc(o.id)+'" data-palette="'+esc(o.palette)+'">'+
+      '<div class="galleryPicture"></div><div class="galleryFeedback"><span role="status" aria-atomic="true"></span>'+
+      btn('Tentar carregar novamente','retry-image','','b','hidden')+'</div></div>'+
+      '<details class="galleryFullTitle" hidden><summary>Ler nome completo</summary><p>'+esc(o.title)+'</p></details>'+
+      '<p>'+phases[4]+' · '+o.points+' de 16 pinceladas</p>',true,button);
+    titleObserver.disconnect();titleObserver.observe(dlg.querySelector('#sheetTitle'));
+    syncTitleDisclosure();refreshEnlargement();
   }
   function openPaint(el){
     const o=state?.paintings[0];
@@ -357,11 +401,13 @@ export async function mountQuadrinho(context) {
     if(focus)find('#q-title')?.focus({preventScroll:true});
     paintRefresh();
   }
-  function sheet(title,body,wide=false) {
+  function sheet(title,body,wide=false,galleryButton=null) {
     if(dlg.open)return;
-    opener=document.activeElement;
+    opener=galleryButton||document.activeElement;
+    if(galleryButton?.dataset.galleryDetails)dlg.setAttribute('aria-describedby','galleryIdentity');
+    else dlg.removeAttribute('aria-describedby');
     dlg.classList.toggle('wideSheet',wide);
-    dlg.innerHTML='<div class="sectionHead"><h2 id="sheetTitle" tabindex="-1">'+esc(title)+'</h2>'+btn('','fechar','x','iconbtn','aria-label="Fechar"')+'</div>'+body;
+    dlg.innerHTML='<div class="sectionHead"><h2 id="sheetTitle" tabindex="-1">'+esc(title)+'</h2>'+(galleryButton?btn('Fechar','fechar','','b'):btn('','fechar','x','iconbtn','aria-label="Fechar"'))+'</div>'+body;
     dlg.showModal();
     (dlg.querySelector('input')||dlg.querySelector('#sheetTitle')).focus({preventScroll:true});
   }
@@ -369,9 +415,19 @@ export async function mountQuadrinho(context) {
     if(busy||!dlg.open)return;
     dlg.close();
   }
+  // O Tab nativo pode passar do último botão à barra do navegador.
+  if(page==='galeria')dlg.addEventListener('keydown',e=>{
+    if((e.key!=='Tab'&&!(e.key==='Unidentified'&&e.code==='Tab'))||!dlg.open||!dlg.querySelector('.galleryMount'))return;
+    const controls=dlg.querySelectorAll('button:not([hidden]):not(:disabled),details:not([hidden])>summary');
+    const first=controls[0],last=controls[controls.length-1];
+    if((e.shiftKey&&(e.target===first||e.target.id==='sheetTitle'))||(!e.shiftKey&&e.target===last)){
+      e.preventDefault();(e.shiftKey?last:first).focus();
+    }
+  },{signal});
   dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault();},{signal});
   dlg.addEventListener('close',()=>{
-    if(!live())return;
+    if(!live()||dlg.open)return;
+    titleObserver?.disconnect();
     if(editing?.mode==='rename'){editing=null;lastOp=null;}
     if(opener?.isConnected)opener.focus({preventScroll:true});else find('#q-title')?.focus({preventScroll:true});
     opener=null;
@@ -398,7 +454,12 @@ export async function mountQuadrinho(context) {
     if(changed||!events.length){events=next.events.slice();cursor=next.next_before;}
     state=next;book=nextBook;loadFailed=false;needsRefresh=false;confirmReading();armClock();
     // Desligado, o servidor responde só {enabled:false}; não há nova leitura a cada atualização.
-    if(page!=='diario'&&(!paint.state||paint.enabled))void paint.load().catch(()=>{});
+    if(page!=='diario'&&(!paint.state||paint.enabled)){
+      paintStateFailed=false;
+      void paint.load().catch(()=>{
+        if(page==='galeria'&&live()&&!paint.state){paintStateFailed=true;if(dlg.open)refreshEnlargement();}
+      });
+    }
   }
   async function readDiaryWindow(next,count,anchor,current) {
     if(!count)return;
@@ -623,8 +684,18 @@ export async function mountQuadrinho(context) {
     if(action==='nova'&&o?.points===16){editing=formState('next');lastOp=null;render(true);find('#paintName')?.focus();return;}
     if(action==='cancelar-nova'){editing=null;lastOp=null;render(true);void refresh();return;}
     if(action==='renomear'){rename();return;}
+    if(action==='retry-image'&&page==='galeria'&&dlg.open){
+      const frame=el.closest('.galleryMount');
+      const request=frame&&paint.appliedId('quadrinho',frame.dataset.id);
+      if(request&&request===frame.dataset.request&&paint.image(request)?.error){
+        paint.ensureImage(request);
+        refreshEnlargement();
+      }
+      return;
+    }
     if(action==='ampliar'){
       const art=state.paintings.find(v=>v.id===el.dataset.id);
+      if(art&&page==='galeria'&&!dlg.open){openGalleryPainting(art,el);return;}
       if(art)sheet(art.title,'<div class="artLarge">'+artwork(phaseOf(art.points),art.palette,custom(art.id))+'</div><p>'+phases[phaseOf(art.points)]+' · '+art.points+' de 16 pinceladas</p>'+closeButton(),true);
       return;
     }
@@ -676,6 +747,6 @@ export async function mountQuadrinho(context) {
     if(document.hidden){refreshGeneration++;clearTimeout(clockTimer);}
     else wake();
   },{signal});
-  signal.addEventListener('abort',()=>{paint.reset();paintLookup=null;app.querySelector('.paintDialog')?.close();epoch++;clearTimeout(clockTimer);if(dlg.open)dlg.close();app.remove();},{once:true});
+  signal.addEventListener('abort',()=>{titleObserver?.disconnect();paint.reset();paintLookup=null;app.querySelector('.paintDialog')?.close();epoch++;clearTimeout(clockTimer);if(dlg.open)dlg.close();app.remove();},{once:true});
   render();await initial();
 }
