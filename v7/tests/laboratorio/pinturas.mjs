@@ -2,6 +2,9 @@
 // nenhuma imagem aqui é resultado do Gemini e nada sai para o Google.
 // Uso: com `python3 v7/tests/laboratorio/servidor.py --port 8420` rodando, `node v7/tests/laboratorio/pinturas.mjs`.
 import {createRequire} from 'node:module';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 let playwright;
@@ -14,14 +17,13 @@ const lab=async q=>(await fetch(B+'/__lab/pintura?'+q)).json();
 const reset=async q=>{await fetch(B+'/__lab/reset');return lab(q||'modo=on&geracao=on&chave=on&provedor=ok');};
 const frame=p=>p.frames().find(f=>f.url().includes('quadro.html'));
 const wait=(p,ms)=>p.waitForTimeout(ms);
-const browser=await playwright.chromium.launch();
 
-async function enter(context,account='Caderno sintético A',path='/quadros?quadro='+CASA,viewport={width:1440,height:900}){
+async function enter(context,account='Caderno sintético A',path='/quadros?quadro='+CASA,viewport={width:1440,height:900},base=B){
   const page=await context.newPage();await page.setViewportSize(viewport);
   page.errors=[];page.on('pageerror',e=>page.errors.push(e.message));
-  await page.goto(B+'/entrar');await page.click('text=Continuar com Google');await page.click('text='+account);
+  await page.goto(base+'/entrar');await page.click('text=Continuar com Google');await page.click('text='+account);
   await page.waitForURL(/\/quadros/);await wait(page,600);
-  if(path!=='/quadros'){await page.goto(B+path);}
+  if(path!=='/quadros'){await page.goto(base+path);}
   await wait(page,1500);
   return page;
 }
@@ -55,10 +57,22 @@ const rpc=(page,name,args={})=>page.evaluate(async([name,args])=>{
 // Galeria: só leituras de pinturas já aplicadas. Os JPEGs estáticos são distintos;
 // reter uma resposta aqui não bloqueia a leitura da outra obra.
 await step('Galeria: identidade, espera, falha, repetição, catálogo e expiração sem escrita',async()=>{
-  await reset('modo=off');
-  const ctx=await browser.newContext();
+  // A rota simulada serve TODAS as imagens ON. Uma imagem chegando ao servidor,
+  // mesmo recusada ou entregue após o pagehide, nunca pertence a uma leitura ON válida.
+  const server=spawn('python3',[fileURLToPath(new URL('./servidor.py',import.meta.url)),'--prova-galeria'],
+    {stdio:['pipe','pipe','inherit']});
+  const ended=new Promise((resolve,reject)=>{server.once('error',reject);server.once('close',resolve);});
+  const lines=createInterface({input:server.stdout})[Symbol.asyncIterator]();
+  const line=async()=>(await lines.next()).value;
+  let viewer,receipt;
   try{
-    const page=await enter(ctx,undefined,'/galeria',{width:390,height:820});
+    const B=await line();assert.match(B,/^http:\/\/127\.0\.0\.1:\d+$/);
+    viewer=await playwright.chromium.launch();
+    const ctx=await viewer.newContext();
+    const page=await enter(ctx,undefined,'/quadros',{width:390,height:820},B);
+    await page.goto('about:blank'); // mesma aba e sessão, sem documento de aplicação ativo
+    server.stdin.write('observar\n');assert.equal(await line(),'observando');
+    const lab=async()=>(await fetch(B+'/__lab/pintura')).json();
     const works=['a','b','c'].map((id,i)=>({id,title:'Janela',palette:'musgo',points:16,
       completed_at:i===2?'2026-12-12':'2026-12-18'}));
     const images=Object.fromEntries(['a','b'].map((id,i)=>[id,{
@@ -67,7 +81,19 @@ await step('Galeria: identidade, espera, falha, repetição, catálogo e expira�
     }]));
     const gate=()=>{let release;const wait=new Promise(r=>{release=r;});return {wait,release};};
     let metadata=gate(), imageA=gate(),stateMode='on',reverse=false;
-    const reads=[],unexpected=[];
+    const reads=[],unexpected=[],forbidden=[];
+    const api=B+'/api/caderno',origin=new URL(B).origin;
+    const readOnly=['eq_head','eq_read','eq_v7_state','eq_v7_paint_state'];
+    // Inícios, não respostas; o contexto só tem esta aba. Não filtre por frame ou loader:
+    // um filho ou um emissor sem documento conhecido também precisa deixar o teste vermelho.
+    ctx.on('request',req=>{
+      const url=new URL(req.url());
+      if(req.method()==='GET'&&url.origin===origin&&
+        (['/galeria','/auth/v1/user','/assets/emblema.svg'].includes(url.pathname)||/^\/[\w-]+\.(js|css)$/.test(url.pathname)))return;
+      let action;
+      if(req.url()===api&&req.method()==='POST')try{action=req.postDataJSON()?.action;}catch{}
+      if(!readOnly.includes(action))forbidden.push(action||req.method()+' '+url.pathname);
+    });
     await page.route('**/api/caderno',async route=>{
       const {action,args}=route.request().postDataJSON();
       const reply=json=>route.fulfill({json});
@@ -75,7 +101,7 @@ await step('Galeria: identidade, espera, falha, repetição, catálogo e expira�
       if(action==='eq_v7_state')return reply({art_version:3,today:'2026-12-18',today_count:0,
         paintings:reverse?[...works].reverse():works,events:[],next_before:null});
       if(action==='eq_v7_paint_state'){
-        await metadata.wait;
+        if(stateMode!=='off')await metadata.wait;
         if(stateMode==='error')return route.fulfill({status:503,json:{error:'network'}});
         return reply(stateMode==='off'?{enabled:false}:{enabled:true,generation_enabled:false,requests:[],
           applied:['a','b'].map(id=>({target_kind:'quadrinho',target_id:id,request_id:'jpeg-'+id}))});
@@ -95,8 +121,20 @@ await step('Galeria: identidade, espera, falha, repetição, catálogo e expira�
       const plate=page.locator('[data-paint-art='+id+'] image').first();
       await img.waitFor();await plate.waitFor();
       const url=e=>e.getAttribute('href');
-      assert.ok((await img.evaluate(url))===(await plate.evaluate(url)),'mesmos bytes da placa '+id);
-      return img.evaluate(url);
+      const src=await img.evaluate(url);
+      assert.ok(src===(await plate.evaluate(url)),'mesmos bytes da placa '+id);
+      const error=await page.evaluate(async([src,expected])=>{
+        async function pixels(url){
+          const im=new Image();im.src=url;await im.decode();
+          const canvas=document.createElement('canvas');canvas.width=16;canvas.height=8;
+          const g=canvas.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,16,8);
+          return g.getImageData(0,0,16,8).data;
+        }
+        const [a,b]=await Promise.all([pixels(src),pixels(expected)]);
+        return a.reduce((sum,v,i)=>sum+Math.abs(v-b[i]),0)/(16*8*3);
+      },[src,'data:image/jpeg;base64,'+images[id].data]);
+      assert.ok(error<5,'desenho da sentinela '+id+' após a redução JPEG');
+      return src;
     };
     async function open(id,details,title='Janela'){
       const trigger=page.locator('[data-act=ampliar][data-id='+id+']');
@@ -110,7 +148,20 @@ await step('Galeria: identidade, espera, falha, repetição, catálogo e expira�
       assert.equal(await focused(page.locator('[data-act=ampliar][data-id='+id+']')),true);
     }
     const a='18 de dezembro de 2026 · Obra 1 de 2',b='18 de dezembro de 2026 · Obra 2 de 2';
-    await page.reload();await open('a',a);
+    const isRPC=(req,action,id)=>req.url()===api&&req.method()==='POST'&&
+      req.postDataJSON()?.action===action&&(!id||req.postDataJSON().args?.request_id===id);
+    async function visitOff(label,from=forbidden.length){
+      stateMode='off';
+      const [meta]=await Promise.all([page.waitForResponse(r=>isRPC(r.request(),'eq_v7_paint_state')),page.goto(B+'/galeria')]);
+      assert.deepEqual(await meta.json(),{enabled:false},label);
+      await open('a',a);await sheet.locator('.galleryMount[data-mode=catalog] svg').first().waitFor();
+      assert.equal(await img.count(),0);await escTo('a');
+      await page.goto('about:blank'); // inclui fechar a ampliação e sair do documento OFF
+      assert.deepEqual(forbidden.slice(from),[],label+': nenhuma imagem, geração ou escrita');
+      assert.equal((await lab('')).chamadas,0,label+': provedor não chamado');
+    }
+    await visitOff('primeira entrada na Galeria OFF');
+    stateMode='on';await page.goto(B+'/galeria');await open('a',a);
     assert.equal(await status.textContent(),'Carregando a pintura…');
     assert.equal(await sheet.locator('.artLarge svg').count(),0,'metadados pendentes: sem paisagem');
     metadata.release();await close.focus();
@@ -134,13 +185,21 @@ await step('Galeria: identidade, espera, falha, repetição, catálogo e expira�
     assert.ok((await sameImage('b'))===urlB);assert.equal(await status.textContent(),messageB);assert.equal(await focused(close),true);
     await escTo('b');await open('c','12 de dezembro de 2026');await sheet.locator('.artLarge svg').waitFor();
     assert.equal(await img.count(),0);await escTo('c');
-    imageA=gate();await page.reload();await open('a',a);
+    imageA=gate();
+    const [pendingA]=await Promise.all([
+      ...['jpeg-a','jpeg-b'].map(id=>page.waitForRequest(req=>isRPC(req,'eq_v7_paint_image',id))),
+      page.reload()
+    ]);
+    await open('a',a);
+    // A e B já começaram em ON. Da expiração até sair do próximo OFF não cabe um novo pedido.
+    const from=forbidden.length;
     await page.evaluate(()=>window.dispatchEvent(new Event('eq-session-expired')));
-    await page.locator('#route-error[data-error=expired]').waitFor();imageA.release('ok');
-    const count=reads.length;stateMode='off';await page.reload();await open('a',a);
-    await sheet.locator('.artLarge svg').waitFor();assert.equal(await img.count(),0);
-    assert.equal(reads.length,count,'desligado não recupera uma aplicação histórica');
-    stateMode='error';await page.reload();await open('a',a);
+    const expired=page.locator('#route-error[data-error=expired]');await expired.waitFor();imageA.release('ok');
+    const late=await pendingA.response();assert.equal(late?.status(),200);assert.equal(await late.finished(),null);
+    assert.equal(await expired.isVisible(),true);assert.equal(await page.locator('[data-paint-art] image').count(),0);
+    await page.goto('about:blank');
+    await visitOff('OFF não recupera uma aplicação histórica',from);
+    stateMode='error';await page.goto(B+'/galeria');await open('a',a);
     await sheet.getByText('Não foi possível consultar esta pintura.').waitFor();
     assert.equal(await sheet.locator('.artLarge svg').count(),0);assert.equal(await retry.count(),0);
     // Títulos válidos (até 120 caracteres) não tomam o espaço da obra e de Repetir.
@@ -163,8 +222,15 @@ await step('Galeria: identidade, espera, falha, repetição, catálogo e expira�
       await escTo('a');
     }
     assert.deepEqual(unexpected,[]);assert.deepEqual(page.errors,[]);
-  }finally{await ctx.close();}
+  }finally{
+    try{await viewer?.close();}finally{server.stdin.end();}
+    receipt=JSON.parse(await line());assert.equal(await ended,0);
+  }
+  assert.ok(receipt.leituras>0,'a bancada recebeu as consultas da Galeria');
+  assert.deepEqual(receipt.indevidas,{},'nenhuma imagem ou escrita chegou à bancada, inclusive ao sair');
 });
+
+const browser=await playwright.chromium.launch();
 
 // 1. Desligado por padrão: o fluxo atual não muda.
 await step('desligado: sem botão, estado {enabled:false}, nenhuma chamada',async()=>{

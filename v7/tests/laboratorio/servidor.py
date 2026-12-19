@@ -413,10 +413,75 @@ class Handler(BaseHTTPRequestHandler):
         return self.err(400, 'invalid')
 
 
+def gallery_fixture():
+    """Instância exclusiva da Galeria. Controle e recibo só pelo pipe do processo pai."""
+    from collections import Counter
+    from select import select
+    armed = False
+    counts, denied = Counter(), Counter()
+    reads = {'eq_head', 'eq_read', 'eq_v7_state', 'eq_v7_paint_state'}
+    kinds = {'eq_v7_paint_image': 'imagem', 'eq_v7_paint_generate': 'geração',
+             'eq_v7_paint_apply': 'aplicação', 'eq_v7_paint_discard': 'descarte',
+             'eq_v7_paint_restore': 'restauração'}
+
+    class Receipt(Handler):
+        def parse_request(self):
+            ok = super().parse_request()
+            if ok and armed:
+                path = urlsplit(self.path).path
+                # O catálogo usa arquivos do app e uma consulta de usuário. O único
+                # controle HTTP usado aqui é a consulta sem parâmetros ao provedor.
+                static = path in ('/galeria', '/auth/v1/user', '/assets/emblema.svg', '/favicon.ico') or (
+                    '/' not in path[1:] and path.endswith(('.css', '.js')))
+                if not ((self.command == 'GET' and (static or self.path == '/__lab/pintura')) or
+                        (self.command == 'POST' and self.path == '/api/caderno')):
+                    with self.st.lock:
+                        denied['outra requisição'] += 1
+            return ok
+
+        def body(self):
+            payload = None
+            try:
+                payload = super().body()
+                return payload
+            finally:
+                # Antes da validação da operação ou sessão; não retenha dados ou identificadores.
+                if armed and self.path == '/api/caderno':
+                    action = payload.get('action') if isinstance(payload, dict) else None
+                    action = action if isinstance(action, str) else None
+                    with self.st.lock:
+                        if action in reads:
+                            counts['leituras'] += 1
+                        else:
+                            denied[kinds.get(action, 'outra operação')] += 1
+
+    class Drain(ThreadingHTTPServer):
+        daemon_threads = False  # server_close aguarda os handlers; navegador já terminou.
+    with Drain(('127.0.0.1', 0), Receipt) as srv:
+        origin = 'http://127.0.0.1:%d' % srv.server_port
+        srv.state = State(origin)
+        print(origin, flush=True)
+        while True:
+            ready = select([srv, sys.stdin], [], [])[0]
+            if srv in ready:
+                srv.handle_request()
+            if sys.stdin in ready:
+                if not sys.stdin.readline():  # EOF somente após fechar o navegador exclusivo
+                    break
+                armed = True
+                print('observando', flush=True)
+        while select([srv], [], [], 0)[0]:
+            srv.handle_request()  # conexões já na fila, ainda não aceitas
+    print(json.dumps({'leituras': counts['leituras'], 'indevidas': dict(denied)}), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8420)
+    ap.add_argument('--prova-galeria', action='store_true', help='instância isolada, controlada por stdin')
     args = ap.parse_args()
+    if args.prova_galeria:
+        return gallery_fixture()
     srv = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
     srv.state = State('http://127.0.0.1:%d' % args.port)
     print('Laboratório sintético em http://127.0.0.1:%d (somente teste)' % args.port, flush=True)
