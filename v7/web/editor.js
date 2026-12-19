@@ -2618,7 +2618,7 @@ function boardForm(b,trigger=document.activeElement){
      document.querySelector('.addtile'),document.querySelector('#toggle'),page.querySelector('h1')];
    candidates.find(visible)?.focus({preventScroll:true});
  };
- let proposal=null,busy=false,lastField=name,range=null,conflict=false;
+ let proposal=null,busy=false,lastField=name,conflict=false;
  const close=()=>{closeSheet(false);returnFocus()};
  function controls(){
    const fixed=busy||Boolean(proposal)||conflict;
@@ -2627,9 +2627,8 @@ function boardForm(b,trigger=document.activeElement){
    send.textContent=busy?'Salvando…':proposal?'Conferir gravação':b?'Salvar':'Criar';
    form.dataset.writing=String(busy);
  }
- for(const event of ['focusout','select','input'])form.addEventListener(event,e=>{
-   if(e.target!==name&&e.target!==desc)return;
-   lastField=e.target;range=[lastField.selectionStart,lastField.selectionEnd,lastField.selectionDirection];
+ form.addEventListener('focusin',e=>{
+   if(!busy&&(e.target===name||e.target===desc))lastField=e.target;
  });
  form.addEventListener('click',e=>{
    if(e.target.closest('[data-a=close]')!==cancel)return;
@@ -2649,7 +2648,13 @@ function boardForm(b,trigger=document.activeElement){
  boardExitGuards.set(form,guard);
  form.addEventListener('submit',async e=>{
    e.preventDefault();e.stopPropagation();if(!live()||busy||conflict)return;
-   proposal??={intent:{kind:'saveBoard',id:key},fields:{id:key,name:name.value,description:desc.value}};
+   // O evento select pode chegar depois da resposta. Ler o intervalo
+   // nativo aqui, antes de tornar os campos somente leitura; não mutá-lo
+   // em focusin/select durante a gravação ou na recuperação do foco.
+   const active=document.activeElement;
+   const field=active===name||active===desc?active:lastField;
+   const caret=proposal?.caret||{field,range:[field.selectionStart,field.selectionEnd,field.selectionDirection]};
+   proposal??={intent:{kind:'saveBoard',id:key},fields:{id:key,name:name.value,description:desc.value},caret};
    busy=true;error.replaceChildren();controls();message.textContent='Salvando quadro… Aguarde a confirmação.';
    try{
      const saved=await store.saveBoard(proposal.fields,baseRev,proposal.intent);
@@ -2668,7 +2673,7 @@ function boardForm(b,trigger=document.activeElement){
      controls();
      if(conflict)cancel.focus({preventScroll:true});
      else if(uncertain)send.focus({preventScroll:true});
-     else{lastField.focus({preventScroll:true});if(range)lastField.setSelectionRange(...range)}
+     else{caret.field.focus({preventScroll:true});caret.field.setSelectionRange(...caret.range)}
    }
  });
 }

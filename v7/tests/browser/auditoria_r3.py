@@ -58,9 +58,12 @@ def boards():
  shot('quadro-salvando');gate.set();settled()
  ok('R3-03 salvar com título longo devolve o foco ao menu fechado',expect_focus() and not ev("return q('.boardAdmin').open") and row('boards',bid)['name']==name and row('boards',bid)['rev']==rev+1)
  lab.b.key('Return');wait('.boardAdmin [data-a=rename]');ok('R3-03 menu reabre sem atravessar a página',True)
- edit();field('dialog textarea','Cursor preservado');ev("q('dialog textarea').setSelectionRange(3,6)")
- flags['unreadable']=True;click('dialog [type=submit]');until(lambda:'não foi enviada' in text('#formError'),'erro antes de enviar')
- ok('R3-01 falha antes do envio preserva campos e seleção',pick('dialog textarea') and ev("const a=q('dialog textarea');return !a.readOnly&&a.value==='Cursor preservado'&&a.selectionStart===3&&a.selectionEnd===6"))
+ edit();field('dialog textarea','Cursor preservado')
+ flags['unreadable']=True
+ # Gesto síncrono: submit enxerga a seleção nativa antes da entrega de select.
+ ev("q('dialog textarea').setSelectionRange(3,6,'backward');q('dialog [type=submit]').click()")
+ until(lambda:'não foi enviada' in text('#formError') and pick('dialog textarea'),'erro antes de enviar com foco devolvido')
+ ok('R3-01 falha antes do envio preserva campos e seleção',pick('dialog textarea') and ev("const a=q('dialog textarea');return !a.readOnly&&a.value==='Cursor preservado'&&a.selectionStart===3&&a.selectionEnd===6&&a.selectionDirection==='backward'"))
  flags.clear();click('dialog [type=submit]');settled()
  ok('R3-01 retentativa edita apenas uma revisão',row('boards',bid)['description']=='Cursor preservado' and row('boards',bid)['rev']==rev+2)
  go('/quadros');wait('.addtile');press('.addtile','Return');wait('dialog input[name=name]');lab.b.key('Escape');settled()
