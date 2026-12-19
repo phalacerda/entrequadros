@@ -310,6 +310,8 @@ const store = (() => {
       const boards = await read(table.getAll());
       const old = boards.find(board => board.id === obj.id);
       check(old, rev);
+      if(intent?.recovery && !sameBoardBase(old,intent.base))
+        throw fail('conflict','O quadro mudou desde a edição. O texto da conta foi preservado.');
       const order = old?.order ?? boards.reduce((max, board) => Math.max(max, board.order), defaultNames.length - 1) + 1;
       const row = boardRow({...old, ...obj, id:obj.id ?? crypto.randomUUID(), rev:rev + 1, order});
       const duplicate = boards.find(board => board.id !== row.id && normal(board.name) === normal(row.name));
@@ -2599,10 +2601,83 @@ function templateDialog(){
 }
 
 const boardExitGuards=new WeakMap();
-function boardForm(b,trigger=document.activeElement){
- const owner=pilotOwner,key=b?.id||crypto.randomUUID(),baseRev=b?.rev||0;
+// Só a aba e o titular autenticado detêm estes rascunhos. Nada vai para a conta
+// até Salvar. A marca de envio é durável ANTES do POST; reentrar nunca o repete.
+const boardDraftPrefix='eq:board-drafts:v1:';
+const boardLocalFailure='Esta aba não conseguiu guardar seu rascunho atual. Copie o nome e a descrição antes de sair. Para salvar, permita o armazenamento temporário ou libere espaço e tente novamente.';
+let boardDrafts=[],boardDraftsReadable=true;
+function sameBoardBase(a,b){
+ return !a||!b ? !a&&!b : ['id','rev','order','name','description'].every(k=>a[k]===b[k]);
+}
+function boardDraftCount(){
+ const control=document.getElementById('pilotBoardRecover');
+ if(control){control.hidden=!boardDrafts.length;control.textContent=boardDrafts.length>1?'Rascunhos de quadros ('+boardDrafts.length+')':'Revisar rascunho de quadro'}
+}
+function loadBoardDrafts(){
+ try{
+  const raw=sessionStorage.getItem(boardDraftPrefix+pilotOwner);
+  const rows=raw===null?[]:JSON.parse(raw);
+  if(!Array.isArray(rows)||rows.some(r=>!r||r.owner!==pilotOwner||typeof r.key!=='string'||typeof r.id!=='string'||
+    typeof r.name!=='string'||typeof r.description!=='string'||typeof r.sent!=='boolean'||
+    (r.base!==null&&(!r.base||r.base.id!==r.id||!Number.isSafeInteger(r.base.rev)))))throw Error();
+  boardDrafts=rows;
+ }catch{boardDraftsReadable=false;document.getElementById('pilotDraftWarning').textContent='Não foi possível ler os rascunhos de quadros nesta aba.'}
+ boardDraftCount();
+}
+function putBoardDraft(r,remove=false){
+ if(!routineOwned(r.owner)||!boardDraftsReadable)throw Error(boardLocalFailure);
+ const next=boardDrafts.filter(d=>d.key!==r.key);if(!remove)next.push(r);
+ try{
+  const key=boardDraftPrefix+r.owner;
+  if(next.length)sessionStorage.setItem(key,JSON.stringify(next));else sessionStorage.removeItem(key);
+ }catch{throw Error(boardLocalFailure)}
+ boardDrafts=next;boardDraftCount();
+}
+function reviewBoardDraft(r,trigger){
+ if(!r||!routineOwned(r.owner))return;
+ const current=board(r.id),matches=r.sent&&current&&current.rev===(r.base?.rev||0)+1&&current.order===r.order&&
+   current.name===r.name.trim()&&current.description===r.description;
+ const canResume=!r.sent&&sameBoardBase(r.base,current);
+ const explanation=matches?'O nome e a descrição desta proposta já constam na conta. Não é necessário salvar de novo.':
+  r.sent?'Um envio pode ter chegado à conta. Confira o que está guardado. Este rascunho não será reenviado.':
+  !canResume?'O quadro mudou ou foi removido. Seu texto continua aqui para copiar; a versão da conta não será substituída.':
+  'Seu texto ficou nesta aba. Nada será gravado até você retomar a edição e escolher '+(r.base?'Salvar.':'Criar.');
+ const values=(label,n,d)=>'<fieldset><legend>'+label+'</legend><label class="field">Nome<input readonly value="'+esc(n)+'"></label>'+
+  '<label class="field">Descrição<textarea readonly>\n'+esc(d)+'</textarea></label></fieldset>';
+ openSheet('<div class="sheet boardReviewDraft"><h2 class="sheetTitle" id="sheetTitle">Revisar rascunho de quadro</h2><p>'+explanation+'</p>'+
+   values('Seu rascunho',r.name,r.description)+(current?values('Na conta',current.name,current.description):'<p>Este quadro não está na conta.</p>')+
+   '<p role="alert"></p><div class="actions">'+btn('close','Fechar','ghost')+btn('dropBoardDraft','Descartar rascunho','ghost')+
+   (canResume?btn('resumeBoardDraft','Retomar edição','primary'):'')+'</div></div>',null,'[data-a=close]');
+ const panel=modal.firstElementChild;
+ const finish=()=>{
+  closeSheet(false);
+  const targets=[trigger,document.getElementById('pilotBoardRecover'),document.getElementById('searchBtn'),document.querySelector('.boardAdmin summary')];
+  targets.find(el=>{if(!el?.isConnected||!el.getClientRects().length)return false;const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})?.focus({preventScroll:true});
+ };
+ panel.addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!routineOwned(r.owner))return;
+  e.stopPropagation();if(a==='close')finish();
+  if(a==='dropBoardDraft'){try{putBoardDraft(r,true);finish()}catch{panel.querySelector('[role=alert]').textContent='Não foi possível descartar o rascunho desta aba.'}}
+  if(a==='resumeBoardDraft'&&canResume)boardForm(current,trigger,r);
+ });
+}
+function chooseBoardDraft(trigger){
+ if(!routineOwned(pilotOwner)||!boardDrafts.length)return;
+ if(boardDrafts.length===1){reviewBoardDraft(boardDrafts[0],trigger);return}
+ openSheet('<div class="sheet"><h2 id="sheetTitle">Rascunhos de quadros</h2>'+boardDrafts.map(r=>btn('selectBoardDraft',r.name||'Quadro sem nome','ghost',r.key)).join('')+btn('close','Fechar','ghost')+'</div>');
+ modal.firstElementChild.addEventListener('click',e=>{
+  const k=e.target.closest('[data-a=selectBoardDraft]')?.dataset.id;if(!k)return;
+  e.stopPropagation();reviewBoardDraft(boardDrafts.find(r=>r.key===k),trigger);
+ });
+}
+function boardForm(b,trigger=document.activeElement,recovery=null){
+ const owner=pilotOwner,key=recovery?.id||b?.id||crypto.randomUUID(),baseRev=b?.rev||0;
+ const previous=!recovery&&boardDrafts.find(r=>r.id===key);
+ if(previous){reviewBoardDraft(previous,trigger);return}
+ let local=recovery||{key:crypto.randomUUID(),owner,id:key,base:b?{id:b.id,rev:b.rev,order:b.order,name:b.name,description:b.description}:null,
+   name:b?.name||'',description:b?.description||'',sent:false};
  const markup='<form class="boardSheet"><h2 class="sheetTitle" id="sheetTitle">'+(b?'Editar quadro':'Novo quadro')+'</h2>'+
-   field('Nome do quadro','name',b?.name||'')+'<label class="field">Descrição (opcional)<textarea name="description" rows="3">'+esc(b?.description||'')+'</textarea></label>'+
+   field('Nome do quadro','name',local.name)+'<label class="field">Descrição (opcional)<textarea name="description" rows="3">\n'+esc(local.description)+'</textarea></label>'+
    '<p class="boardSaveStatus" role="status" aria-atomic="true"></p><div class="alert" id="formError" role="alert"></div>'+
    '<div class="actions">'+btn('close','Cancelar','ghost')+'<button type="submit" class="primary">'+(b?'Salvar':'Criar')+'</button></div></form>';
  openSheet(markup,null);
@@ -2620,10 +2695,27 @@ function boardForm(b,trigger=document.activeElement){
  };
  let proposal=null,busy=false,lastField=name,conflict=false;
  const close=()=>{closeSheet(false);returnFocus()};
+ function checkpoint(sent=local.sent,order=local.order){
+   const next={...local,name:name.value,description:desc.value,sent,order};
+   putBoardDraft(next);local=next;
+ }
+ form.addEventListener('input',()=>{
+   if(!live()||busy)return;
+   try{
+     if(dirty()||recovery)checkpoint();else if(boardDrafts.some(r=>r.key===local.key))putBoardDraft(local,true);
+     if(error.textContent===boardLocalFailure)error.textContent='';
+   }catch{error.textContent=boardLocalFailure}
+ });
+ function cancelBoard(){
+   if(!recovery&&!proposal&&!conflict&&boardDrafts.some(r=>r.key===local.key)){
+     try{putBoardDraft(local,true)}catch{error.textContent='Não foi possível descartar o rascunho desta aba.';return}
+   }
+   close();if(proposal||conflict){notebookReadGeneration++;void pilotRefresh(true)}
+ }
  function controls(){
    const fixed=busy||Boolean(proposal)||conflict;
    name.readOnly=desc.readOnly=fixed;cancel.disabled=busy;send.disabled=busy||conflict;
-   cancel.textContent=proposal||conflict?'Fechar':'Cancelar';
+   cancel.textContent=proposal||conflict||recovery?'Fechar':'Cancelar';
    send.textContent=busy?'Salvando…':proposal?'Conferir gravação':b?'Salvar':'Criar';
    form.dataset.writing=String(busy);
  }
@@ -2632,18 +2724,25 @@ function boardForm(b,trigger=document.activeElement){
  });
  form.addEventListener('click',e=>{
    if(e.target.closest('[data-a=close]')!==cancel)return;
-   e.stopPropagation();if(!busy){close();if(proposal||conflict){notebookReadGeneration++;void pilotRefresh(true)}}
+   e.stopPropagation();if(!busy)cancelBoard();
  });
+ function focusInSheet(el){
+   el.focus({preventScroll:true});
+   const box=modal.getBoundingClientRect(),rect=el.getBoundingClientRect();
+   const top=box.top+modal.clientTop+4,bottom=box.top+modal.clientTop+modal.clientHeight-4;
+   if(rect.bottom>bottom)modal.scrollTop+=Math.ceil(rect.bottom-bottom);
+   else if(rect.top<top)modal.scrollTop-=Math.ceil(top-rect.top);
+ }
  const guard=e=>{
    if(!live())return;
    e.preventDefault();
    if(busy)return;
    if(dirty()&&!proposal&&!conflict){
-     error.textContent='Para sair sem salvar, escolha Cancelar. Para manter suas alterações, continue editando.';
-     cancel.focus({preventScroll:true});return;
+     error.textContent=recovery?'Para voltar sem enviar, escolha Fechar. O rascunho ficará nesta aba.':'Para sair sem salvar, escolha Cancelar. Para manter suas alterações, continue editando.';
+     focusInSheet(cancel);return;
    }
-   if(proposal||conflict){cancel.focus({preventScroll:true});return}
-   close();
+   if(proposal||conflict){focusInSheet(cancel);return}
+   cancelBoard();
  };
  boardExitGuards.set(form,guard);
  form.addEventListener('submit',async e=>{
@@ -2654,12 +2753,18 @@ function boardForm(b,trigger=document.activeElement){
    const active=document.activeElement;
    const field=active===name||active===desc?active:lastField;
    const caret=proposal?.caret||{field,range:[field.selectionStart,field.selectionEnd,field.selectionDirection]};
-   proposal??={intent:{kind:'saveBoard',id:key},fields:{id:key,name:name.value,description:desc.value},caret};
+   // Uma falha local precisa ser visível antes de iniciar a leitura de sessão:
+   // o portão pode remover o formulário de maneira síncrona.
+   try{checkpoint()}catch{error.textContent=boardLocalFailure;return}
+   proposal??={intent:{kind:'saveBoard',id:key,recovery:Boolean(recovery),base:local.base,
+     beforeBoardWrite:row=>{try{checkpoint(true,row.order)}catch{throw Object.assign(new Error(boardLocalFailure),{code:'local-draft'})}}},
+     fields:{id:key,name:name.value,description:desc.value},caret};
    busy=true;error.replaceChildren();controls();message.textContent='Salvando quadro… Aguarde a confirmação.';
    try{
      const saved=await store.saveBoard(proposal.fields,baseRev,proposal.intent);
      if(!live())return;
      const rows=pilotDB.confirmedRows();if(rows)data=rows;
+     try{putBoardDraft(local,true)}catch{document.getElementById('pilotDraftWarning').textContent='Quadro salvo. O rascunho local não pôde ser apagado.'}
      closeSheet(false);
      if(b){render();returnFocus()}else await navigate({type:'board',boardId:saved.id});
    }catch(err){
@@ -2671,9 +2776,9 @@ function boardForm(b,trigger=document.activeElement){
      error.textContent=displayError(err);
      if(err.code==='duplicate'&&err.current)error.insertAdjacentHTML('beforeend',btn('openDuplicate','Abrir quadro existente','ghost',err.current.id));
      controls();
-     if(conflict)cancel.focus({preventScroll:true});
-     else if(uncertain)send.focus({preventScroll:true});
-     else{caret.field.focus({preventScroll:true});caret.field.setSelectionRange(...caret.range)}
+     if(conflict)focusInSheet(cancel);
+     else if(uncertain)focusInSheet(send);
+     else{focusInSheet(caret.field);caret.field.setSelectionRange(...caret.range)}
    }
  });
 }
@@ -4841,7 +4946,7 @@ function pilotDenied(code) {
   if(pilotOwner){linkChecks.clear();saveLinkChecks();pinChecks.clear();persistPinChecks();}
   pilotDB.endGoalSession();
   ++clockEpoch;clearTimeout(routineExpiry);resetHomeArt();
-  pilotRemember();routineProposals.clear();reflectionDrafts.clear();entryReceipts.clear();pilotLocked=true;ready=false;clearTimeout(timer);resetDayChoices(true);dayChoices.verified=false;
+  pilotRemember();boardDrafts=[];routineProposals.clear();reflectionDrafts.clear();entryReceipts.clear();pilotLocked=true;ready=false;clearTimeout(timer);resetDayChoices(true);dayChoices.verified=false;
   const message=code==='forbidden'?'Acesso à conta indisponível.':'Sua sessão terminou. Entre novamente para continuar.';
   if(modal.open)modal.close();
   document.body.replaceChildren(Object.assign(document.createElement('p'),{textContent:message}));
@@ -4915,7 +5020,7 @@ async function init(){
     data=loaded;loadPinChecks();
     try{await pilotSyncDay(true)}catch(e){if(pilotLocked)throw e;}
     if(pilotLocked||pilotOwner!==frameElement?.dataset.owner)return;
-    ready=true;notice('');pilotRecovery();render();
+    ready=true;notice('');pilotRecovery();loadBoardDrafts();render();
     void paintStore.load().catch(()=>{});
   }catch(e){
     if(!pilotLocked){
@@ -4961,6 +5066,7 @@ function applyTheme(theme){
 applyTheme(parent.document.documentElement.dataset.theme);
 setInterval(pilotRefresh,15000);
 document.getElementById('pilotRecover').addEventListener('click',()=>recoverSheet());
+document.getElementById('pilotBoardRecover').addEventListener('click',e=>chooseBoardDraft(e.currentTarget));
 setStatic();init();
 
 }

@@ -114,7 +114,7 @@ function counts(snapshot) {
   const n=(x,one,many)=>x+' '+(x===1?one:many);
   return [n(snapshot.boards.length,'quadro','quadros'),n(snapshot.items.length,'item','itens'),n(snapshot.routines.length,'rotina','rotinas'),n(snapshot.routineChecks.length,'realização','realizações')].join(' · ');
 }
-const logoutDialog='<dialog id="logout-dialog" aria-labelledby="logout-title"><h2 id="logout-title">Sair da conta?</h2><p>Os quadros salvos ficam na conta. Sair limpa as escolhas de hoje deste navegador e descarta os rascunhos de notas e reflexões desta conta nesta aba.</p><p id="logout-error" role="alert" class="notice error"></p><div class="actions">'+button('Cancelar','cancel-logout','quiet')+button('Sair da conta','confirm-logout','strong')+'</div></dialog>';
+const logoutDialog='<dialog id="logout-dialog" aria-labelledby="logout-title"><h2 id="logout-title">Sair da conta?</h2><p>Os quadros salvos ficam na conta. Sair limpa as escolhas de hoje deste navegador e descarta os rascunhos de quadros, notas e reflexões desta conta nesta aba.</p><p id="logout-error" role="alert" class="notice error"></p><div class="actions">'+button('Cancelar','cancel-logout','quiet')+button('Sair da conta','confirm-logout','strong')+'</div></dialog>';
 function account(snapshot) {
   const meta=user.user_metadata||{};
   const name=String(meta.full_name||meta.name||user.email||'Conta Google');
@@ -135,7 +135,7 @@ function account(snapshot) {
     '<p>Antes de reiniciar, cancele e use “Exportar JSON” e “Exportar pinturas e diário”. Restaure a cópia de pinturas no Passo 4, antes de criar o novo caderno. As imagens geradas não fazem parte da cópia.</p>'+
     '<label><input type="checkbox" id="reset-confirm-check" required disabled> Entendo que os dados atuais desta conta serão apagados permanentemente.</label>'+
     '<p role="alert" class="notice error"></p><div class="actions">'+button('Cancelar','reset-cancel','quiet')+button('Apagar tudo e recomeçar','reset-confirm','danger','disabled')+'</div></dialog>'+
-    '<section class="accountSection"><h2>Dados e sessão</h2><p>Os quadros ficam na nuvem, vinculados à sua conta. Enquanto uma nota aguarda confirmação de salvamento, esta aba pode guardar um rascunho temporário para a mesma conta.</p><p>As tarefas que você escolhe para hoje ficam neste navegador. Em outro dispositivo, você pode fazer uma seleção diferente. As escolhas do dia ficam fora das cópias do caderno e da pintura.</p><div class="actions">'+button('Sair da conta','logout','subtle')+'</div></section></section>'+
+    '<section class="accountSection"><h2>Dados e sessão</h2><p>Os quadros ficam na nuvem, vinculados à sua conta. Uma edição de quadro ou nota pode deixar um rascunho temporário nesta aba, disponível só na interface da mesma conta.</p><p>As tarefas que você escolhe para hoje ficam neste navegador. Em outro dispositivo, você pode fazer uma seleção diferente. As escolhas do dia ficam fora das cópias do caderno e da pintura.</p><div class="actions">'+button('Sair da conta','logout','subtle')+'</div></section></section>'+
     '<dialog id="restore-dialog" aria-labelledby="restore-title"><h2 id="restore-title">Substituir os quadros da conta?</h2><p>O arquivo <strong id="restore-name"></strong> substituirá os quadros, itens e rotinas desta conta. As pinturas e o diário serão preservados.</p><dl class="compare"><div><dt>Na conta</dt><dd id="restore-current"></dd></div><div><dt>No arquivo</dt><dd id="restore-next"></dd></div></dl><p id="restore-error" class="notice error" role="alert"></p><div class="actions">'+button('Cancelar','cancel-restore','quiet')+button('Substituir e restaurar','confirm-restore','danger')+'</div></dialog>'+
     logoutDialog;
   const identity=user.id;
@@ -238,6 +238,7 @@ async function confirmRestore() {
 function clearDrafts(identity){
   try{
     sessionStorage.removeItem('eq:note-draft:v1:'+identity);
+    sessionStorage.removeItem('eq:board-drafts:v1:'+identity);
     sessionStorage.removeItem('eq:link-check:v1:'+identity);
     sessionStorage.removeItem('eq:pin-check:v1:'+identity);
     const prefix='eq:review-reflection:v1:'+identity+':';

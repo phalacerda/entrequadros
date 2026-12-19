@@ -409,6 +409,7 @@ export function createPilotDatabase({auth,validate,defaultNames,expectedOwner,on
     const proposed={...wireHead,[table]:rows},expected=rev;
     validate(proposed);
     attempt={owner,version:expected,before:actual,after,result:attempt?.result||result};
+    if(table==='boards')intent.beforeBoardWrite?.(after);
     rowAttempts.set(intent,attempt);onStatus?.('Salvando na conta…');
     try{
       const receipt=await call('eq_write',{expected_version:expected,new_snapshot:proposed});
