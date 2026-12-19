@@ -3780,7 +3780,7 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
    if(!step||el.getAttribute('href')!==workspaceHref(task.boardId,task.id,step.id))return;
    // A mesma rota profunda e a mesma folha, sem desmontar o acionador que Escape reencontra.
    el.focus({preventScroll:true});rememberPosition();view={...view,itemId:task.id,subId:step.id};
-   publishEditorState('push');openRoutedStep(task,step.id);
+   publishEditorState('push');detailBegin('subs',task,step.id);
    detailSheetState.receiptReturn={change,trigger:el,epoch:localInteractionEpoch};
    return;
  }
@@ -4369,22 +4369,27 @@ function endStepStatus(leaving=false){
      $('#pilotStatus')?.textContent===openEditStatus)pilotStatus('Há alterações em outra sessão.');
 }
 
-function detailSheetMarkup(state) {
+function detailSheetMarkup(state,initial) {
   const source = item(state.source);
   if(state.mode==='links')return linkSheet(state);
   const steps = source.subtasks || [];
   const edit = steps.find(s => s.id === state.editing);
-  const title = edit ? 'Editar subtarefa' : 'Nova subtarefa';
-  const rows = steps.map(s => '<div class="subRow"><button type="button" class="subToggle" role="checkbox" aria-checked="'+s.done+'" data-a="detailSubToggle" data-id="'+esc(s.id)+'" aria-label="'+esc(s.title)+'"><span class="subCheck">'+(s.done?icon('check'):'')+'</span><span class="'+(s.done?'done':'')+'">'+esc(s.title)+'</span></button>'+ib('detailSubEdit','Editar subtarefa '+s.title,s.id,'write')+ib('detailSubDelete','Excluir subtarefa '+s.title,s.id,'trash')+'</div>').join('');
-  const entry = '<form class="subEntry" novalidate>'+field('Título','title',edit?.title||'','text','autocomplete="off"')+'<div class="alert" id="formError" role="alert"></div><div class="actions subActions">'+(edit?btn('detailSubCancel','Cancelar edição','ghost',source.id):'')+'<button type="submit" class="primary">'+(edit?'Salvar subtarefa':'Adicionar subtarefa')+'</button></div></form>';
-  const list = rows ? '<section class="subList"><h3>Subtarefas</h3><div class="detailChoices">'+rows+'</div></section>' : '';
-  return '<div class="sheet subtaskSheet">'+formContext('steps',[board(source.boardId).name,nameOf(source)])+'<h2 class="sheetTitle" id="sheetTitle">'+title+'</h2>'+entry+list+'<div class="actions">'+btn('close','Fechar','ghost')+'</div></div>';
+  const consult = Boolean(state.routeView && !edit);
+  const title = edit ? 'Editar subtarefa' : consult ? 'Subtarefas' : 'Nova subtarefa';
+  const rows = steps.map(s => '<div class="subRow"><button type="button" class="subToggle" role="checkbox" '+(initial && consult && s.id===state.routeView.subId?'autofocus ':'')+'aria-checked="'+s.done+'" data-a="detailSubToggle" data-id="'+esc(s.id)+'" aria-label="'+esc(s.title)+'"><span class="subCheck">'+(s.done?icon('check'):'')+'</span><span class="'+(s.done?'done':'')+'">'+esc(s.title)+'</span></button>'+ib('detailSubEdit','Editar subtarefa '+s.title,s.id,'write')+ib('detailSubDelete','Excluir subtarefa '+s.title,s.id,'trash')+'</div>').join('');
+  const entry = '<form class="subEntry" novalidate>'+field(consult?'Título da nova subtarefa':'Título','title',edit?.title||'','text','autocomplete="off"')+'<div class="alert" id="formError" role="alert"></div><div class="actions subActions">'+(edit?btn('detailSubCancel','Cancelar edição','ghost',source.id):'')+'<button type="submit" class="'+(consult?'secondary':'primary')+'">'+(edit?'Salvar subtarefa':'Adicionar subtarefa')+'</button></div></form>';
+  const list = rows ? '<section class="subList">'+(consult?'':'<h3>Subtarefas</h3>')+'<div class="detailChoices">'+rows+'</div></section>' : '';
+  const close = '<div class="actions">'+btn('close','Fechar','ghost')+'</div>';
+  const path=[board(source.boardId).name,nameOf(source)];
+  const context=consult?'<div class="entryContext">'+icon('steps')+'<span class="subBoardName">'+esc(path[0])+'</span> / <span class="subTaskName">'+esc(path[1])+'</span></div>':formContext('steps',path);
+  return '<div class="sheet subtaskSheet'+(consult?' subtaskConsult':'')+'">'+context+'<h2 class="sheetTitle" id="sheetTitle">'+title+'</h2>'+
+    (consult?'<div class="subConsultBody">'+list+entry+close+'</div>':entry+list+close)+'</div>';
 }
 
 function detailPaint(focusSelector, initial=false, waiting=null) {
   const state = detailSheetState;
   if (!state || !item(state.source)) return;
-  const markup = detailSheetMarkup(state);
+  const markup = detailSheetMarkup(state,initial);
   const submit = state.mode === 'subs' ? async values => {
     const title = String(values.title || '').trim();
     if (!title) entryError('title','Dê um título à subtarefa.');
@@ -4407,7 +4412,9 @@ function detailPaint(focusSelector, initial=false, waiting=null) {
       sheet.className=next.className;
       sheet.querySelector('#sheetTitle').replaceWith(next.querySelector('#sheetTitle'));
       waiting.remove();sheet.querySelector('[data-a=close]').removeAttribute('aria-describedby');
-      next.lastElementChild.remove();sheet.append(...next.children);
+      next.querySelector('[data-a=close]').parentElement.remove();
+      if(next.classList.contains('subtaskConsult'))sheet.prepend(next.querySelector('.entryContext'));
+      sheet.append(...next.children);
       state.restoredSteps=true;return;
     }
     modal.innerHTML = markup;
@@ -4428,11 +4435,11 @@ modal.addEventListener('click',event=>{
 modal.addEventListener('keydown',event=>{
   if(event.repeat && ['Enter',' '].includes(event.key) && event.target.closest('.linkSheet .detailChoice'))event.preventDefault();
 },true);
-function detailBegin(mode, source) {
+function detailBegin(mode, source, subId=null) {
   if (modal.open) return;
   if(mode==='links')loadLinkChecks(pilotOwner);
   detailSheetState = {mode, source:source.id, boardId:source.boardId, owner:pilotOwner, editing:null, action:mode==='links'?'detailLinks':'detailSubs',
-    routeView:mode==='subs' && view.subId && view.itemId===source.id ? view : null};
+    routeView:subId && view.subId===subId && view.itemId===source.id ? view : null};
   if(mode==='subs' && pendingStepRead() && routineOwned(staleSteps.owner)){
     // Nunca montar os controles da projeção vencida, nem bloquear Fechar durante a leitura.
     openSheet('<div class="sheet"><h2 class="sheetTitle" id="sheetTitle">Subtarefas</h2>'+
@@ -4441,7 +4448,7 @@ function detailBegin(mode, source) {
     if($('#pilotStatus')?.textContent===openEditStatus)pilotStatus('Há alterações em outra sessão.');
     void pilotRefresh();return;
   }
-  detailPaint(mode==='links'?'.detailChoice':'#first', true);
+  detailPaint(subId?'[data-a="detailSubToggle"][data-id="'+CSS.escape(subId)+'"]':mode==='links'?'.detailChoice':'#first',true);
   // O diálogo é reutilizado. O evento close anterior pode chegar depois da próxima abertura.
   if(mode==='links')detailSheetState.sheet=modal.firstElementChild;
 }
@@ -4513,10 +4520,6 @@ function checkReceiptReturn(){
   if(ret&&!ret.expired&&(ret.probe||ret.epoch!==localInteractionEpoch||pilotDB.version!==ret.change.version||!currentTaskReceipt(ret.change))){
     expireSheetReceipt(ret);
   }
-}
-function openRoutedStep(task,subId){
-  detailBegin('subs',task);
-  modal.querySelector('[data-a="detailSubToggle"][data-id="'+CSS.escape(subId)+'"]')?.focus();
 }
 function finishSubtaskRoute(report=true){
   if(!detailSheetState?.routeView || detailSheetState.routeView!==view)return;
@@ -4604,19 +4607,21 @@ async function detailAction(action, id, el) {
       return;
     }
     if (action === 'detailSubEdit' || action === 'detailSubCancel') {
+      const cancelTo=state.routeView && action==='detailSubCancel' && state.editing;
       state.editing = action === 'detailSubEdit' ? id : null;
-      detailPaint('#first');
+      detailPaint(cancelTo?'[data-a="detailSubEdit"][data-id="'+CSS.escape(cancelTo)+'"]':'#first');
       return;
     }
     if (!steps.some(s => s.id === id)) return;
     if (action === 'detailSubToggle') {
       const next = steps.map(s => s.id === id ? {...s,done:!s.done} : s);
       const input = modal.querySelector('#first'), typed = input?.value, edited = input?.form?.dataset.edited;
+      const range=input && [input.selectionStart,input.selectionEnd,input.selectionDirection];
       const intent={kind:'subtask',id:source.id,sub_id:id,rowRev:source.rev,value:next.find(step=>step.id===id).done};
       await writeDetail(source, () => store.saveItem({...source,subtasks:next},source.rev,intent), {selector:'[data-a="detailSubToggle"][data-id="'+id+'"]'});
       if (typed !== undefined && modal.open && detailSheetState === state){
         const entry=modal.querySelector('#first');
-        entry.value=typed;
+        entry.value=typed;entry.setSelectionRange(...range);
         if(edited==='true')entry.form.dataset.edited='true';
       }
     }
@@ -4897,7 +4902,7 @@ async function visitEditor(href,mode,historyTraversal=false,searchVisit=null){
  if(message){notice(message);return true}
  if(next.type==='board' && itemId){
    if(subId){
-     openRoutedStep(entry,subId);
+     detailBegin('subs',entry,subId);
    }else if(routine?.boardId===boardId)routineFocus(itemId);
    else {
      const card=page.querySelector('[data-board-item="'+CSS.escape(itemId)+'"]');
@@ -5236,7 +5241,9 @@ async function pilotRefresh(resuming=false){
         cleanTrail();render();$('#scroll').scrollTop=oldScroll;
         if(waiting && waiting.isConnected && !staleSteps){
           const task=item(state.source),present=task?.type==='task'&&task.boardId===state.boardId&&board(task.boardId);
-          if(present){
+          if(present && state.routeView && !task.subtasks.some(s=>s.id===state.routeView.subId)){
+            waiting.textContent='Essa subtarefa não está mais disponível.';
+          }else if(present){
             opener=matchFocus('detailSubs',task.id)||opener;
             detailPaint(null,false,waiting);
           }else waiting.textContent='A tarefa não está mais disponível neste quadro.';
