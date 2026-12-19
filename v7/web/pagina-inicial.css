@@ -85,6 +85,10 @@
 .hpAnatomyHead>div{flex:1 1 220px;min-width:0}
 .hpAnatomyHead h3{font-size:clamp(28px,3vw,38px)}.hpAnatomyHead p{margin-top:4px;color:var(--muted)}
 .hpAnatomyHead .hpPinRow{margin-top:0;flex:0 1 auto}
+.hpAnatomyHead .hpPinPreview{display:grid;gap:3px;max-width:100%;min-width:0;margin:0;padding:8px 12px;border-inline-start:2px solid var(--moss);border-radius:0 3px 3px 0;background:var(--wash)}
+.hpPinLabel{font:650 12px/1.4 var(--sans);letter-spacing:.05em}
+.hpPinValue{color:var(--ink);font:500 clamp(16px,1.65vw,21px)/1.25 var(--serif)}
+.hpPinValue>span{display:inline-block;max-width:100%}
 .hpPillars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(24px,3.4vw,48px)}
 .hpPillar{padding-top:22px;min-width:0}
 .hpPillar:nth-child(n+3){margin-top:22px;border-top:1px solid var(--line)}

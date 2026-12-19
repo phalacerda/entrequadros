@@ -13,6 +13,13 @@ const done = '<span class="hpSr">Concluída: </span>';
 const check = on => '<span class="hpCheck'+(on?' on':'')+'" aria-hidden="true">'+(on?icon('check',14):'')+'</span>';
 
 const cycles = {Diária:['hoje','hoje'],Semanal:['nesta semana','nesta semana'],Mensal:['neste mês','neste mês']};
+// Uma única medida em centímetros para cada eixo do bilhete fictício.
+const janela = {titulo:'Medidas da janela', larguraCm:140, alturaCm:160};
+function medidasEmMetros(m) {
+  if (!m || ![m.larguraCm,m.alturaCm].every(cm=>Number.isSafeInteger(cm) && cm>0)) return [];
+  const metros = cm=>(cm/100).toFixed(2).replace('.',',')+' m';
+  return [metros(m.larguraCm)+' de largura', metros(m.alturaCm)+' de altura'];
+}
 export const quadros = [
   {key:'house', name:'Casa', intro:'Consertos, compras e o que mantém a casa em ordem.',
     tasks:[{t:'Organizar a despensa', due:'Prazo · sáb.', subs:[['Separar o que venceu',true],['Comprar potes de vidro',false]]},
@@ -40,8 +47,8 @@ export const quadros = [
       {t:'Trocar as cortinas', due:'Sem prazo'}],
     goal:['Esvaziar o armário',4,6,'gavetas'],
     routines:[['Arrumar a cama','Diária',true],['Trocar a roupa de cama','Semanal',false]],
-    note:['Medidas da janela','1,40 m de largura por 1,60 m de altura. Trilho simples, tecido claro.'],
-    pin:'Medidas da janela', link:'Trocar as cortinas'},
+    note:[janela.titulo,[medidasEmMetros(janela).join(' por '),'Trilho simples, tecido claro.'].filter(Boolean).join('. ')],
+    pin:janela.titulo, pinMeasures:janela, link:'Trocar as cortinas'},
   {key:'cups', name:'Amigos', intro:'Encontros, cartas e as pessoas que fazem falta.',
     tasks:[{t:'Organizar o jantar de sábado', due:'Prazo · sáb.', subs:[['Confirmar quem vem',true],['Escolher o cardápio',false]]},
       {t:'Devolver o livro emprestado', due:'Prazo hoje', today:true}],
@@ -96,8 +103,13 @@ function boardPanel(b) {
   const [gt,gn,gof,unit] = b.goal;
   const routines = b.routines.map(([t,cycle,on,paused])=>'<li>'+check(on)+'<span>'+(on?'<span class="hpSr">Concluída: </span>':'')+t+
     '<small>'+cycle+' · '+(paused?'pausada, histórico guardado':on?'feita '+cycles[cycle][0]:'em aberto '+cycles[cycle][1])+'</small></span></li>').join('');
+  const medidas = medidasEmMetros(b.pinMeasures);
+  const pin = medidas.length
+    ? '<p class="hpPinPreview"><span class="hpPinLabel">Fixado · '+b.pin+'</span><span class="hpPinValue">'+
+        medidas.map(m=>'<span>'+m+'</span>').join(' · ')+'</span></p>'
+    : '<p class="hpPinRow"><span class="hpTag">Fixado</span> '+b.pin+'</p>';
   return '<header class="hpAnatomyHead">'+seal(b.key)+'<div><h3>'+b.name+'</h3><p>'+b.intro+'</p></div>'+
-      '<p class="hpPinRow"><span class="hpTag">Fixado</span> '+b.pin+'</p></header>'+
+      pin+'</header>'+
     '<div class="hpPillars">'+
       '<section class="hpPillar" aria-label="Tarefas e subtarefas"><h4>'+icon('list-todo')+'<span>Tarefas e subtarefas</span><span class="hpModes" aria-hidden="true"><span class="on">Lista</span><span>Colunas</span></span></h4>'+
         '<ul class="hpTasks">'+tasks+'</ul>'+

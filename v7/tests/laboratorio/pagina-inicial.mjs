@@ -102,6 +102,56 @@ async function exploreBoards(page) {
   assert.ok(await panel.evaluate(e=>e===document.activeElement));
 }
 
+// Duas ativações a partir da abertura. Nenhum scroll nem foco programático na prévia.
+async function pinnedWindowPreview(browser,base) {
+  const values = ['1,40 m de largura','1,60 m de altura'];
+  for (const [width,height] of [[320,568],[320,844],[390,844],[1280,900]]) {
+    for (const colorScheme of ['light','dark']) {
+      const page=await browser.newPage({viewport:{width,height},colorScheme,reducedMotion:'reduce'});
+      try {
+        await page.goto(base+'/');
+        await page.getByRole('link',{name:'Explorar funcionalidades',exact:true}).click();
+        const tabs=page.getByRole('tablist'), panel=page.getByRole('tabpanel');
+        assert.equal(new URL(page.url()).hash,'#caderno');
+        assert.equal(await panel.getAttribute('aria-labelledby'),'hp-aba-house');
+        await tabs.getByRole('tab',{name:'Quarto',exact:true}).click();
+        const preview=panel.locator('header .hpPinPreview'), full=panel.locator('.hpNoteCard p');
+        assert.equal(await preview.count(),1,'falta a prévia no Fixado do Quarto');
+        assert.equal(await preview.locator('.hpPinLabel').innerText(),'Fixado · Medidas da janela');
+        assert.deepEqual(await preview.locator('.hpPinValue > span').allTextContents(),values);
+        assert.equal(await full.textContent(),values.join(' por ')+'. Trilho simples, tecido claro.');
+        assert.equal(await panel.locator('a,button,input,details,summary,[contenteditable="true"]').count(),0);
+        const fits = e=>{
+          const r=e.getBoundingClientRect();
+          return r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth;
+        };
+        const line=preview.locator('.hpPinValue');
+        if (height===568 && !(await line.evaluate(fits))) {
+          await page.keyboard.press('PageDown');
+          await page.waitForFunction(fits,await line.elementHandle());
+        }
+        assert.ok(await line.evaluate(fits),'prévia inteira após Quarto: '+width+'×'+height+' '+colorScheme);
+        const m=await page.evaluate(measureHome);
+        assert.ok(m.text>=4.5 && m.overflow<=0,JSON.stringify(m));
+        for (const name of boards.filter(name=>name!=='Quarto')) {
+          await tabs.getByRole('tab',{name,exact:true}).click();
+          assert.equal(await panel.locator('.hpPinPreview').count(),0);
+        }
+        if (width===390 && colorScheme==='light') {
+          // Apenas na fixture em memória deste teste: o bilhete original independe da prévia.
+          await page.evaluate(async()=>{const {quadros}=await import('/pagina-inicial.js');
+            quadros.find(q=>q.name==='Quarto').pinMeasures={larguraCm:140,alturaCm:0};});
+          await tabs.getByRole('tab',{name:'Quarto',exact:true}).click();
+          assert.equal(await panel.locator('.hpPinPreview').count(),0);
+          assert.equal(await panel.locator('header .hpPinRow').textContent(),'Fixado Medidas da janela');
+          assert.equal(await full.textContent(),values.join(' por ')+'. Trilho simples, tecido claro.');
+        }
+      } finally {await page.close();}
+    }
+  }
+  console.log('ok      Página inicial · prévia de Quarto nas quatro janelas e nos dois temas; sem medida parcial');
+}
+
 async function exploreStudio(page) {
   const radio = (group,value)=>page.locator('input[type=radio][name="hp-'+group+'"][value="'+value+'"]');
   const art = page.locator('#hp-arte svg');
@@ -167,6 +217,7 @@ async function navigation(page,base) {
 export async function testHome(browser,base) {
   const origin = new URL(base).origin;
   assert.ok((await fetch(base+'/__lab/reset')).ok,'reiniciar o laboratório');
+  await pinnedWindowPreview(browser,base);
   const boundary = await browser.newPage({viewport:{width:820,height:844}});
   try {
     await boundary.goto(base+'/');
