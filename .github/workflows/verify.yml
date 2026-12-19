@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  laboratorio:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -40,9 +40,38 @@ jobs:
           curl -fsS http://127.0.0.1:8420/entrar >/dev/null
           node v7/tests/laboratorio/fluxo.mjs
           node v7/tests/laboratorio/pinturas.mjs
+
+  auditorias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Testar auditorias, rascunho e Foco em Chromium, só com dados sintéticos
+        run: |
+          scratch="$(mktemp -d)"
+          npm install --prefix "$scratch" --no-audit --no-fund playwright@1.62.1
+          "$scratch/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$scratch/node_modules"
+          python3 -m pip install --target "$scratch/python" 'Pillow>=10.2,<13'
+          export PYTHONPATH="$scratch/python"
           for width in 320 390 1280; do
             python3 v7/tests/browser/auditoria_r2.py "$width" --engine chromium
           done
           python3 v7/tests/browser/auditoria_r3.py 390 --engine chromium
           python3 v7/tests/browser/rascunho_quadro.py 390 --engine chromium
           python3 v7/tests/browser/foco_busca.py 390 --engine chromium
+
+  verify:
+    name: verify
+    needs: [laboratorio, auditorias]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Exigir sucesso nas duas trilhas
+        env:
+          LABORATORIO: ${{ needs.laboratorio.result }}
+          AUDITORIAS: ${{ needs.auditorias.result }}
+        run: test "$LABORATORIO" = success && test "$AUDITORIAS" = success
