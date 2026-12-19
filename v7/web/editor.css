@@ -589,3 +589,8 @@ details.fixedSection.eqDisclosure{display:block}.fixedSection.eqDisclosure>summa
 .taskChangeFeedback{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
 .taskChangeFeedback button{color:var(--green);text-decoration:underline;text-underline-offset:.2em}
 .editor #noteReadingTitle{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px 1px}
+
+/* O estado do envio pertence à folha onde o quadro foi editado. */
+.boardSaveStatus:empty{display:none}
+.boardSheet [readonly]{cursor:default}
+.noteConflict{margin-block:.5rem}.noteConflict summary{cursor:pointer}.noteConflict pre{max-height:14rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}

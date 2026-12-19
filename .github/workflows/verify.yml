@@ -43,3 +43,5 @@ jobs:
           for width in 320 390 1280; do
             python3 v7/tests/browser/auditoria_r2.py "$width" --engine chromium
           done
+          python3 v7/tests/browser/auditoria_r3.py 390 --engine chromium
+          python3 v7/tests/browser/rascunho_quadro.py 390 --engine chromium
