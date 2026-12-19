@@ -14,6 +14,8 @@ const readline = require('node:readline');
    go:async(path)=>page.goto(base+path).then(()=>true),
    outerButton:(name)=>page.getByRole('button',{name,exact:true}).click(),
    js:async(expr)=>page.evaluate(expr),
+   text:async(text)=>page.keyboard.insertText(text),
+   media:async(options)=>page.emulateMedia(options),
    key:async(key)=>page.keyboard.press(keys[key]||key),
    tap:async(selector)=>page.frameLocator('iframe').locator(selector).tap(),
    png:async(path)=>page.screenshot({path}).then(()=>true),

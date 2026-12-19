@@ -73,6 +73,10 @@ atraso e prazo levam texto, fases da pintura levam "Fase n de 5", tarefa conclu�
 ### Rodada 2 · demais telas (só CSS, anexado aos arquivos existentes) — aprovada pela dona do projeto em 14/12/2026
 - **Foco**: "Escolhidas para hoje", "Vencem hoje" e "Datas anteriores" viram placas; Hoje/Próximos 7 dias é uma pílula
   segmentada com o período atual em musgo. "Datas anteriores" mantém a seta de abrir (desenhada em CSS, gira 90° ao abrir).
+- **Escolher tarefa existente**: a folha do Foco mantém o seletor nativo e a confirmação “Escolher para hoje”.
+  A busca opcional compara trechos do título e do quadro, sem diferenciar maiúsculas e acentos. Até nove opções, o foco
+  inicial continua no seletor. A legenda abaixo dele mostra a opção inteira mesmo em 320 px; cada controle tem alvo de
+  pelo menos 44 px e o estado sem resultados oferece “Limpar busca”. A consulta termina com a folha, sem mudar a tarefa.
 - **Calendário**: folha do mês e agenda em placas. **Busca**: campo em pílula com contorno de foco no conjunto; resultados em
   placa. **Revisão**: cabeçalho e seções em placas.
 - **Ateliê (Meu Quadrinho, Diário, Galeria) e Conta / Plano e uso**: painéis, pinturas, linhas do diário, itens da coleção e

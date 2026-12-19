@@ -2097,6 +2097,7 @@ function refreshChoicesUI(){
   if(view.type!=='focus'||!container)return;
   const before=document.activeElement,inside=document.hasFocus()&&frameElement.getClientRects().length&&container.contains(before);
   container.innerHTML=focusContents(focusOptions());
+  if(modal.open)modal.querySelector('.focusTaskPicker')?.dispatchEvent(new Event('choicesupdated'));
   if(inside&&!modal.open){
     const restored=(before.id&&document.getElementById(before.id))||matchFocus(before.dataset.a,before.dataset.id,container)
       ||$('#dayChoiceHeading')||page.querySelector('h1');
@@ -2183,6 +2184,67 @@ async function editDayChoice(action,id,el){
   }finally{
     if(dayChoices.writing===token){dayChoices.writing=null;refreshChoicesUI();if(dayChoices.invalidated)void readDayChoices(true)}
   }
+}
+// A consulta só pertence a esta folha, inclusive ao suspender a página no histórico do navegador.
+function discardFocusTaskPicker(){
+  if(!modal.querySelector('.focusTaskPicker'))return;
+  if(modal.open)closeSheet(false);
+  modal.replaceChildren();dialogSubmit=null;
+}
+function openFocusTaskPicker(trigger){
+  if(view.type!=='focus'||view.period==='proximos'||dayChoices.phase!=='ready'||modal.open)return;
+  const generation=dayChoices.generation, origin=view;
+  function availableRows(){
+    const boards=new Map(data.boards.map(b=>[b.id,b.name]));
+    return data.items.filter(t=>t.type==='task'&&!t.done&&!dayChoices.ids.has(t.id)&&boards.has(t.boardId))
+      .map(t=>{const title=nameOf(t),context=boards.get(t.boardId);
+        return {id:t.id,title,context,key:normal(title+' · '+context)};})
+      .sort((a,b)=>a.context.localeCompare(b.context,'pt-BR')||a.title.localeCompare(b.title,'pt-BR'));
+  }
+  let rows=availableRows();
+  if(!rows.length){refreshChoicesUI();return}
+  // No caderno curto o seletor nativo continua sendo o primeiro controle focado.
+  const short=rows.length<=9;
+  trigger.focus({preventScroll:true});
+  formSheet('Escolher tarefa existente',
+    '<label class="field">Buscar por tarefa ou quadro<input '+(!short?'id="first" ':'')+'data-choice-query type="text" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>'+
+    '<p class="choiceCount" role="status" aria-atomic="true"></p><button type="button" class="ghost choiceClear" hidden>Limpar busca</button>'+
+    '<label class="field">Quadro e tarefa<select '+(short?'id="first" ':'')+'name="taskId"></select></label>'+
+    '<p class="choicePreview wrap"></p><p class="choiceHint">Isso não altera o prazo nem conclui a tarefa.</p>',
+    'Escolher para hoje',async({taskId})=>{
+      if(!modal.open||!form.isConnected||origin!==view||generation!==dayChoices.generation||
+        !select.value||select.value!==taskId||dayChoices.ids.has(taskId))return;
+      closeSheet();await editDayChoice('dayChoiceAdd',taskId,trigger);
+      if(view===origin&&!modal.open)$('#dayChoiceHeading')?.focus();
+    });
+  const form=modal.querySelector('form'),query=form.querySelector('[data-choice-query]'),select=form.elements.taskId;
+  const clear=form.querySelector('.choiceClear'),count=form.querySelector('.choiceCount'),preview=form.querySelector('.choicePreview');
+  form.classList.add('focusTaskPicker');
+  const describe=()=>{preview.textContent=select.selectedOptions[0]?.textContent||'';preview.hidden=!select.value;};
+  function filter(){
+    const needle=normal(query.value.trim()),previous=select.value;
+    const focused=document.activeElement,matches=rows.filter(r=>r.key.includes(needle));
+    select.replaceChildren(...matches.map(r=>new Option(r.context+' · '+r.title,r.id,false,r.id===previous)));
+    select.disabled=!matches.length;form.querySelector('[type=submit]').disabled=select.disabled;
+    const summary=!matches.length?'Nenhuma tarefa encontrada.':matches.length===1?'1 tarefa disponível.':matches.length+' tarefas disponíveis.';
+    if(count.textContent!==summary)count.textContent=summary;
+    clear.hidden=Boolean(matches.length)||!query.value;
+    if(form.contains(focused)&&(focused.hidden||focused.disabled))query.focus({preventScroll:true});
+    describe();
+  }
+  form.addEventListener('choicesupdated',()=>{
+    const nextTrigger=page.querySelector('[data-a=focusChooseTask]');
+    opener=nextTrigger||$('#dayChoiceHeading');
+    if(dayChoices.phase!=='ready'||generation!==dayChoices.generation||origin!==view||!nextTrigger){closeSheet();return}
+    rows=availableRows();filter();
+  });
+  query.addEventListener('input',filter);
+  query.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!select.disabled)select.focus();}
+  });
+  clear.addEventListener('click',()=>{query.value='';query.focus();filter();});
+  select.addEventListener('change',describe);
+  filter();
 }
 function focusOptions(){
  const today=RoutineTime.today();
@@ -3484,7 +3546,7 @@ function moveTaskSheet(source){
 function sheetCommitPending(){
   if(!modal.open)return false;
   const submit=modal.querySelector('[type=submit]:disabled');
-  return Boolean(submit && (!submit.form?.matches('.moveTaskForm,.templateReview')||submit.form.dataset.writing==='true'));
+  return Boolean(submit && !submit.form?.matches('.focusTaskPicker') && (!submit.form?.matches('.moveTaskForm,.templateReview')||submit.form.dataset.writing==='true'));
 }
 
 function removeForm(i){
@@ -3517,7 +3579,9 @@ modal.addEventListener('cancel',e=>{
     return;
   }
   if(sheetCommitPending() && !modal.querySelector('[data-task-sending],[data-routine-sending]'))e.preventDefault()});
-modal.addEventListener('close',()=>{if(!modal.open&&document.activeElement===document.body&&opener?.isConnected)opener.focus();if(!modal.open&&notebookReadGeneration!==notebookAppliedGeneration)void pilotRefresh(true)});
+modal.addEventListener('close',()=>{
+  if(!modal.open)discardFocusTaskPicker();
+  if(!modal.open&&document.activeElement===document.body&&opener?.isConnected)opener.focus();if(!modal.open&&notebookReadGeneration!==notebookAppliedGeneration)void pilotRefresh(true)});
 async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')return;if(a==='close'){closeSheet();return}if(a==='sidebar'){if(matchMedia('(max-width:760px)').matches)drawerOpen();else document.body.classList.toggle('side-hidden');return}if(a==='drawerClose'){drawerClose();$('#toggle').focus();return}
  if(el?.closest('#editorExtras') && (!draft?.rev || draft.conflict || view.id!==draft.id ||
     item(draft.id)?.boardId!==view.boardId || (a!=='detailOpen'&&id!==draft.id)))return;
@@ -3588,15 +3652,7 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
  }
  if(a==='back'){await back();return}
  if(a==='home'||a==='board'||a==='search'){if(a==='search'&&view.type==='search'){$('#query').focus();return}await navigate(a==='home'?{type:'home'}:a==='board'?{type:'board',boardId:id}:{type:'search',q:''});return}
- if(a==='focusChooseTask'){
-   if(view.type!=='focus'||view.period==='proximos'||dayChoices.phase!=='ready')return;
-   const pool=data.items.filter(t=>t.type==='task'&&!t.done&&!dayChoices.ids.has(t.id)&&board(t.boardId)).sort((a,b)=>board(a.boardId).name.localeCompare(board(b.boardId).name,'pt-BR')||nameOf(a).localeCompare(nameOf(b),'pt-BR'));
-   if(!pool.length){refreshChoicesUI();return}
-   formSheet('Escolher tarefa existente','<label class="field">Quadro e tarefa<select id="first" name="taskId">'+pool.map(t=>'<option value="'+esc(t.id)+'">'+esc(board(t.boardId).name+' · '+nameOf(t))+'</option>').join('')+'</select></label><p>Isso não altera o prazo nem conclui a tarefa.</p>','Escolher para hoje',async values=>{
-     closeSheet();await editDayChoice('dayChoiceAdd',values.taskId,el);
-     if(view.type==='focus')($('#dayChoiceHeading'))?.focus();
-   });return;
- }
+ if(a==='focusChooseTask'){openFocusTaskPicker(el);return}
  if(['dayChoicePick','dayChoiceRemove','dayChoiceRetry'].includes(a)){await editDayChoice(a,id,el);return}
  if(a==='templatesOpen'){if(view.type==='home'){el.focus({preventScroll:true});templateDialog()}return}
  if(a==='moveTask'){el.focus({preventScroll:true});moveTaskSheet(item(id));return}
@@ -4937,7 +4993,7 @@ window.pilotCanLeave=async()=>{
   if(pilotLocked)return !draft?.dirty;
   if(draft?.dirty && !draft.conflict && !await flush())return false;
   const ok=pilotCanLeaveNow();
-  if(ok)rememberPosition();
+  if(ok){discardFocusTaskPicker();rememberPosition();}
   return ok;
 };
 window.pilotDiscardDraft=()=>{pilotAbandoned=true;clearTimeout(timer);clearEditorDraft(draft);if(draft)draft.dirty=false};
@@ -4949,6 +5005,7 @@ function pilotDenied(code) {
   ++clockEpoch;clearTimeout(routineExpiry);resetHomeArt();
   pilotRemember();boardDrafts=[];routineProposals.clear();reflectionDrafts.clear();entryReceipts.clear();pilotLocked=true;ready=false;clearTimeout(timer);resetDayChoices(true);dayChoices.verified=false;
   const message=code==='forbidden'?'Acesso à conta indisponível.':'Sua sessão terminou. Entre novamente para continuar.';
+  discardFocusTaskPicker();
   if(modal.open)modal.close();
   document.body.replaceChildren(Object.assign(document.createElement('p'),{textContent:message}));
   document.body.hidden=false;
@@ -5033,11 +5090,11 @@ async function init(){
   if(ready&&!pilotLocked)parent.postMessage({type:'eq-editor-ready',owner:pilotOwner},location.origin);
 }
 document.addEventListener('input',event=>{
-  if(event.target.form && !event.target.form.matches('.reflectionForm') && modal.contains(event.target))event.target.form.dataset.edited='true';
+  if(event.target.form && !event.target.form.matches('.reflectionForm,.focusTaskPicker') && modal.contains(event.target))event.target.form.dataset.edited='true';
 });
-document.addEventListener('change',event=>{if(event.target.form && !event.target.form.matches('.reflectionForm') && modal.contains(event.target))event.target.form.dataset.edited='true'});
+document.addEventListener('change',event=>{if(event.target.form && !event.target.form.matches('.reflectionForm,.focusTaskPicker') && modal.contains(event.target))event.target.form.dataset.edited='true'});
 window.addEventListener('beforeunload',e=>{if(!pilotCanLeaveNow() || [...goalProgressByKey.values()].some(hasGoalProposal) || [...reflectionDrafts.values()].some(x=>x.owner===pilotOwner&&x.volatile)){pilotRemember();e.preventDefault();e.returnValue=''}});
-window.addEventListener('pagehide',()=>{++clockEpoch;clockTask=null;checkedClock=-Infinity;clearTimeout(routineExpiry);pilotRemember();resetDayChoices(true);dayChoices.verified=false;dayChoices.phase='loading'});
+window.addEventListener('pagehide',()=>{discardFocusTaskPicker();++clockEpoch;clockTask=null;checkedClock=-Infinity;clearTimeout(routineExpiry);pilotRemember();resetDayChoices(true);dayChoices.verified=false;dayChoices.phase='loading'});
 window.addEventListener('focus',pilotRefresh);
 // Outra aba pode ter aplicado ou restaurado uma pintura. Relê só o estado das pinturas.
 // Desligado ({enabled:false}), não relê a cada foco: o fluxo atual não ganha requisições.

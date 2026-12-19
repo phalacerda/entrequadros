@@ -594,3 +594,14 @@ details.fixedSection.eqDisclosure{display:block}.fixedSection.eqDisclosure>summa
 .boardSaveStatus:empty{display:none}
 .boardSheet [readonly]{cursor:default}
 .noteConflict{margin-block:.5rem}.noteConflict summary{cursor:pointer}.noteConflict pre{max-height:14rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+
+/* Foco · a lista nativa continua utilizável sem digitar; a legenda quebra títulos longos. */
+.focusTaskPicker label.field{min-width:0;grid-template-columns:minmax(0,1fr)}
+.focusTaskPicker label.field :is(input,select),.focusTaskPicker button,.focusTaskPicker .actions button{min-height:44px}
+.focusTaskPicker label.field :is(input,select){border-color:var(--muted);font-size:16px}
+.focusTaskPicker .choiceCount,.focusTaskPicker .choiceHint{color:var(--muted);font-size:13px;line-height:1.5}
+.focusTaskPicker .choiceCount{margin-top:6px}
+.focusTaskPicker .choiceClear{text-decoration:underline;text-underline-offset:3px}
+.focusTaskPicker .choicePreview{margin:6px 0 0;border-inline-start:2px solid var(--line);padding-inline-start:9px;line-height:1.45}
+.focusTaskPicker .choiceHint{margin-top:14px}
+.focusTaskPicker button:disabled{cursor:not-allowed}
