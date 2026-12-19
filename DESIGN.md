@@ -97,6 +97,10 @@ tem sessão continua indo direto para `/quadros`. Todos os exemplos são sintét
 - **01 Quadros (`#caderno`)**: lista de abas (`role=tablist`, tabindex móvel; setas, Home e End com volta) com os cinco
   quadros iniciais e um painel de anatomia com os quatro pilares: Tarefas e subtarefas (Lista/Colunas), Metas, Rotinas,
   Notas · Fixados · Vínculos. Pilares em duas colunas ≥ 720px.
+  No exemplo **Quarto**, o Fixado “Medidas da janela” traz largura e altura legíveis sem abrir a nota. O fundo lavado,
+  o filete musgo e a serifa distinguem o bilhete de um botão; as medidas passam para duas linhas quando necessário.
+  Os números vêm do mesmo registro fictício que compõe a nota integral, no quarto pilar. Sem o par válido de medidas,
+  o cabeçalho mostra só o título do fixado. Os outros quatro quadros e a página de entrada não mudam.
 - **02 Dia a dia (`#vistas`)**: grade 2×2 (uma coluna abaixo de 720px) com Foco, Calendário, Buscar e Revisão. Cada
   amostra é decorativa (`aria-hidden`); o parágrafo abaixo carrega o sentido.
 - **03 Ateliê (`#atelie`)**: faixa de parede (`--wash`). Ateliê ao vivo (uma coluna abaixo de 900px): 5 fases (0/1/4/9/16 pinceladas) × 3 paletas
