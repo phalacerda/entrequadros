@@ -3,6 +3,7 @@ python3 v7/tests/browser/foco_busca.py 390 --engine chromium [--out DIR]
 --controle /caminho/do/checkout compara a versão anterior sem instalar nada.
 """
 import copy, json, random, sys, tempfile, uuid
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -88,7 +89,67 @@ def gesture_case(n):
  snapshot=copy.deepcopy(book());lab.b.key('Return');picked(expected);ok('Caderno inalterado '+str(n),snapshot==book())
  lab.measure['gestos-'+str(n)]=1+gestures+3  # abrir + localizar + Tab, Tab, Enter
  remove()
+@contextmanager
+def outra_aba():
+ # Dois contextos de navegação de topo, na mesma sessão. A sincronização é da aplicação;
+ # o ensaio nunca grava diretamente na seleção nem dispara choicesupdated.
+ main=lab.b
+ if lab.args.engine=='chromium':
+  assert main.js("Boolean(window.abaDoEnsaio=window.open('/foco','_blank'))"),'aba não abriu'
+  run=main.js;doc="window.abaDoEnsaio.document"
+  close=lambda:main.js('void window.abaDoEnsaio.close()')
+ else:
+  from webkit_driver import fun,P,S,I
+  peer=copy.copy(main)
+  peer.view=fun(main.web,'webkit_web_view_new_with_related_view',P,P)(main.view)
+  window=fun(main.gtk,'gtk_window_new',P,I)(0)
+  fun(main.gtk,'gtk_window_set_default_size',None,P,I,I)(window,lab.w,lab.height)
+  fun(main.gtk,'gtk_container_add',None,P,P)(window,peer.view)
+  fun(main.gtk,'gtk_widget_show_all',None,P)(window)
+  fun(main.web,'webkit_web_view_load_uri',None,P,S)(peer.view,(lab.base+'/foco').encode())
+  run=peer.js;doc='document'
+  close=lambda:fun(main.gtk,'gtk_widget_destroy',None,P)(window)
+ def act(code):
+  return run("(()=>{const d="+doc+".querySelector('iframe')?.contentDocument;if(!d)return false;const q=s=>d.querySelector(s);"+code+"})()")
+ try:yield act
+ finally:close()
+
+def duas_abas():
+ ids=opened(14);target,neighbor=ids[-1],ids[-2]
+ search('estudio');click(submit);picked(target)
+ tap(button);wait(sel)
+ options=lambda:ev("return Array.from(q('dialog select').options,o=>o.value)")
+ ok('A abre com 13 tarefas e exclui a já escolhida',len(options())==13 and target not in options())
+ search('EsTuDiO');ev("q('[data-choice-query]').setSelectionRange(1,4)")
+ with outra_aba() as peer:
+  def peer_click(s):
+   until(lambda:peer('const e=q('+j(s)+');if(!e||e.disabled||!e.getClientRects().length)return false;e.click();return true'),s)
+  def peer_choose():
+   peer_click(button)
+   until(lambda:peer('const s=q('+j(sel)+');if(!s)return false;s.value='+j(target)+';s.dispatchEvent(new d.defaultView.Event("change",{bubbles:true}));return s.value==='+j(target)),'alvo em B')
+   peer_click(submit)
+  peer_click('.dayChoiceRemove[data-id="'+target+'"]')
+  until(lambda:count()==0,'Hoje em A após retirada em B')
+  ok('Retirar em B recupera a tarefa no filtro aberto em A',options()==[target] and val(sel)==target and
+     val(query)=='EsTuDiO' and pick(query) and ev("let e=q('[data-choice-query]');return [e.selectionStart,e.selectionEnd]")==[1,4])
+  shot('duas-abas-retirada')
+  search('');ok('Sem reabrir, 14 elegíveis sem duplicatas',set(options())==set(ids) and len(options())==14)
+  search('ceramica');focus(sel)
+  ok('Busca ambígua mantém o alvo enquanto elegível',val(sel)==target)
+  peer_choose();until(lambda:count()==1,'Hoje em A após escolha em B')
+  ok('Escolha em B retira o alvo, preserva filtro e foco na lista',options()==[neighbor] and
+     val(sel)==neighbor and val(query)=='ceramica' and pick(sel))
+  peer_click('.dayChoiceRemove[data-id="'+target+'"]');until(lambda:count()==0,'segunda retirada em B')
+  ok('Retorno de candidato preserva a seleção ainda elegível',set(options())=={target,neighbor} and
+     val(sel)==neighbor and pick(sel) and ev("return q('.choiceCount').textContent")== '2 tarefas disponíveis.')
+  search('estudio');focus(sel);peer_choose();until(lambda:count()==1,'seleção tornou-se indisponível')
+  ok('Sem resultado após a escolha em B: busca focada e confirmação desabilitada',
+     not options() and pick(query) and ev("return q('dialog [type=submit]').disabled"))
+  shot('duas-abas')
+  click(cancel);closed();ok('Cancelar após a atualização volta ao acionador',pick(button))
+ remove()
 def cases():
+ duas_abas()
  fixture(0);go('/foco');wait('[data-a=focusCaptureTask]');ok('Vazio oferece criação, não cria',not count() and not any(i['type']=='task' for i in book()['items']))
  ids=opened(1);click(cancel);closed();ok('Cancelar sem escolher volta ao acionador',pick(button) and not count())
  tap(button);wait(sel);click(submit);picked(ids[0]);remove()

@@ -45,3 +45,4 @@ jobs:
           done
           python3 v7/tests/browser/auditoria_r3.py 390 --engine chromium
           python3 v7/tests/browser/rascunho_quadro.py 390 --engine chromium
+          python3 v7/tests/browser/foco_busca.py 390 --engine chromium

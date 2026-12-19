@@ -2194,11 +2194,14 @@ function discardFocusTaskPicker(){
 function openFocusTaskPicker(trigger){
   if(view.type!=='focus'||view.period==='proximos'||dayChoices.phase!=='ready'||modal.open)return;
   const generation=dayChoices.generation, origin=view;
-  const boards=new Map(data.boards.map(b=>[b.id,b.name]));
-  const rows=data.items.filter(t=>t.type==='task'&&!t.done&&!dayChoices.ids.has(t.id)&&boards.has(t.boardId))
-    .map(t=>{const title=nameOf(t),context=boards.get(t.boardId);
-      return {id:t.id,title,context,key:normal(title+' · '+context)};})
-    .sort((a,b)=>a.context.localeCompare(b.context,'pt-BR')||a.title.localeCompare(b.title,'pt-BR'));
+  function availableRows(){
+    const boards=new Map(data.boards.map(b=>[b.id,b.name]));
+    return data.items.filter(t=>t.type==='task'&&!t.done&&!dayChoices.ids.has(t.id)&&boards.has(t.boardId))
+      .map(t=>{const title=nameOf(t),context=boards.get(t.boardId);
+        return {id:t.id,title,context,key:normal(title+' · '+context)};})
+      .sort((a,b)=>a.context.localeCompare(b.context,'pt-BR')||a.title.localeCompare(b.title,'pt-BR'));
+  }
+  let rows=availableRows();
   if(!rows.length){refreshChoicesUI();return}
   // No caderno curto o seletor nativo continua sendo o primeiro controle focado.
   const short=rows.length<=9;
@@ -2220,19 +2223,20 @@ function openFocusTaskPicker(trigger){
   const describe=()=>{preview.textContent=select.selectedOptions[0]?.textContent||'';preview.hidden=!select.value;};
   function filter(){
     const needle=normal(query.value.trim()),previous=select.value;
-    const matches=rows.filter(r=>!dayChoices.ids.has(r.id)&&r.key.includes(needle));
+    const focused=document.activeElement,matches=rows.filter(r=>r.key.includes(needle));
     select.replaceChildren(...matches.map(r=>new Option(r.context+' · '+r.title,r.id,false,r.id===previous)));
     select.disabled=!matches.length;form.querySelector('[type=submit]').disabled=select.disabled;
     const summary=!matches.length?'Nenhuma tarefa encontrada.':matches.length===1?'1 tarefa disponível.':matches.length+' tarefas disponíveis.';
     if(count.textContent!==summary)count.textContent=summary;
     clear.hidden=Boolean(matches.length)||!query.value;
+    if(form.contains(focused)&&(focused.hidden||focused.disabled))query.focus({preventScroll:true});
     describe();
   }
   form.addEventListener('choicesupdated',()=>{
     const nextTrigger=page.querySelector('[data-a=focusChooseTask]');
     opener=nextTrigger||$('#dayChoiceHeading');
-    if(dayChoices.phase!=='ready'||generation!==dayChoices.generation||!nextTrigger){closeSheet();return}
-    filter();
+    if(dayChoices.phase!=='ready'||generation!==dayChoices.generation||origin!==view||!nextTrigger){closeSheet();return}
+    rows=availableRows();filter();
   });
   query.addEventListener('input',filter);
   query.addEventListener('keydown',e=>{
