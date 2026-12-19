@@ -249,15 +249,16 @@ def last_empty():
  status_filter('done');ev("q('input[data-a=toggleTask]').focus()");b.key('space')
  until(lambda:pick('.taskLane[data-status=done] h3'),'última concluída no filtro')
  ok('R2-01 última concluída em Concluídas',ev("return !q('.taskLane[data-status=done] input')"))
-with tempfile.TemporaryDirectory() as profile:
- if args.engine=='chromium':b=Chromium()
- else:
-  from webkit_driver import Browser,fun,P,S
-  b=Browser(profile,width=w,height=height)
- try:
-  enter();openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty()
-  ok('laboratório sem geração',not server.state.paint.provider_calls)
-  if args.engine=='chromium':ok('Chromium sem erros de página',not b.send('errors'))
- finally:
-  if D:(D/('resultados-'+str(w)+'.json')).write_text(json.dumps(dict(engine=b.version,checks=checks,medidas=measure),indent=2,ensure_ascii=False))
-  b.close();server.shutdown()
+if __name__=='__main__':
+ with tempfile.TemporaryDirectory() as profile:
+  if args.engine=='chromium':b=Chromium()
+  else:
+   from webkit_driver import Browser,fun,P,S
+   b=Browser(profile,width=w,height=height)
+  try:
+   enter();openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty()
+   ok('laboratório sem geração',not server.state.paint.provider_calls)
+   if args.engine=='chromium':ok('Chromium sem erros de página',not b.send('errors'))
+  finally:
+   if D:(D/('resultados-'+str(w)+'.json')).write_text(json.dumps(dict(engine=b.version,checks=checks,medidas=measure),indent=2,ensure_ascii=False))
+   b.close();server.shutdown()

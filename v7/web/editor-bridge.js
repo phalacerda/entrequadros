@@ -360,6 +360,70 @@ export function createPilotDatabase({auth,validate,defaultNames,expectedOwner,on
     if (review.id!==plan.board.id) throw error('conflict','Esta revisão do modelo terminou. Abra uma nova revisão.');
     return schedule(()=>applyTemplate(plan,review).catch(e=>{throw problem(e);}),true);
   }
+  // CAS neutro de um único registro. A chave é a intenção da folha/edição,
+  // nunca o texto. O recibo local só existe nesta instância autenticada.
+  const rowAttempts=new WeakMap();
+  async function writeTrackedRow(operation,intent){
+    const table=intent.kind==='saveBoard'?'boards':'items';
+    const unknown=()=>error('unconfirmed','Não foi possível confirmar a gravação. Confira quando a conexão voltar.');
+    const compare=(a,b)=>stableJSON(a)===stableJSON(b);
+    let attempt=rowAttempts.get(intent);
+    const observed=async()=>{
+      let result;
+      try{result=await call('eq_read',{});}
+      catch(e){if(e.code==='network')throw attempt?unknown():error('unsent','A gravação não foi enviada. Tente novamente quando a conexão voltar.');throw e;}
+      if(result?.version<rev || attempt && result?.version<attempt.version)throw unknown();
+      take(result);
+      return wireHead[table].find(r=>r.id===intent.id);
+    };
+    function confirm(){
+      rowAttempts.delete(intent);onSaved?.(rev);onStatus?.('Salvo na conta.');
+      return clone(attempt.result);
+    }
+    function classify(row){
+      if(attempt.owner!==owner || denied)throw error('expired','A sessão desta edição terminou.');
+      if(rev>attempt.version && compare(row,attempt.after))return 'saved';
+      // Mesmo título/corpo em outra nota, ou uma revisão posterior, não é recibo.
+      if(rev===attempt.version && compare(row,attempt.before))return 'unchanged';
+      if(rev>attempt.version && !row && !attempt.before)
+        throw error('unresolved','O caderno mudou e o registro não está disponível. Não vamos recriá-lo sem sua decisão.');
+      if(rev>attempt.version && attempt.before && compare(row,attempt.before))return 'unchanged';
+      throw error('conflict','Este registro mudou ou foi removido. A versão da conta foi preservada.');
+    }
+    const actual=await observed();
+    if(attempt){
+      if(classify(actual)==='saved')return confirm();
+      // Um CAS sem resposta pode ter sido recusado. Reavaliar o comando
+      // sobre a base recém-lida, sem repetir o snapshot de irmãos antigos.
+    }
+    const tx=memoryTransaction(head), result=await operation(tx);
+    if(!tx.changed)return clone(result);
+    if(tx.touched.length!==1 || tx.touched[0][0]!==table || tx.touched[0][1]!==intent.id ||
+       result.id!==intent.id || (table==='items'&&(result.type!=='note'||result.boardId!==intent.boardId)))
+        throw error('invalid','A gravação deve alterar somente o registro editado.');
+    // Se a tentativa continua aplicável, repetir exatamente o registro já
+    // proposto (incluindo updatedAt). Para registros existentes, a operação
+    // acima verificou também a revisão; criação não é repetida após exclusão.
+    const after=attempt?.after || {...actual,...result};
+    const rows=actual?wireHead[table].map(row=>row.id===intent.id?after:row):[...wireHead[table],after];
+    const proposed={...wireHead,[table]:rows},expected=rev;
+    validate(proposed);
+    attempt={owner,version:expected,before:actual,after,result:attempt?.result||result};
+    rowAttempts.set(intent,attempt);onStatus?.('Salvando na conta…');
+    try{
+      const receipt=await call('eq_write',{expected_version:expected,new_snapshot:proposed});
+      if(receipt?.version!==expected+1)throw unknown();
+      take({version:receipt.version,snapshot:proposed});
+    }catch(e){
+      if(!['network','conflict','unconfirmed'].includes(e.code)){rowAttempts.delete(intent);throw e;}
+      const row=await observed();
+      if(classify(row)==='saved')return confirm();
+      // A leitura anterior a uma gravação ainda em voo não prova que ela
+      // falhou. Manter o mesmo recibo e CAS na próxima conferência.
+      throw unknown();
+    }
+    return confirm();
+  }
   async function work(mode,operation,intent){
     try{
       checkGoalIntent(intent);
@@ -371,6 +435,10 @@ export function createPilotDatabase({auth,validate,defaultNames,expectedOwner,on
           if(latest?.version!==ack.version)throw error('conflict','O caderno mudou depois desta alteração. Reabra o quadro.');
           return clone(prior.result);
         }
+      }
+      if(intent?.kind==='saveBoard'||intent?.kind==='saveNote'){
+        if(mode!=='readwrite')throw error('invalid','Operação de edição inválida.');
+        return await writeTrackedRow(operation,intent);
       }
       if(intent?.kind==='routine')take(await call('eq_read',{}));
       else if(mode==='readonly'||!head)await readRemote();
@@ -446,6 +514,7 @@ export function createPilotDatabase({auth,validate,defaultNames,expectedOwner,on
         }catch(e){throw problem(e)}
       });
     },
+    confirmedRows:()=>head&&!denied?clone(head):null,
     readConfirmedBook,
     readNoteRecovery:readConfirmedBook,
     readRoutineBook(){
