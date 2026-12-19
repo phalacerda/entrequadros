@@ -586,8 +586,12 @@ details.fixedSection.eqDisclosure{display:block}.fixedSection.eqDisclosure>summa
 .boardJump summary{white-space:nowrap}
 .boardJump[open]{flex-basis:100%}
 .boardPanel .sectionHead h2,.taskLaneHead h3{scroll-margin-block-start:.75rem}
+/* Um título de várias telas não deve pôr a caixa no meio da ficha. */
+.boardTask .boardCheck.longTaskTitle{align-self:start}
 .taskChangeFeedback{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
-.taskChangeFeedback button{color:var(--green);text-decoration:underline;text-underline-offset:.2em}
+.taskChangeFeedback:has(button:not([hidden])){padding:4px 8px;border-inline-start:2px solid var(--green);background:var(--paper)}
+.taskChangeFeedback [role=status]:not(:empty){display:block;line-height:1.4}
+.taskChangeFeedback :is(button,a):not([hidden]){display:inline-flex;align-items:center;min-height:44px;min-width:44px;max-width:100%;padding:0 6px;color:var(--green);text-decoration:underline;text-underline-offset:.2em}
 .editor #noteReadingTitle{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px 1px}
 
 /* O estado do envio pertence à folha onde o quadro foi editado. */

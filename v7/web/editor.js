@@ -1049,7 +1049,7 @@ function row(i){
       '<div class="boardGoalFooter">'+relations+boardItemActions(i)+'</div></article>';
   }
   const task=i.type==='task';
-  const start=task?'<span class="boardCheck"><input type="checkbox" data-a="toggleTask" data-id="'+id+'" aria-label="'+esc((i.done?'Reabrir ':'Concluir ')+nameOf(i))+'" '+(i.done?'checked':'')+'></span>':'<span class="boardNoteGlyph">'+icon('note')+'</span>';
+  const start=task?'<span class="boardCheck'+(longTaskName(nameOf(i))?' longTaskTitle':'')+'"><input type="checkbox" data-a="toggleTask" data-id="'+id+'" aria-label="'+esc((i.done?'Reabrir ':'Concluir ')+nameOf(i))+'" '+(i.done?'checked':'')+'></span>':'<span class="boardNoteGlyph">'+icon('note')+'</span>';
   const excerpt=task?'':noteExcerpt(i);
   const meta=task?'<div class="itemMeta boardTaskMeta">'+dateBadge(i)+subSummary(i)+dayButtonMarkup(i)+'</div>':'';
   return '<article class="itemCard boardRecord '+(task?'boardTask':'boardNote')+'" data-board-item="'+id+'"><div class="recordHeader itemHead">'+start+openTitle(task?'editItem':'openNote',name+(excerpt?'<small>'+esc(excerpt)+'</small>':''))+'</div>'+
@@ -1063,7 +1063,71 @@ page.addEventListener('keydown',event=>{
 });
 const taskPreferences=new Map();
 const optionsFor=id=>taskPreferences.get(id)||taskDefaults;
-let lastTaskChange=null;
+let lastTaskChange=null,taskChangeSequence=0,taskFilterSequence=0;
+function currentTaskReceipt(change){
+  const task=change&&item(change.id);
+  return !!task && routineOwned(change.owner) && task.boardId===change.origin.boardId && task.type==='task' &&
+    task.rev===change.rev && task.done===change.done && nameOf(task)===change.title &&
+    JSON.stringify(task.subtasks)===change.steps;
+}
+function taskReceiptTarget(anchor,lane){
+  const group=lane&&page.querySelector('.taskLane[data-status="'+CSS.escape(lane)+'"]');
+  const next=anchor&&matchFocus('toggleTask',anchor,group||page);
+  if(next)return next;
+  // Outra sessão pode ter removido também a vizinha. Use uma caixa já à vista antes do título.
+  const viewport=$('#scroll').getBoundingClientRect();
+  let nearest=null,distance=Infinity;
+  for(const box of group?.querySelectorAll('input[data-a="toggleTask"]')||[]){
+    const r=box.getBoundingClientRect(),gap=Math.max(0,viewport.top-r.top,r.bottom-viewport.bottom);
+    if(r.height>0&&gap<distance){nearest=box;distance=gap;if(!gap)break;}
+  }
+  return nearest||group?.querySelector('h3')||$('#taskPanelHeading');
+}
+function focusReceiptNeighbor(anchor,lane){
+  const target=taskReceiptTarget(anchor,lane);
+  target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function clearTaskReceipt(){
+  lastTaskChange=null;
+  const receipt=page.querySelector('.taskChangeFeedback');
+  if(!receipt)return;
+  receipt.querySelector('[role="status"]').textContent='';
+  receipt.querySelector('button').hidden=true;
+  const link=receipt.querySelector('a');link.hidden=true;link.removeAttribute('href');link.textContent='';
+}
+// O recibo substitui no fluxo uma ficha que saiu; não flutua sobre a caixa vizinha.
+function positionTaskReceipt(receipt,results){
+  const change=lastTaskChange;
+  if(!change||!receipt)return;
+  const lane=change.lane&&results.querySelector('.taskLane[data-status="'+CSS.escape(change.lane)+'"]');
+  const anchor=change.anchor&&lane?.querySelector('[data-board-item="'+CSS.escape(change.anchor)+'"]');
+  if(anchor)anchor.before(receipt);
+  else if(lane)lane.querySelector('.taskLaneHead').after(receipt);
+}
+const longTaskName=name=>name.length>128;
+function receiptName(name){
+  if(!longTaskName(name))return name+'.';
+  // A ficha e a folha mantêm os nomes integrais; o anúncio não lê páginas de um título.
+  let preview='',count=0;
+  const parts=typeof Intl.Segmenter==='function'?new Intl.Segmenter('pt-BR').segment(name):name;
+  for(const part of parts){
+    if(++count>64)break;
+    preview+=part.segment??part;
+  }
+  return preview.length===name.length?name+'.':preview.trimEnd()+'…';
+}
+function showTaskReceipt(receipt,change,steps){
+  const link=receipt.querySelector('a');
+  let message=(change.done?'Concluída: ':'Reaberta: ')+receiptName(change.title);
+  if(steps.length){
+    const one=steps.length===1;
+    message+=one?' Subtarefa em aberto: '+receiptName(steps[0].title):' '+steps.length+' subtarefas em aberto.';
+    link.href=workspaceHref(change.origin.boardId,change.id,steps[0].id);
+    link.textContent=one?'Ver subtarefa':'Ver primeira em aberto';link.hidden=false;
+  }
+  receipt.querySelector('button').hidden=false;
+  receipt.querySelector('[role="status"]').textContent=message;
+}
 function taskPresentation(tasks){
   const prefs=optionsFor(view.boardId),today=routineAccountDay();
   const waitingForDay=!today && ['today','next','previous'].includes(prefs.due);
@@ -1071,11 +1135,13 @@ function taskPresentation(tasks){
   return {prefs,projection,waitingForDay,keepLane:lastTaskChange?.origin===view?lastTaskChange.lane:null,filtered:prefs.status!=='all'||prefs.due!=='all',total:tasks.length};
 }
 function taskSection(tasks){
+  // A reconstrução integral do painel encerra este recibo efêmero, sem reanunciá-lo.
+  lastTaskChange=null;
   view.taskDay=routineAccountDay();
   const head='<div class="sectionHead"><h2 id="taskPanelHeading" tabindex="-1">'+icon('task')+'Tarefas</h2>'+btn('newItem','Nova tarefa','primary','task','plus')+'</div>';
   const p=taskPresentation(tasks);
   return '<section aria-labelledby="taskPanelHeading" class="panel boardPanel'+(tasks.length?'':' emptyPanel')+'" data-type="task">'+head+moveReceipt()+'<div data-task-receipts>'+entryReceiptButtons(view.boardId)+'</div>'+
-    (tasks.length?taskOrganizer(p.prefs,p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total)+'<div id="dayBoardProblem" class="dayChoiceState">'+boardChoiceProblem()+'</div><div id="dayBoardNotice"><p id="dayChoiceStatus" role="status" aria-atomic="true"></p></div><div class="taskChangeFeedback"><span role="status" aria-atomic="true" id="taskChangeStatus"></span><button type="button" class="ghost" data-a="locateTaskChange" hidden>Localizar tarefa</button></div><div class="taskResults">'+taskResults({...p,row})+'</div>':
+    (tasks.length?taskOrganizer(p.prefs,p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total)+'<div id="dayBoardProblem" class="dayChoiceState">'+boardChoiceProblem()+'</div><div id="dayBoardNotice"><p id="dayChoiceStatus" role="status" aria-atomic="true"></p></div><div class="taskChangeFeedback"><span role="status" aria-atomic="true" id="taskChangeStatus"></span><a data-a="openTaskStep" target="_top" hidden></a><button type="button" class="ghost" data-a="locateTaskChange" hidden>Localizar tarefa</button></div><div class="taskResults">'+taskResults({...p,row})+'</div>':
      '<p class="taskFirstEmpty">Adicione a primeira tarefa deste quadro.</p>')+'</section>';
 }
 // Uma gravação pode terminar quando o teclado já estiver em outra ficha. Identifique
@@ -1108,7 +1174,10 @@ function refreshTaskProjection(){
   if(!results)return;
   const p=taskPresentation(itemsOf(view.boardId,'task'));
   view.taskDay=routineAccountDay();
+  const receipt=panel.querySelector('.taskChangeFeedback');
+  if(receipt&&results.contains(receipt))results.before(receipt);
   results.innerHTML=taskResults({...p,row});
+  positionTaskReceipt(receipt,results);
   for(const button of panel.querySelectorAll('[data-a="taskView"]'))button.setAttribute('aria-pressed',String(button.dataset.id===p.prefs.mode));
   panel.querySelector('#taskCount').textContent=taskCountText(p.filtered,p.waitingForDay?null:p.projection.selected.length,p.total,p.prefs);
   panel.querySelector('[data-a="taskClear"]').hidden=!p.filtered;
@@ -1122,9 +1191,7 @@ function applyTaskOption(field,value){
   const prefs=optionsFor(view.boardId);
   const next=field==='clear'?{...prefs,status:'all',due:'all'}:selectTaskOption(prefs,field,value);
   if(next===prefs)return;
-  lastTaskChange=null;
-  const receipt=page.querySelector('.taskChangeFeedback');
-  if(receipt){receipt.querySelector('span').textContent='';receipt.querySelector('button').hidden=true;}
+  taskFilterSequence++;clearTaskReceipt();
   if(field==='status'||field==='due'||field==='clear')delete view.revealTask;
   taskPreferences.set(view.boardId,next);
   refreshTaskProjection();
@@ -2327,6 +2394,10 @@ function rememberPosition(){
    const text=$('#nb');
    if(text)entry.selection=mdRange(text);
  }
+ // O recibo é efêmero. O histórico guarda só a ficha estável da origem, nunca seu texto.
+ if(f?.closest('.taskChangeFeedback') && lastTaskChange?.origin===view){
+   entry.receiptAnchor={id:lastTaskChange.anchor,lane:lastTaskChange.lane};
+ }
  if(f?.id==='dayChoiceOpen' && dayChoices.feedback?.id){
    entry.element=null;entry.action='dayChoicePick';entry.id=dayChoices.feedback.id;
  }
@@ -2352,6 +2423,9 @@ function restorePosition(entry){
    text.setSelectionRange(r.start,r.end,r.dir);text.scrollTop=r.scroll;text.scrollLeft=r.hscroll;
  }
  $('#scroll').scrollTop=entry.scroll;
+ if(entry.receiptAnchor && view.type==='board' && view.boardId===entry.view.boardId){
+   focusReceiptNeighbor(entry.receiptAnchor.id,entry.receiptAnchor.lane);
+ }
 }
 async function navigate(next,mode='push'){
  const openingNote=next.type==='note' && item(next.id);
@@ -3582,7 +3656,7 @@ modal.addEventListener('cancel',e=>{
 modal.addEventListener('close',()=>{
   if(!modal.open)discardFocusTaskPicker();
   if(!modal.open&&document.activeElement===document.body&&opener?.isConnected)opener.focus();if(!modal.open&&notebookReadGeneration!==notebookAppliedGeneration)void pilotRefresh(true)});
-async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')return;if(a==='close'){closeSheet();return}if(a==='sidebar'){if(matchMedia('(max-width:760px)').matches)drawerOpen();else document.body.classList.toggle('side-hidden');return}if(a==='drawerClose'){drawerClose();$('#toggle').focus();return}
+async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')return;if(a==='close'){checkReceiptReturn();closeSheet();return}if(a==='sidebar'){if(matchMedia('(max-width:760px)').matches)drawerOpen();else document.body.classList.toggle('side-hidden');return}if(a==='drawerClose'){drawerClose();$('#toggle').focus();return}
  if(el?.closest('#editorExtras') && (!draft?.rev || draft.conflict || view.id!==draft.id ||
     item(draft.id)?.boardId!==view.boardId || (a!=='detailOpen'&&id!==draft.id)))return;
  if(a==='taskReceipt'){openEntryReceipt(id);return}
@@ -3691,8 +3765,20 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
    el.disabled=true;try{await pilotSyncDay(true)}catch{}finally{el.disabled=false;refreshReviewDay()}
    return;
  }
+ if(a==='openTaskStep'){
+   const change=lastTaskChange;
+   if(!el.isConnected||el.hidden||change?.origin!==view||!currentTaskReceipt(change)||modal.open)return;
+   if(!await window.pilotCanLeave() || lastTaskChange!==change || !el.isConnected || !currentTaskReceipt(change))return;
+   const task=item(change.id),step=task.subtasks.find(s=>!s.done);
+   if(!step||el.getAttribute('href')!==workspaceHref(task.boardId,task.id,step.id))return;
+   // A mesma rota profunda e a mesma folha, sem desmontar o acionador que Escape reencontra.
+   el.focus({preventScroll:true});rememberPosition();view={...view,itemId:task.id,subId:step.id};
+   publishEditorState('push');openRoutedStep(task,step.id);
+   detailSheetState.receiptReturn={change,trigger:el,epoch:localInteractionEpoch};
+   return;
+ }
  if(a==='locateTaskChange'){
-   if(lastTaskChange?.origin!==view)return;
+   if(lastTaskChange?.origin!==view||!currentTaskReceipt(lastTaskChange))return;
    const changed=item(lastTaskChange.id);
    if(changed?.boardId!==view.boardId||changed.type!=='task')return;
    view.revealTask=changed.id;refreshTaskProjection();
@@ -3755,14 +3841,21 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
  if(a==='toggleTask'){
    const i=item(id),origin=view;
    if(!i||i.type!=='task'||view.type!=='board')return;
-   const lane=el.closest('.taskLane')?.dataset.status,filters=optionsFor(i.boardId);
+   const owner=pilotOwner,sequence=++taskChangeSequence,filters=taskFilterSequence;
+   const panel=el.closest('[data-type="task"]'),lane=el.closest('.taskLane')?.dataset.status;
+   clearTaskReceipt();
    const controls=[...(el.closest('.taskLane')||el.closest('.taskOutsideFilter')||page).querySelectorAll('[data-a="toggleTask"]')],position=controls.indexOf(el);
    const neighborIds=[...controls.slice(position+1),...controls.slice(0,position).reverse()].map(node=>node.dataset.id);
    const checked=el.checked;
    el.disabled=true;
    try{
-     record(await store.saveItem({...i,done:checked},i.rev,{kind:'task',id:i.id,rowRev:i.rev,value:checked}));
-     if(view===origin && !pilotLocked){
+     const saved=await store.saveItem({...i,done:checked},i.rev,{kind:'task',id:i.id,rowRev:i.rev,value:checked});
+     const current=item(id);
+     if(!routineOwned(owner)||saved.boardId!==i.boardId||saved.id!==id||saved.done!==checked||
+        saved.rev!==i.rev+1||current?.boardId!==i.boardId||current.rev>saved.rev||
+        (current.rev===saved.rev && (current.done!==checked||JSON.stringify(current.subtasks)!==JSON.stringify(saved.subtasks))))return;
+     record(saved);
+     if(view===origin){
        if(view.revealTask===id)delete view.revealTask;
        const scroller=$('#scroll'),offset=scroller.scrollTop;
        // Não roubar o foco se a pessoa já saiu da lista enquanto a gravação estava pendente.
@@ -3771,17 +3864,16 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
        const editorFocused=document.hasFocus()&&parent.document.activeElement===frameElement;
        const wasHere=editorFocused&&(active===el||active===document.body);
        const interaction=captureTaskInteraction(results,active);
-       const now=optionsFor(i.boardId);
-       const sameScope=filters.status===now.status&&filters.due===now.due;
-       lastTaskChange={origin,id,lane:sameScope?lane:null};
+       const sameScope=filters===taskFilterSequence;
+       const change={origin,owner,id,version:pilotDB.version,lane:sameScope?lane:null,anchor:neighborIds[0],title:nameOf(saved),
+         done:checked,rev:saved.rev,steps:JSON.stringify(saved.subtasks)};
+       const latest=sequence===taskChangeSequence && panel?.isConnected && !document.hidden && frameElement.getClientRects().length;
+       if(latest)lastTaskChange=change;
        refreshTaskProjection();
        const receipt=page.querySelector('.taskChangeFeedback');
-       if(receipt){
-         receipt.querySelector('span').textContent=(checked?'Concluída: ':'Reaberta: ')+nameOf(i)+'. ';
-         receipt.querySelector('button').hidden=false;
-       }
+       if(latest&&receipt)showTaskReceipt(receipt,change,sameScope&&checked?saved.subtasks.filter(s=>!s.done):[]);
        const retained=restoreTaskInteraction(results,interaction);
-       if(!wasHere){
+       if(!wasHere||!latest||!sameScope){
          if(editorFocused&&!active.isConnected&&retained){
            retained.focus({preventScroll:true});retained.scrollIntoView({block:'nearest',inline:'nearest'});
          }
@@ -3793,6 +3885,12 @@ async function act(a,id,el){if(!ready&&a!=='init'&&a!=='info'&&a!=='close')retur
        scroller.scrollTop=offset;
        next?.focus({preventScroll:true});
        next?.scrollIntoView({block:'nearest',inline:'nearest'});
+       // Ajustar apenas o necessário nas bordas, sem recentrar a lista.
+       if(next&&receipt){
+         const r=receipt.getBoundingClientRect(),n=next.getBoundingClientRect(),v=scroller.getBoundingClientRect();
+         const top=Math.min(r.top,n.top),bottom=Math.max(r.bottom,n.bottom);
+         if(bottom-top<=v.height)scroller.scrollTop+=Math.max(0,bottom-v.bottom)+Math.min(0,top-v.top);
+       }
      }
    }catch(e){el.checked=i.done;throw e}finally{el.disabled=false}
    return;
@@ -4354,10 +4452,42 @@ async function writeDetail(source, save, options) {
 modal.addEventListener('cancel', e => {
   if(detailWriting && detailSheetState){e.preventDefault();return;}
   const cancel=modal.querySelector('.subRemoval button');
-  if(cancel){e.preventDefault();cancel.click();}
+  if(cancel){e.preventDefault();cancel.click();return;}
+  checkReceiptReturn();
 });
+function expireSheetReceipt(ret){
+  if(ret.expired)return;
+  const {origin,owner,anchor,lane}=ret.change;
+  if(lastTaskChange===ret.change)clearTaskReceipt();
+  // Só a posição do teclado sobrevive; descartar nomes, passos e referência ao acionador.
+  Object.assign(ret,{expired:true,change:{origin,owner,anchor,lane},trigger:null,probe:null});
+}
+function checkReceiptReturn(){
+  const ret=detailSheetState?.receiptReturn;
+  if(ret&&!ret.expired&&(ret.probe||ret.epoch!==localInteractionEpoch||pilotDB.version!==ret.change.version||!currentTaskReceipt(ret.change))){
+    expireSheetReceipt(ret);
+  }
+}
+function openRoutedStep(task,subId){
+  detailBegin('subs',task);
+  modal.querySelector('[data-a="detailSubToggle"][data-id="'+CSS.escape(subId)+'"]')?.focus();
+}
 function finishSubtaskRoute(report=true){
   if(!detailSheetState?.routeView || detailSheetState.routeView!==view)return;
+  const ret=detailSheetState.receiptReturn;
+  if(ret){
+    checkReceiptReturn();
+    view=ret.change.origin;
+    if(report && routineOwned(ret.change.owner)){
+      publishEditorState('replace');
+      if(!ret.expired&&lastTaskChange===ret.change&&ret.trigger.isConnected&&currentTaskReceipt(ret.change)){
+        ret.trigger.focus({preventScroll:true});ret.trigger.scrollIntoView({block:'nearest',inline:'nearest'});
+      }else{
+        focusReceiptNeighbor(ret.change.anchor,ret.change.lane);
+      }
+    }
+    return;
+  }
   view={type:'board',boardId:view.boardId,itemId:view.itemId};
   if(report){
     publishEditorState('replace');
@@ -4715,8 +4845,7 @@ async function visitEditor(href,mode,historyTraversal=false,searchVisit=null){
  if(message){notice(message);return true}
  if(next.type==='board' && itemId){
    if(subId){
-     detailBegin('subs',entry);
-     modal.querySelector('[data-a="detailSubToggle"][data-id="'+CSS.escape(subId)+'"]')?.focus();
+     openRoutedStep(entry,subId);
    }else if(routine?.boardId===boardId)routineFocus(itemId);
    else {
      const card=page.querySelector('[data-board-item="'+CSS.escape(itemId)+'"]');
@@ -4998,7 +5127,7 @@ window.pilotCanLeave=async()=>{
 };
 window.pilotDiscardDraft=()=>{pilotAbandoned=true;clearTimeout(timer);clearEditorDraft(draft);if(draft)draft.dirty=false};
 function pilotDenied(code) {
- paintStore.reset();
+ lastTaskChange=null;paintStore.reset();
   if(pilotLocked)return;
   if(pilotOwner){linkChecks.clear();saveLinkChecks();pinChecks.clear();persistPinChecks();}
   pilotDB.endGoalSession();
@@ -5018,6 +5147,9 @@ function pilotIdle(){
 }
 async function pilotRefresh(resuming=false){
   if(!ready||pilotLocked||document.hidden||(resuming!==true&&!frameElement?.getClientRects().length))return;
+  const receiptRead=modal.open&&detailSheetState?.receiptReturn, readEpoch=localInteractionEpoch;
+  // Uma leitura antiga não confirma um aviso mais novo recebido durante o mesmo voo.
+  const probe=receiptRead&&(receiptRead.probe=Symbol());
   // Os callbacks do DOM recebem um Event, só a chamada explícita de navegação pode reconciliar uma nota limpa.
   const cleanOnReturn=()=>resuming===true && !draft?.dirty&&!draft?.conflict&&!pending&&!pilotDB.busy&&
     !modal.open&&!routinePending.size&&!detailWriting&&!pinBusy.size;
@@ -5034,6 +5166,8 @@ async function pilotRefresh(resuming=false){
       const apply=next=>{
         const former=document.activeElement, oldScroll=$('#scroll').scrollTop;
         const focused=document.hasFocus();
+        const receipt=focused&&parent.document.activeElement===frameElement&&former.closest('.taskChangeFeedback')&&
+          lastTaskChange?.origin===view?lastTaskChange:null;
         const textField=former?.tagName==='TEXTAREA' || former?.name==='goalCurrent';
         const range=textField?[former.selectionStart,former.selectionEnd,former.selectionDirection]:null;
         data=next;
@@ -5048,7 +5182,9 @@ async function pilotRefresh(resuming=false){
           pilotStatus('Atualizado com a conta.');
           return;
         }
-        if(former.closest('.boardReview')){
+        if(receipt && view===receipt.origin && routineOwned(receipt.owner) && frameElement.getClientRects().length){
+          focusReceiptNeighbor(receipt.anchor,receipt.lane);
+        }else if(former.closest('.boardReview')){
           if(focused && frameElement?.getClientRects().length)restoreReviewFocus(former);
         }else{
           const target=former.id?document.getElementById(former.id):former.dataset.a?matchFocus(former.dataset.a,former.dataset.id):null;
@@ -5063,7 +5199,15 @@ async function pilotRefresh(resuming=false){
           notebookAppliedGeneration=generation;
           if(JSON.stringify(data)!==JSON.stringify(next))apply(next);
         }
-      }else await pilotDB.poll(canApply,apply);
+      }else await pilotDB.poll(()=>{
+        const allowed=canApply(),ret=detailSheetState?.receiptReturn;
+        // poll só chega aqui se o marcador remoto mudou. A edição aberta não é remontada.
+        if(!allowed && modal.open && ret && detailSheetState.routeView===view)expireSheetReceipt(ret);
+        return allowed;
+      },apply);
+      if(receiptRead&&!receiptRead.expired&&receiptRead.probe===probe&&detailSheetState?.receiptReturn===receiptRead&&readEpoch===localInteractionEpoch){
+        receiptRead.probe=null;receiptRead.epoch=readEpoch;
+      }
     }catch(e){if(!pilotLocked)pilotStatus(displayError(e))}
   })();
   refreshWork=work;

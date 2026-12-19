@@ -13,6 +13,7 @@ args=arg.parse_args(); w=args.width; height=900 if w>820 else 844; D=args.out
 if D:D.mkdir(parents=True,exist_ok=True)
 class Handler(servidor.Handler):
     def action(self,acct,key,action,args):
+        if action=='eq_head':self.st.receipt_heads=getattr(self.st,'receipt_heads',0)+1
         if action=='eq_v7_commit' and getattr(self.st,'slow_task',False):
             self.st.slow_task=False
             time.sleep(.8) # torna observável a navegação feita antes da confirmação da linha.
@@ -147,6 +148,10 @@ def moving_focus():
  # A resposta não deve apagar um novo filtro sem resultados nem deslocar seu controle.
  changed=ev('return q('+json.dumps(sel('open'))+').dataset.id')
  a=task_box(changed);rev,done=task_state(changed);assert not done
+ with server.state.lock:
+  task=next(i for i in book()['items'] if i['id']==changed)
+  task['subtasks']=[dict(id=str(uuid.uuid4()),title='Etapa fora do filtro',done=False)]
+ openboard()
  server.state.slow_task=True
  ev('q('+json.dumps(a)+').focus()');b.key('space')
  until(lambda:ev('return q('+json.dumps(a)+')?.disabled'),'gravação antes do novo filtro')
@@ -155,6 +160,8 @@ def moving_focus():
        'confirmação do item sob o novo filtro')
  today_empty=lambda:ev("return !!q('.taskFilterEmpty')&&q('#taskDue').value==='today'&&q('#taskStatus').value==='all'")
  ok('R2-01 respeita filtro alterado durante a gravação',pick('#taskDue') and today_empty())
+ ok('E4 filtro trocado não transplanta o texto nem a ação da subtarefa',
+    ev("return q('#taskChangeStatus').textContent.startsWith('Concluída:')&&!q('#taskChangeStatus').textContent.includes('em aberto')&&q('[data-a=openTaskStep]').hidden"))
  locate='[data-a=locateTaskChange]'
  ev('q('+json.dumps(locate)+').focus()');b.key('Return')
  section='.taskOutsideFilter'
@@ -249,6 +256,128 @@ def last_empty():
  status_filter('done');ev("q('input[data-a=toggleTask]').focus()");b.key('space')
  until(lambda:pick('.taskLane[data-status=done] h3'),'última concluída no filtro')
  ok('R2-01 última concluída em Concluídas',ev("return !q('.taskLane[data-status=done] input')"))
+def local_receipt():
+ # O título e os IDs vêm do caderno sintético. Nenhuma rota ou chamada de produção.
+ from copy import deepcopy
+ sid=lambda text:str(uuid.uuid5(uuid.NAMESPACE_URL,'e4:'+text))
+ tasks=[dict(id=sid(str(j)),boardId=bid,type='task',title='Ficha %03d'%j,rev=1,done=False,
+             createdAt='2026-12-02T00:00:00.000Z',updatedAt='2026-12-02T%02d:%02d:00.000Z'%divmod(j,60),
+             date='',pinned=False,links=[],subtasks=[]) for j in range(249)]
+ link='[data-a=openTaskStep]';state='#taskChangeStatus'
+ for pos,count,mode,unique,long in [(0,0,'list',False,False),(179,0,'columns',False,False),
+       (0,1,'columns',False,False),(0,3,'list',False,False),(179,1,'list',False,True),(179,1,'columns',False,'extremo'),(179,3,'columns',False,False),
+       (248,0,'list',False,False),(248,1,'columns',False,False),(248,3,'list',False,False),(0,1,'columns',True,False)]:
+  with server.state.lock:
+   rows=deepcopy(tasks[:1] if unique else tasks)
+   changed=rows[-1-pos]
+   if long:changed['title']='Acervo municipal '+'X'*(1536 if long=='extremo' else 95)
+   steps=[dict(id=sid('archived'),title='Etapa pronta',done=True)]+[
+    dict(id=sid('step'+str(j)),title=('Conferir '+'Y'*(1536 if long=='extremo' else 96) if long else 'Etapa %d'%j),done=False) for j in range(count)]
+   changed['subtasks']=deepcopy(steps);book()['items']=rows;server.state.data['a']['version']+=1
+  openboard()
+  dark=count in (1,3) and mode=='list'
+  if ev('return q(".q7App").dataset.theme==="dark"',False)!=dark:click('[data-act=tema]',False)
+  click('[data-a=taskView][data-id='+mode+']');status_filter('open')
+  ident=changed['id'];box=task_box(ident);rev=server.state.data['a']['version'];art=server.state.data['a']['art_version']
+  ids=ev('return qa('+json.dumps(sel('open'))+').map(e=>e.dataset.id)')
+  assert ids[pos]==ident
+  neighbor=ids[pos+1] if pos+1<len(ids) else ids[pos-1] if pos else None
+  ev('const e=q('+json.dumps(box)+');e.scrollIntoView({block:"center"});e.focus({preventScroll:true})')
+  y=ev('return sc.scrollTop');b.key('space');until(lambda:ev('return !!q("#taskChangeStatus")?.textContent'),'recibo confirmado')
+  label=('única' if unique else str(pos+1))+'-'+str(count)+'-'+mode
+  geometry=ev("""const r=q('.taskChangeFeedback'), visible=e=>{const box=e.getBoundingClientRect(),v=sc.getBoundingClientRect();
+   const x=box.left+box.width/2,y=box.top+box.height/2,win=d.defaultView,iframe=win.frameElement,fr=iframe.getBoundingClientRect();
+   return box.width>0&&box.height>0&&box.top>=v.top-1&&box.bottom<=v.bottom+1&&box.left>=v.left-1&&box.right<=v.right+1&&
+    e.contains(d.elementFromPoint(x,y))&&win.parent.document.elementFromPoint(fr.left+x,fr.top+y)===iframe};
+   const actions=[...r.querySelectorAll('button:not([hidden]),a:not([hidden])')];return {
+   visible:visible(q('#taskChangeStatus')),actions:actions.every(visible),box:visible(d.activeElement),
+   height:q('#taskChangeStatus').getBoundingClientRect().height,targets:actions.every(e=>e.offsetHeight>=44&&e.offsetWidth>=44),
+   overflow:sc.scrollWidth-sc.clientWidth,scroll:sc.scrollTop,focus:d.activeElement.dataset.id||d.activeElement.tagName}""")
+  geometry['delta']=round(geometry.pop('scroll')-y,1);measure['recibo-'+label]=geometry
+  print('E4 GEOMETRIA',label,geometry,flush=True)
+  if long or pos==248:shot('recibo-'+label)
+  ok('E4 recibo, alvos e foco inteiros '+label,all(geometry[k] for k in ('visible','actions','box','targets')) and
+     geometry['overflow']<=1 and geometry['focus']==(neighbor or 'H3') and (pos!=179 or abs(geometry['delta'])<=2))
+  text=ev('return q("#taskChangeStatus").textContent')
+  preview=lambda t:t+'.' if len(t)<=128 else t[:64].rstrip()+'…'
+  expected='Concluída: '+preview(changed['title'])+(' Subtarefa em aberto: '+preview(steps[1]['title']) if count==1 else ' 3 subtarefas em aberto.' if count else '')
+  assert text==expected and ev('return !q("[data-a=locateTaskChange]").hidden&&q("#taskStatus").value==="open"')
+  assert ev('return q("[data-a=openTaskStep]").hidden')==(not count)
+  if count:
+   assert ev('return q("[data-a=openTaskStep]").textContent')==('Ver subtarefa' if count==1 else 'Ver primeira em aberto')
+   ev('q("[data-a=openTaskStep]").focus()');b.key('Return')
+   goal='dialog [data-a=detailSubToggle][data-id="'+steps[1]['id']+'"]'
+   until(lambda:pick(goal),'uma ativação chega à primeira pendência')
+   assert ev('return d.activeElement.getAttribute("aria-checked")==="false"')
+   assert ev('return d.activeElement.getAttribute("aria-label")')==steps[1]['title']
+   until(lambda:ev('return new URL(location.href).searchParams.get("subtarefa")',False)==steps[1]['id'],'endereço da subtarefa na janela')
+   b.key('Escape');until(lambda:pick(link),'Escape devolve o foco ao atalho vivo')
+   assert ev('return !q("dialog").open&&q("#taskStatus").value==="open"')
+  saved=next(i for i in book()['items'] if i['id']==ident)
+  ok('E4 uma revisão, nenhuma escrita por navegação '+label,saved['rev']==2 and saved['done'] and saved['subtasks']==steps and
+     server.state.data['a']['version']==rev+1 and server.state.data['a']['art_version']<=art+1)
+  cases={(179,0,'columns'):'locate',(179,1,'list'):'link',(179,1,'columns'):'changed-escape',
+         (179,3,'columns'):'changed-back',(248,3,'list'):'back',(248,1,'columns'):'outside',(248,0,'list'):'removed-neighbor'}
+  case=cases.get((pos,count,mode))
+  if case:receipt_focus_recovery(case,ident,neighbor)
+def receipt_focus_recovery(case,ident,neighbor):
+ link='[data-a=openTaskStep]';locate='[data-a=locateTaskChange]'
+ y=ev('return sc.scrollTop');version=server.state.data['a']['version']
+ if case in ('changed-escape','changed-back','back'):
+  ev('q('+json.dumps(link)+').focus()');b.key('Return')
+  until(lambda:ev('return !!q("dialog[open]")') and ev('return new URL(location.href).searchParams.has("subtarefa")',False),'folha da mesma tarefa')
+ elif case=='outside':ev('q("[data-act=tema]").focus()',False)
+ else:ev('q('+json.dumps(locate if case in ('locate','removed-neighbor') else link)+').focus()')
+ changed=case!='back'
+ if changed:
+  with server.state.lock:
+   task=next(i for i in book()['items'] if i['id']==ident)
+   step=next((x for x in task['subtasks'] if not x['done']),None)
+   if step:step['done']=True
+   else:task['subtasks'].append(dict(id=str(uuid.uuid4()),title='Etapa da segunda sessão',done=False))
+   task['rev']+=1;server.state.data['a']['version']+=1
+   if case=='removed-neighbor':book()['items']=[i for i in book()['items'] if i['id']!=neighbor]
+  ev('q("iframe").contentWindow.postMessage({type:"eq-refresh"},location.origin)',False)
+  until(lambda:ev('return !q("#taskChangeStatus")?.textContent'),'recibo vencido eliminado ainda na origem')
+ if case=='changed-escape':b.key('Escape')
+ elif 'back' in case:ev('history.back()',False)
+ if case=='outside':
+  ok('E4.1 sincronização não toma o foco externo',ev('return d.activeElement.matches("[data-act=tema]")',False))
+ else:
+  until(lambda:pick(sel('open') if case=='removed-neighbor' else task_box(neighbor)),'foco na vizinha após '+case)
+  usable=ev('let r=d.activeElement.getBoundingClientRect(),v=sc.getBoundingClientRect();return !q("dialog[open]")&&q("#taskStatus").value==="open"&&!q("#taskChangeStatus").textContent&&!q("[data-a=openTaskStep]:not([hidden])")&&r.top>=v.top-1&&r.bottom<=v.bottom+1')
+  after=ev('return sc.scrollTop');delta=after-y
+  minimum=ev('const r=d.activeElement.getBoundingClientRect(),v=sc.getBoundingClientRect(),dy='+str(delta)+';return Math.min(0,r.top+dy-v.top)+Math.max(0,r.bottom+dy-v.bottom)')
+  ok('E4.1 foco e posição após '+case,usable and abs(delta-(minimum if case=='removed-neighbor' else 0))<=2)
+  b.key('Tab');ok('E4.1 Tab não volta ao topo '+case,abs(ev('return sc.scrollTop')-after)<180)
+ assert server.state.data['a']['version']==version+int(changed)
+def receipt_boundaries():
+ # A última fixture conserva uma tarefa concluída e um acionador focado.
+ task=next(t for t in book()['items'] if t['type']=='task');box=task_box(task['id'])
+ receipt='[data-a=openTaskStep]';at=lambda:ev("return !!q('#taskChangeStatus')?.textContent")
+ def refresh():
+  ev('const frame=q("iframe");frame.contentWindow.postMessage({type:"eq-refresh"},location.origin)',False)
+ def silent():
+  return ev('return !q("#taskChangeStatus")?.textContent&&!q("[data-a=openTaskStep]:not([hidden]),[data-a=locateTaskChange]:not([hidden])")')
+ # No marcador idêntico, observar DOM e a leitura efetiva, não apenas o relógio.
+ ev('d.defaultView.watchE4=0;new MutationObserver(()=>d.defaultView.watchE4++).observe(q("#taskChangeStatus"),{childList:true,characterData:true,subtree:true})')
+ head=getattr(server.state,'receipt_heads',0);refresh()
+ until(lambda:getattr(server.state,'receipt_heads',0)>head,'consulta real de revisão idêntica')
+ ok('E4 leitura idêntica não reanuncia',at() and pick(receipt) and ev('return d.defaultView.watchE4')==0)
+ with server.state.lock:
+  task['subtasks'][-1]['id']=str(uuid.uuid4());task['rev']+=1;server.state.data['a']['version']+=1
+ refresh();until(silent,'nova revisão elimina mensagem e endereço juntos')
+ ok('E4 sincronização invalida texto e ambos os atalhos juntos',silent())
+ status_filter('done');ev('q('+json.dumps(box)+').focus()');b.key('space')
+ until(at,'reabertura confirmada')
+ assert ev("return q('#taskChangeStatus').textContent.startsWith('Reaberta:')&&!q('#taskChangeStatus').textContent.includes('em aberto')&&q('[data-a=openTaskStep]').hidden")
+ status_filter('open');saved=task_state(task['id']);version=server.state.data['a']['version']
+ with server.state.lock:server.state.mode='network'
+ try:
+  ev('q('+json.dumps(box)+').focus()');b.key('space')
+  until(lambda:ev('return !q('+json.dumps(box)+').disabled&&!!q("#notice").textContent'),'falha de gravação informada')
+  ok('E4 rede sem confirmação não mostra sucesso nem altera a tarefa',silent() and task_state(task['id'])==saved and server.state.data['a']['version']==version)
+ finally:server.state.mode='nenhum'
 if __name__=='__main__':
  with tempfile.TemporaryDirectory() as profile:
   if args.engine=='chromium':b=Chromium()
@@ -256,7 +385,7 @@ if __name__=='__main__':
    from webkit_driver import Browser,fun,P,S
    b=Browser(profile,width=w,height=height)
   try:
-   enter();openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty()
+   enter();openboard();toggle_twice();moving_focus();section_tests();note_tests();focus_tests();last_empty();local_receipt();receipt_boundaries()
    ok('laboratório sem geração',not server.state.paint.provider_calls)
    if args.engine=='chromium':ok('Chromium sem erros de página',not b.send('errors'))
   finally:
