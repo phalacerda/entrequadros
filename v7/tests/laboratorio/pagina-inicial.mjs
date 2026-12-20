@@ -28,8 +28,8 @@ function measureHome() {
   const visible = selector => [...document.querySelectorAll(selector)].filter(e=>e.offsetWidth && e.offsetHeight);
   const texts = visible('#app *').filter(e=>!e.matches('.hpSr') &&
     [...e.childNodes].some(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim()));
-  const controls = visible('.hpChoice span, .hpTab, .btn');
-  const targets = visible('#app a, .hpTab, .hpChoice');
+  const controls = visible('.hpChoice span, .hpTab, .btn, .hpDemoDo');
+  const targets = visible('#app a, .hpTab, .hpChoice, .hpDemoDo');
   const seals = visible('.hpSeal img');
   return {
     overflow:document.documentElement.scrollWidth - innerWidth,
@@ -39,6 +39,62 @@ function measureHome() {
     // Traço comum das cinco gravuras em assets/*.svg.
     seal:Math.min(...seals.map(e=>e.naturalWidth ? contrast('rgb(47,78,60)',background(e)) : 0))
   };
+}
+
+// O primeiro gesto precisa mudar a arte, não apenas a legenda; uma segunda ativação é inerte.
+async function exerciseDemo(page) {
+  const demo=page.getByRole('article',{name:'Trocar o filtro da torneira',exact:true});
+  const button=demo.getByRole('button'), art=demo.locator('svg'), status=demo.getByRole('status');
+  const parts=demo.locator('.hpDemoLabel');
+  assert.deepEqual(await parts.allInnerTexts(),['Casa · Tarefa','Meu Quadrinho']);
+  assert.equal(await demo.locator('.hpDemoSeal').innerText(),'Exemplo fictício · Sem conta. Nada é salvo.');
+  assert.equal(await status.textContent(),'');
+  assert.ok(await art.isVisible());
+  assert.equal(await demo.locator('#hp-demo-count').innerText(),'3 de 16 pinceladas');
+  assert.equal(await demo.locator('#hp-demo-phase').innerText(),'Fase 2 de 5');
+  assert.match(await art.locator('title').textContent(),/Primeiras pinceladas/);
+  const stamp=()=>art.locator('path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d')).join('|'));
+  const geometry=async()=>page.evaluate(()=>{
+    const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.right,r.bottom];};
+    return [rect('.hpDemoDo'),rect('.hpDemoNote'),rect('.hpOpening .actions a')];
+  });
+  const initial=await stamp(), boxes=await geometry();
+  for(const r of boxes.slice(0,2)) assert.ok(r[0]>=0 && r[1]>=0 && r[2]<=page.viewportSize().width &&
+    r[3]<=page.viewportSize().height,'gesto e consequência cabem sem rolar');
+  const writes=()=>page.evaluate(()=>window.__demoSpy);
+  await status.evaluate(el=>{
+    const spy=window.__demoSpy={announcements:[],storage:0};
+    new MutationObserver(()=>spy.announcements.push(el.textContent))
+      .observe(el,{childList:true,subtree:true,characterData:true});
+    for(const key of ['setItem','removeItem','clear']){
+      const original=Storage.prototype[key];
+      Storage.prototype[key]=function(...args){spy.storage++;return original.apply(this,args);};
+    }
+  });
+  const urls=[],listen=req=>urls.push(req.url());
+  page.on('request',listen);
+  try {
+    assert.equal(await demo.getByRole('button',{name:'Concluir tarefa',exact:true}).count(),1);
+    await button.focus();await page.keyboard.press('Space');
+    const sentence='Neste exemplo, a tarefa trouxe a quarta pincelada e revelou o rio.';
+    assert.equal(await status.innerText(),sentence);
+    assert.equal(await demo.locator('#hp-demo-count').innerText(),'4 de 16 pinceladas');
+    assert.equal(await demo.locator('#hp-demo-phase').innerText(),'Fase 3 de 5');
+    assert.match(await art.locator('title').textContent(),/A forma aparece/);
+    assert.match(await art.locator('desc').textContent(),/água/);
+    assert.notEqual(await stamp(),initial,'geometria da gravura precisa mudar');
+    assert.equal(await demo.getByRole('button',{name:'Tarefa concluída',exact:true}).count(),1);
+    assert.equal(await button.getAttribute('aria-disabled'),'true');
+    assert.ok(await button.evaluate(el=>el===document.activeElement && el.matches(':focus-visible') && parseFloat(getComputedStyle(el).outlineWidth)>0));
+    assert.deepEqual(await geometry(),boxes,'resultado e atalhos não devem saltar após o gesto');
+    const complete=await art.evaluate(e=>e.outerHTML);
+    await page.keyboard.press('Enter');await page.keyboard.press('Space');
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.equal(await art.evaluate(e=>e.outerHTML),complete);
+    assert.equal(await demo.locator('#hp-demo-count').innerText(),'4 de 16 pinceladas');
+    assert.deepEqual(await writes(),{announcements:[sentence],storage:0});
+    assert.deepEqual(urls,[],'a demonstração não pede rede');
+  } finally {page.off('request',listen);}
 }
 
 async function publicPage(page, width) {
@@ -53,10 +109,7 @@ async function publicPage(page, width) {
   const enter = nav.getByRole('link',{name:'Entrar',exact:true});
   assert.equal(await enter.getAttribute('href'),'/entrar');
   assert.ok(await enter.isVisible() && (await enter.boundingBox()).height>=44);
-  assert.deepEqual(await page.locator('.hpDiptych .hpLabel').allTextContents(),
-    ['Caderno · Quadro Casa','Ateliê · Meu Quadrinho']);
-  assert.ok(await page.locator('.hpWindow svg').isVisible());
-  assert.match(await page.locator('.hpWindow .hpPhase').innerText(),/Fase 3 de 5/);
+  await exerciseDemo(page);
   assert.deepEqual(await page.locator('#vistas h3').allInnerTexts(),['Foco','Calendário','Buscar','Revisão']);
   assert.equal(await page.locator('#privacidade .hpCard:visible').count(),4);
   const invite = page.locator('#privacidade .hpInvite');
@@ -239,7 +292,7 @@ export async function testHome(browser,base) {
     assert.doesNotMatch(privacy,/tudo o que você guarda pode ir com você/);
     console.log('ok      Página inicial · atalhos em 820/821/879/880 e escopo das cópias');
   } finally { await boundary.close(); }
-  for (const [width,height] of [[320,640],[390,844],[1280,800],[1440,900]]) {
+  for (const [width,height] of [[320,480],[320,568],[320,640],[390,844],[1280,800],[1440,900]]) {
     for (const colorScheme of ['light','dark']) {
       const label = 'Página inicial '+width+'×'+height+' '+colorScheme;
       const page = await browser.newPage({viewport:{width,height},colorScheme,hasTouch:width<600,reducedMotion:'reduce'});
@@ -255,7 +308,7 @@ export async function testHome(browser,base) {
       try {
         await page.goto(base+'/');
         const m = await publicPage(page,width);
-        if (width===320 || width===1440) {
+        if ((width===320 && height===640) || width===1440) {
           await exploreBoards(page);
           await exploreStudio(page);
         }

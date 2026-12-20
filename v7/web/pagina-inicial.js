@@ -77,24 +77,34 @@ function sectionLead(n, label, id, title, copy) {
   return '<header class="hpLead"><p class="hpKicker"><span>'+n+'</span>'+label+'</p><h2 id="'+id+'">'+title+'</h2><p>'+copy+'</p></header>';
 }
 
-function heroBoard() {
-  return '<article class="hpPlate hpBoard" aria-labelledby="hp-casa-titulo">'+
-    '<header class="hpBoardHead">'+seal('house')+'<div><h3 id="hp-casa-titulo">Casa</h3><p>4 tarefas abertas · 1 meta em andamento</p></div></header>'+
-    '<p class="hpPinRow"><span class="hpTag">Fixado</span> Lista do mercado</p>'+
-    '<ul class="hpTasks"><li>'+check(false)+'<div><span class="hpTaskTitle">Organizar a despensa</span><span class="hpDue">Prazo · sáb.</span>'+
-      '<ul class="hpSubs"><li>'+check(true)+'<s>'+done+'Separar o que venceu</s></li><li>'+check(false)+'Comprar potes de vidro</li></ul></div></li></ul>'+
-    '<div class="hpGoal"><p><span>Meta</span> Montar a estante da sala</p>'+bar(3,5)+'<p class="hpMeasure">3 de 5 prateleiras</p></div>'+
-    '<p class="hpRoutine">'+check(true)+'<span><span class="hpSr">Rotina concluída: </span>Regar as plantas<small>Semanal · feita nesta semana</small></span></p>'+
+// Ensaio local e descartável: o rio aparece no limiar de quatro pinceladas, não a cada tarefa.
+const demoResult = 'Neste exemplo, a tarefa trouxe a quarta pincelada e revelou o rio.';
+function demoSheet() {
+  return '<article class="hpPlate hpDemo" aria-labelledby="hp-demo-task">'+
+    '<p class="hpDemoSeal">Exemplo fictício · Sem conta. Nada é salvo.</p>'+
+    '<div class="hpDemoPair"><div class="hpDemoTask"><p class="hpDemoLabel">Casa · Tarefa</p>'+
+      '<h2 id="hp-demo-task">Trocar o filtro da torneira</h2>'+
+      '<button type="button" class="hpDemoDo"><span>Concluir tarefa</span><span class="hpReserve" aria-hidden="true">Tarefa concluída</span></button></div>'+
+      '<figure><div class="hpFrame" id="hp-demo-art">'+window.quadrinhoArt(1,'musgo')+'</div>'+
+        '<figcaption><span class="hpDemoLabel">Meu Quadrinho</span>'+
+        '<span id="hp-demo-phase">Fase 2 de 5</span><span id="hp-demo-count">3 de 16 pinceladas</span></figcaption></figure></div>'+
+    '<p class="hpDemoNote"><span class="hpDemoHint">Conclua a tarefa para ver o que muda na pintura.</span>'+
+      '<span class="hpReserve" aria-hidden="true">'+demoResult+'</span><span id="hp-demo-status" role="status" aria-atomic="true"></span></p>'+
   '</article>';
 }
 
-function heroAtelier() {
-  return '<article class="hpPlate hpWindow" aria-labelledby="hp-janela-titulo">'+
-    '<h3 class="hpSr" id="hp-janela-titulo">Meu Quadrinho</h3>'+
-    '<div class="hpFrame">'+window.quadrinhoArt(2,'musgo')+'</div>'+
-    '<div class="hpWindowText"><p class="hpPhase">Fase 3 de 5 · A forma aparece</p>'+bar(7,16)+'<p class="hpMeasure">7 de 16 pinceladas</p>'+
-    '<p class="hpCaption">Regar as plantas trouxe a pincelada de hoje. Se você passar uns dias fora, a pintura espera onde parou.</p></div>'+
-  '</article>';
+function mountDemo(root) {
+  const sheet=root.querySelector('.hpDemo'), button=sheet.querySelector('.hpDemoDo');
+  button.addEventListener('click',()=>{
+    // Não desmonte nem desabilite nativamente o botão sob o foco do teclado.
+    button.setAttribute('aria-disabled','true');
+    button.firstElementChild.textContent='Tarefa concluída';
+    sheet.querySelector('#hp-demo-art').innerHTML=window.quadrinhoArt(2,'musgo');
+    sheet.querySelector('#hp-demo-phase').textContent='Fase 3 de 5';
+    sheet.querySelector('#hp-demo-count').textContent='4 de 16 pinceladas';
+    sheet.querySelector('.hpDemoHint').classList.add('hpReserve');
+    sheet.querySelector('#hp-demo-status').textContent=demoResult;
+  },{once:true});
 }
 
 function boardPanel(b) {
@@ -216,15 +226,12 @@ function privacidadeSection() {
 export function homeMarkup() {
   return '<main class="hpPage" id="principal" tabindex="-1">'+
     '<section class="hpOpening" aria-labelledby="hp-titulo"><div class="frame">'+
-      '<p class="hpEyebrow">Caderno de quadros · Ateliê particular</p>'+
-      '<h1 id="hp-titulo">Cada parte da vida num quadro. Cada passo, <em>uma pincelada</em>.</h1>'+
-      '<p class="hpLede">Organize tarefas, metas, rotinas e notas em quadros para a casa, o trabalho e o que mais importar. O que você conclui dá forma, aos poucos, a uma pintura particular no Ateliê, sem sequências para manter e sem perder nada quando você se afasta.</p>'+
+      '<div class="hpIntro"><p class="hpEyebrow">Caderno · Ateliê</p>'+
+      '<h1 id="hp-titulo">Cada parte da vida num <em>quadro</em>.</h1>'+
+      '<p class="hpLede">Organize seu dia em quadros. Veja a pintura ganhar forma.</p></div>'+
+      demoSheet()+
       '<div class="actions"><a class="btn strong" href="/quadros">Abrir meu caderno '+arrow+'</a><a class="btn subtle" href="#caderno">Explorar funcionalidades</a></div>'+
       '<nav class="hpShortcuts" aria-label="Conheça o site"><a href="#atelie">Demonstração do Ateliê</a><a href="#privacidade">Privacidade e dados</a></nav>'+
-      '<div class="hpDiptych">'+
-        '<div class="hpLeaf"><p class="hpLabel">Caderno · Quadro Casa</p>'+heroBoard()+'</div>'+
-        '<div class="hpLeaf"><p class="hpLabel">Ateliê · Meu Quadrinho</p>'+heroAtelier()+'</div>'+
-      '</div>'+
     '</div></section>'+
     cadernoSection()+vistasSection()+atelieSection()+privacidadeSection()+
   '</main>';
@@ -257,6 +264,7 @@ function paintStudio(root, announce) {
 export function mountHome(root) {
   if (!root) return;
   paintStudio(root,false);
+  mountDemo(root);
   root.addEventListener('click', event=>{
     const tab = event.target.closest('[role="tab"]');
     if (tab && root.contains(tab)) selectTab(root,tab,false);
