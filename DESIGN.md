@@ -91,9 +91,12 @@ Módulo próprio: `v7/web/pagina-inicial.js` (marcação + comportamento, import
 tem sessão continua indo direto para `/quadros`. Todos os exemplos são sintéticos (nenhum dado de conta).
 - **Cabeçalho**: marca + âncoras (Quadros `#caderno`, Dia a dia `#vistas`, Ateliê `#atelie`, Privacidade e dados
   `#privacidade`) a partir de 880px; abaixo disso só marca e "Entrar". Âncoras e pílulas com alvo ≥ 44px.
-- **Abertura**: sobrelinha, título serifa 500 com "uma pincelada" em itálico, texto e duas ações ("Abrir meu caderno" musgo,
-  "Explorar funcionalidades" contorno). Ao lado, díptico: placa do quadro Casa (caderno) e a pintura emoldurada do
-  Meu Quadrinho (`quadrinhoArt(2,'musgo')`, "Fase 3 de 5 · 7 de 16 pinceladas"). Uma coluna abaixo de 820px.
+- **Abertura**: “Cada parte da vida num *quadro*.” acompanha uma folha de demonstração em papel, com o selo
+  “Exemplo fictício · Sem conta. Nada é salvo.”. A tarefa “Trocar o filtro da torneira” (quadro Casa) aparece junto à gravura
+  do Meu Quadrinho. **Concluir tarefa** revela o rio: de 3 para 4 pinceladas em 16, da fase 2 para a 3, em musgo.
+  O resultado é explicado na mesma folha, com um único anúncio; repetir o gesto não soma, e o botão mantém o foco.
+  A partir de 880 px, apresentação à esquerda e folha à direita; abaixo disso, título, folha e ações na mesma coluna.
+  “Abrir meu caderno” e “Explorar funcionalidades” continuam independentes da demonstração.
 - **01 Quadros (`#caderno`)**: lista de abas (`role=tablist`, tabindex móvel; setas, Home e End com volta) com os cinco
   quadros iniciais e um painel de anatomia com os quatro pilares: Tarefas e subtarefas (Lista/Colunas), Metas, Rotinas,
   Notas · Fixados · Vínculos. Pilares em duas colunas ≥ 720px.

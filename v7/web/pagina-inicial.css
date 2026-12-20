@@ -32,21 +32,39 @@
 .hpMeasure{margin-top:6px;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* Abertura */
-.hpOpening{padding-block:clamp(40px,6.4vw,92px) clamp(48px,7vw,100px)}
-.hpEyebrow,.hpKicker,.hpLabel{font:600 12.5px/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.hpOpening h1{margin-top:16px;font-size:clamp(38px,5.6vw,78px);line-height:1.02;letter-spacing:-.035em;max-width:13.5em}
+/* Uma folha liga a tarefa à obra; gesto e resultado ficam no mesmo campo de leitura. */
+.hpOpening{padding-block:clamp(16px,4.5vw,64px) clamp(34px,6vw,80px)}
+.hpOpening>.frame{display:grid;gap:clamp(14px,2.3vw,32px)}
+.hpEyebrow,.hpKicker{font:600 .78rem/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.hpOpening h1{margin-top:8px;font-size:clamp(2.1rem,5.4vw,4.7rem);line-height:1.02;letter-spacing:-.035em;max-width:12em}
 .hpOpening h1 em{color:var(--moss)}
-.hpLede{margin:22px 0 26px;max-width:40em;color:var(--muted);font-size:clamp(16px,1.45vw,19px);line-height:1.55}
-.hpDiptych{margin-top:clamp(40px,5.6vw,72px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:clamp(18px,2.6vw,36px);align-items:start}
-.hpLeaf{min-width:0;display:grid;gap:10px}
-.hpBoard{padding:clamp(18px,2.2vw,28px)}
-.hpBoardHead,.hpAnatomyHead{display:flex;align-items:center;gap:16px}
-.hpBoardHead .hpSeal{width:96px;aspect-ratio:1.75}
-.hpBoardHead h3{font-size:30px}.hpBoardHead p{margin-top:4px;font-size:14px;color:var(--muted)}
+.hpLede{margin-top:10px;max-width:36em;color:var(--muted);font-size:clamp(1rem,1.4vw,1.18rem);line-height:1.4}
+.hpDemo{padding:clamp(12px,2.4vw,30px);align-self:start;overflow-wrap:anywhere}
+.hpDemoSeal{text-wrap:balance;font:600 .8125rem/1.35 var(--sans);color:var(--muted);padding-bottom:9px;border-bottom:1px solid var(--line)}
+.hpDemoPair{display:flex;flex-wrap:wrap;align-items:center;gap:clamp(10px,1.7vw,22px);margin-block:clamp(10px,1.6vw,20px)}
+.hpDemoTask{flex:1.35 1 7.9rem;min-width:0}
+.hpDemoPair figure{flex:1 1 5.8rem;min-width:0}
+.hpDemoLabel{display:block;font:600 .8125rem/1.28 var(--sans);color:var(--muted)}
+.hpDemo h2{font:500 clamp(1.23rem,2.4vw,2.08rem)/1.08 var(--serif);letter-spacing:-.02em;text-wrap:initial;margin:4px 0 9px}
+.hpDemoDo{display:grid;align-content:center;min-height:44px;max-width:100%;padding:6px clamp(6px,1vw,15px);border:1px solid var(--moss);border-radius:999px;background:var(--moss);color:var(--onmoss);font:600 .9rem/1.25 var(--sans);overflow-wrap:anywhere}
+.hpDemoDo:not([aria-disabled]):hover{background:var(--ink)}
+.hpDemoDo[aria-disabled]{cursor:default;background:var(--wash);color:var(--ink)}
+.hpDemoDo:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.hpDemo figcaption{display:grid;gap:1px;margin-top:5px;color:var(--muted);font:.8125rem/1.3 var(--sans);font-variant-numeric:tabular-nums}
+.hpDemoNote{display:grid;border-top:1px solid var(--line);padding-top:9px;font:400 clamp(.94rem,1.35vw,1.125rem)/1.4 var(--serif)}
+/* As duas frases sempre medem a mesma célula; só uma entra na árvore acessível. */
+.hpDemoNote>span,.hpDemoDo>span{grid-area:1/1}
+.hpReserve{visibility:hidden}
+.hpDemo .hpFrame{padding:clamp(3px,.6vw,8px);box-shadow:inset 0 0 0 2px var(--wash)}
+@media(min-width:880px){
+  .hpOpening>.frame{grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);grid-template-areas:"intro demo" "acesso demo";align-content:center;align-items:end}
+  .hpIntro{grid-area:intro}.hpDemo{grid-area:demo;align-self:center}.hpOpening .actions{grid-area:acesso;align-self:start}
+}
+.hpAnatomyHead{display:flex;align-items:center;gap:16px}
 .hpPinRow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px;padding:9px 12px;border:1px dashed var(--line-dark);border-radius:var(--radius-plate);font-size:14.5px}
 .hpTasks,.hpSubs,.hpRoutines,.hpMedals{list-style:none;margin:0;padding:0}
 .hpTasks{margin-top:16px;display:grid;gap:12px}
-.hpTasks>li,.hpSubs>li,.hpRoutines>li,.hpRoutine{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.hpTasks>li,.hpSubs>li,.hpRoutines>li{display:flex;gap:10px;align-items:flex-start;min-width:0}
 .hpTasks>li>div{min-width:0;flex:1}
 .hpTaskTitle{font-weight:600}
 .hpDue{display:inline-block;margin-left:8px;font-size:12.5px;color:var(--muted);white-space:nowrap}
@@ -55,14 +73,10 @@
 .hpSubs s,.hpLine s{color:var(--muted)}
 .hpGoal{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .hpGoal>p:first-child{margin-bottom:8px;font-weight:600}.hpGoal>p:first-child span{color:var(--muted);font-weight:600;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;margin-right:6px}
-.hpRoutine{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.hpRoutine small,.hpRoutines small{display:block;font-size:13px;color:var(--muted)}
-.hpWindow{padding:clamp(14px,1.8vw,22px)}
+.hpRoutines small{display:block;font-size:13px;color:var(--muted)}
 .hpFrame{border:1px solid var(--frame);padding:clamp(8px,1.2vw,14px);background:var(--surface);box-shadow:inset 0 0 0 4px var(--wash);line-height:0}
 .hpFrame svg{display:block;width:100%;height:auto}
-.hpWindowText{margin-top:16px}
 .hpPhase{font:500 22px/1.2 var(--serif);letter-spacing:-.015em;margin-bottom:10px}
-.hpCaption{margin-top:12px;font-size:14.5px;color:var(--muted)}
 
 /* Seções */
 .hpSection{padding-block:clamp(56px,8vw,112px);border-top:1px solid var(--line)}
@@ -188,17 +202,14 @@
   .hpPhases{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
   .hpVistas{grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:819.98px){
-  .hpDiptych{grid-template-columns:minmax(0,1fr)}
-}
 @media(max-width:719.98px){
   .hpPillars{grid-template-columns:minmax(0,1fr)}
   .hpPillar:nth-child(n+2){margin-top:22px;border-top:1px solid var(--line)}
   .hpQuad{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:560px){
+  .hpIntro .hpEyebrow{display:none}.hpOpening h1{margin-top:0}
   .hpOpening .actions .btn,.hpInvite .actions .btn{flex:1 1 220px}
-  .hpBoardHead .hpSeal{width:78px}.hpBoardHead h3{font-size:26px}
   .hpAnatomyHead .hpSeal{width:92px}
   .hpTabs{gap:6px}.hpTab{padding:0 14px;font-size:14px}
   .hpModes{margin-left:0}
